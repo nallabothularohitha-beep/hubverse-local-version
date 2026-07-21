@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Firebase
+.firebase/
+firebase-debug.log*
+firebase-debug.err*
+ui-debug.log*
+
+# Environment
+.env
+.env.*
+.runtimeconfig.json
+serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# Text logs
+*.txt
+*.log
+
+# Editor
+.vscode/
+.idea/
+.DS_Store

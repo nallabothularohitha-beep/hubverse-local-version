@@ -1,0 +1,116 @@
+/* ── SmoothSelect — matches Hubverse brown/cream admin theme ── */
+
+.smooth-select {
+  position: relative;
+  width: 100%;
+}
+
+.smooth-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  background: #FFFFFF;
+  font-size: 16px;
+  font-family: 'Inter', sans-serif;
+  color: var(--host-text-main, #1A1A1A);
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  text-align: left;
+}
+
+.smooth-select-trigger:hover:not(:disabled) {
+  border-color: rgba(139, 90, 43, 0.35);
+}
+
+.smooth-select-trigger.open,
+.smooth-select-trigger:focus-visible {
+  border-color: var(--host-brown-primary, #8B5A2B);
+  box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.08);
+}
+
+.smooth-select-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.smooth-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.smooth-select-value.placeholder {
+  color: rgba(26, 26, 26, 0.4);
+}
+
+.smooth-select-trigger svg {
+  color: var(--host-brown-primary, #8B5A2B);
+}
+
+.smooth-select-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 200;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border-radius: 16px;
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  box-shadow: 0 20px 45px rgba(74, 44, 26, 0.16), 0 4px 12px rgba(0, 0, 0, 0.06);
+  transform-origin: top center;
+}
+
+.smooth-select-option {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--host-text-main, #1A1A1A);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.smooth-select-option:hover {
+  background: rgba(139, 90, 43, 0.08);
+}
+
+.smooth-select-option.active {
+  background: var(--host-brown-primary, #8B5A2B);
+  color: #FFFFFF;
+}
+
+.smooth-select-empty {
+  padding: 12px 14px;
+  font-size: 13px;
+  color: rgba(26, 26, 26, 0.4);
+  text-align: center;
+}
+
+/* Compact size variant — for dense inline fields (coupon rows, logic builder) */
+.smooth-select.compact .smooth-select-trigger {
+  padding: 10px 14px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+
+.smooth-select.compact .smooth-select-menu {
+  padding: 6px;
+  top: calc(100% + 6px);
+}
+
+.smooth-select.compact .smooth-select-option {
+  padding: 9px 12px;
+  font-size: 13px;
+}

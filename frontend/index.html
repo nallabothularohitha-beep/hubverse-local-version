@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" prefix="og: http://ogp.me/ns#">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <!-- Cache Sentinel: Hubverse V16.8 Deep Clean -->
+    <script>
+      (function() {
+        if (window.location.hostname === 'localhost') {
+          window.location.hostname = '127.0.0.1';
+          return;
+        }
+        const CURRENT_VERSION = '17.6.1';
+        const lastPurge = localStorage.getItem('hubverse_purge_version');
+        
+        if (lastPurge !== CURRENT_VERSION) {
+          console.log('🛡️ Cache Sentinel: Nuclear V17.5 Upgrade detected. Flushing stale caches...');
+          
+          // Clear targeted session caches
+          Object.keys(sessionStorage).forEach(key => {
+            if (key.includes('cache') || key.includes('reg') || key.includes('event')) {
+              sessionStorage.removeItem(key);
+            }
+          });
+
+          // Clear targeted local storage (preserving auth)
+          const keysToKeep = ['token', 'user', 'rememberEmail'];
+          Object.keys(localStorage).forEach(key => {
+            if (!keysToKeep.includes(key)) {
+              localStorage.removeItem(key);
+            }
+          });
+
+          localStorage.setItem('hubverse_purge_version', CURRENT_VERSION);
+          console.log('✅ Nuclear Clean complete. Hubverse V17.5 Prestige active.');
+        }
+
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        const originalLog = console.log;
+        
+        const noiseFilters = [
+          'x-rtb-fingerprint-id', 
+          'unsafe header', 
+          'accelerometer', 
+          'devicemotion', 
+          'deviceorientation', 
+          'Permissions policy',
+          'trycatch.ts',
+          'loader.min.js'
+        ];
+
+        const isNoise = (args) => {
+          const msg = args.map(arg => String(arg)).join(' ');
+          return noiseFilters.some(filter => msg.includes(filter));
+        };
+
+        console.error = function(...args) {
+          if (!isNoise(args)) originalError.apply(console, args);
+        };
+        console.warn = function(...args) {
+          if (!isNoise(args)) originalWarn.apply(console, args);
+        };
+        console.log = function(...args) {
+          if (!isNoise(args)) originalLog.apply(console, args);
+        };
+      })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Darker+Grotesque:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;900&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <title>Hubverse | The Ultimate Event Hub</title>
+    <meta name="description" content="Discover and register for the best technical fests, cultural events, and professional workshops. Hubverse is your gateway to the campus pulse." />
+    
+    <link rel="canonical" href="https://hubverse.in/" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="fb:app_id" content="123456789" /> <!-- Placeholder for Facebook App ID -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://hubverse.in/" />
+    <meta property="og:title" content="Hubverse | The Ultimate Event Hub" />
+    <meta property="og:description" content="Discover and register for the best technical fests, cultural events, and professional workshops." />
+    <meta property="og:image" content="https://hubverse.in/og-image.jpg" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://hubverse.in/" />
+    <meta property="twitter:title" content="Hubverse | The Ultimate Event Hub" />
+    <meta property="twitter:description" content="Discover and register for the best technical fests, cultural events, and professional workshops." />
+    <meta property="twitter:image" content="https://hubverse.in/og-image.jpg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

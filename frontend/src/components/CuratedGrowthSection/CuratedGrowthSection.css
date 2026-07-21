@@ -1,0 +1,170 @@
+.curated-growth-section {
+  width: 100%;
+  background: #e8dcca;
+
+  padding: 0 48px;
+  box-sizing: border-box;
+  /* FIX: this used to be `padding: 0 48px 40px 48px`. The 40px bottom
+     padding stacked with the next section's .home-section margin-top
+     (Home.css), producing ~112px of dead space before "The Pulse of
+     Campus Celebrations" — the biggest gap you saw. Spacing between
+     sections now comes from .home-section alone. */
+  /* No overflow: hidden — kills the horizontal carousel */
+  animation: curatedBreath 8s ease-in-out infinite;
+}
+
+.curated-growth-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-right: 56px;
+  margin-bottom: 34px;
+  
+}
+
+.curated-growth-copy h2 {
+  width: 100%;
+  height: auto;
+  color: #2F190E;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 60px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+  padding-bottom: 20px;
+  margin-bottom: 30px;
+  
+}
+
+.curated-growth-copy p {
+  width: 100%;
+  height: auto;
+  color: #2F190E;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 380;
+  line-height: normal;
+  margin-top: 12px;
+}
+
+.curated-view-all-btn {
+  margin-top: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #27170e;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.curated-view-all-text {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 4px;
+  transition: letter-spacing 0.3s ease;
+}
+
+.curated-view-all-arrow {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+  transition: transform 0.3s ease;
+}
+
+.curated-view-all-btn:hover .curated-view-all-text {
+  letter-spacing: 7px;
+}
+
+.curated-view-all-btn:hover .curated-view-all-arrow {
+  transform: translateX(6px);
+}
+
+/* Window does NOT need overflow:hidden — the scroll element handles it */
+.curated-growth-carousel-window {
+  width: 100%;
+}
+
+@keyframes curatedBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.01); }
+}
+
+@media (max-width: 1100px) {
+  .curated-growth-section {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+
+  .curated-growth-header {
+    padding-right: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .curated-growth-section {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .curated-growth-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 8px 16px;
+    align-items: center;
+    padding-right: 16px;
+    margin-bottom: 24px;
+  }
+
+  .curated-growth-copy {
+    display: contents;
+  }
+
+  .curated-growth-copy h2 {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    height: auto;
+    color: #2F190E;
+    font-family: 'Inter', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 32px;
+    letter-spacing: 0.07px;
+    white-space: nowrap;
+    margin: 0;
+    padding: 0;
+  }
+
+  .curated-growth-copy p {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+    width: auto;
+    height: auto;
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.4;
+  }
+
+  .curated-view-all-btn {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    gap: 8px;
+  }
+
+  .curated-view-all-text {
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+
+  .curated-view-all-arrow {
+    font-size: 20px;
+  }
+}

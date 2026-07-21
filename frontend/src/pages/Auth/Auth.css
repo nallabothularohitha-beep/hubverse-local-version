@@ -1,0 +1,666 @@
+/* ============================================================
+   AUTH.CSS 
+   Design system: 8px spacing scale, warm brown palette
+   Breakpoints: mobile-first → tablet (768px) → desktop (1024px)
+   ============================================================ */
+
+/* ── TOKENS ──────────────────────────────────────────────── */
+:root {
+  --brown-900: #4a2c1a;
+  --brown-700: #8b5e3c;
+  --brown-600: #7a5233;
+  --brown-400: #a1887f;
+  --brown-200: #e0cfc2;
+  --brown-100: #f5eee9;
+  --brown-50:  #fdf9f6;
+  --white:     #ffffff;
+
+  --error:     #e57373;
+  --success:   #81c784;
+
+  --shadow-card:
+    0 25px 50px -12px rgba(0, 0, 0, 0.15),
+    0 10px 20px -10px rgba(139, 94, 60, 0.25);
+
+  --shadow-btn:  0 8px 20px rgba(139, 94, 60, 0.30);
+  --shadow-glow: 0 20px 40px rgba(0, 0, 0, 0.15);
+
+  --glass-bg:     rgba(255, 255, 255, 0.30);
+  --glass-border: 1.5px solid rgba(255, 255, 255, 0.85);
+  --glass-blur:   blur(14px);
+
+  --radius-card: 24px;
+  --radius-input: 12px;
+  --radius-btn:  50px;
+
+  --font: 'Outfit', sans-serif;
+
+  --sp-1: 8px;
+  --sp-2: 16px;
+  --sp-3: 24px;
+  --sp-4: 32px;
+  --sp-5: 40px;
+  --sp-6: 88px;
+}
+
+/* ── RESET ───────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ============================================================
+   ROOT WRAPPER
+   min-height so short viewports scroll, tall ones fill screen
+   ============================================================ */
+.auth-container {
+  display: grid;
+  /* mobile: single column (form only visible) */
+  grid-template-columns: 1fr;
+  grid-template-rows: auto;
+  min-height: 100dvh;
+  font-family: var(--font);
+  background: var(--brown-100);
+}
+
+/* ============================================================
+   LEFT PANEL — Branding / Glassmorphism
+   Hidden on mobile, shown on tablet+
+   ============================================================ */
+.auth-left {
+  position: relative;
+  width: 100%;
+  /* form-first on mobile: push left below right */
+  order: 2;
+  display: none;           /* hidden mobile — revealed via media query */
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.auth-left::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.15);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Dark warm gradient overlay */
+.auth-left-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    175deg,
+    rgba(100, 55, 25, 0.70) 0%,
+    rgba(60, 30, 10, 0.82) 100%
+  );
+  backdrop-filter: blur(5px);
+  z-index: 0;
+}
+
+/* Ambient glow blob */
+.blur-glow {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  filter: blur(80px);
+  top: 48px;
+  left: 48px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Scrollable inner column */
+.auth-left-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-5);
+  overflow-y: auto;
+  width: 100%;
+}
+
+/* ── BRAND CARD ─────────────────────────────────────────── */
+.auth-brand-card {
+  padding: var(--sp-3) var(--sp-4);
+  color: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.brand-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.brand-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.4);
+  background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 8px 16px rgba(0,0,0,0.12);
+}
+
+.brand-icon img { width: 68px; height: 68px; object-fit: contain; }
+
+.auth-brand-card h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.auth-brand-card p {
+  font-size: clamp(14px, 1.4vw, 17px);
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+/* ── FEATURES GLASS CARD ────────────────────────────────── */
+.features-glass {
+  width: 100%;
+  max-width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  max-height: 1950px;
+}
+
+/* Apple-style glass */
+.auth-brand-card,
+.features-glass {
+  background: rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: all 0.3s ease;
+}
+
+.auth-brand-card:hover,
+.features-glass:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 20px 50px rgba(0,0,0,0.18),
+    inset 0 1px 0 rgba(255,255,255,0.7);
+}
+
+.features-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--white);
+  margin-bottom: var(--sp-3);
+}
+
+.feature-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(255,255,255,0.10);
+  transition: all 0.25s ease;
+}
+
+.feature-item:last-child { margin-bottom: 0; }
+
+.feature-item:hover {
+  transform: translateY(-2px);
+  background: rgba(255,255,255,0.18);
+}
+
+.feature-icon {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.14);
+  border: 1px solid rgba(255,255,255,0.3);
+}
+
+.feature-icon img { width: 20px; height: 20px; opacity: 0.9; }
+
+.feature-item h4 { color: var(--white); font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.feature-item p  { color: rgba(255,255,255,0.72); font-size: 13px; line-height: 1.5; }
+
+/* ============================================================
+   RIGHT PANEL — Auth Form
+   ============================================================ */
+.auth-right {
+  order: 1;          /* always renders first (top on mobile) */
+  width: 100%;
+  min-height: 100vh;
+  background: var(--brown-100);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-4) var(--sp-2);
+}
+
+.auth-right-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: auto;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+/* ── AUTH CARD ──────────────────────────────────────────── */
+.auth-card {
+  background: var(--white);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(0,0,0,0.04);
+  padding: var(--sp-5) var(--sp-5);   /* 40px 40px desktop */
+  max-width: 520px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+/* ── HEADINGS ───────────────────────────────────────────── */
+.auth-title {
+  font-size: clamp(24px, 4vw, 30px);
+  font-weight: 700;
+  color: var(--brown-700);
+  text-align: center;
+}
+
+.subtitle {
+  color: var(--brown-400);
+  font-size: 15px;
+  text-align: center;
+  margin-bottom: var(--sp-1);
+}
+
+/* ── INPUT GROUPS ───────────────────────────────────────── */
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Floating label wrapper */
+.floating-group {
+  position: relative;
+  width: 100%;
+}
+
+.floating-group input {
+  width: 100%;
+  padding: 24px 48px 10px 18px;   /* top room for floating label */
+  border-radius: var(--radius-input);
+  border: 1.5px solid var(--brown-200);
+  background: var(--brown-50);
+  font-size: 15px;
+  color: var(--brown-900);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  font-family: var(--font);
+}
+
+.floating-group label {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  color: var(--brown-400);
+  transition: top 0.2s ease, font-size 0.2s ease, color 0.2s ease;
+  pointer-events: none;
+  background: transparent;
+}
+
+/* Float label when focused or has value */
+.floating-group input:focus + label,
+.floating-group input:not(:placeholder-shown) + label {
+  top: 14px;
+  font-size: 11px;
+  color: var(--brown-700);
+  font-weight: 600;
+}
+
+/* States */
+.floating-group input:focus         { border-color: var(--brown-700); box-shadow: 0 0 0 3px rgba(139,94,60,0.12); }
+.floating-group input.error         { border-color: var(--error);      box-shadow: 0 0 0 3px rgba(229,115,115,0.15); }
+.floating-group input.success       { border-color: var(--success);    box-shadow: 0 0 0 3px rgba(129,199,132,0.15); }
+
+/* Password letter spacing for dots */
+input[type="password"] { letter-spacing: 2px; }
+
+/* ── EYE ICON ───────────────────────────────────────────── */
+.password-group { position: relative; }
+
+.eye-icon {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brown-700);
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.eye-icon svg { width: 20px; height: 20px; }
+.eye-icon:hover { opacity: 1; transform: translateY(-50%) scale(1.08); }
+
+/* ── VALIDATION ─────────────────────────────────────────── */
+.error-text {
+  font-size: 12px;
+  color: var(--error);
+  margin-left: 4px;
+  display: block;
+}
+
+.strength {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
+  margin-right: 4px;
+  transition: color 0.3s ease;
+}
+.strength.weak   { color: var(--error); }
+.strength.medium { color: #ffb74d; }
+.strength.strong { color: var(--success); }
+
+/* ── REMEMBER ME ────────────────────────────────────────── */
+.remember-me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--brown-900);
+  cursor: pointer;
+}
+.remember-me input {
+  accent-color: var(--brown-700);
+  width: 14px;
+  height: 14px;
+}
+
+/* ── REMEMBER / FORGOT ──────────────────────────────────── */
+.auth-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--brown-900);
+}
+
+.link {
+  color: var(--brown-700);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+/* ── PRIMARY BUTTON ─────────────────────────────────────── */
+.primary-btn {
+  width: 100%;
+  padding: 15px;
+  border-radius: var(--radius-btn);
+  background: var(--brown-700);
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+  font-family: var(--font);
+  margin-top: var(--sp-1);
+}
+
+.primary-btn:hover {
+  background: var(--brown-600);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(139,94,60,0.38);
+}
+
+.primary-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none;
+}
+
+/* ── DIVIDER ────────────────────────────────────────────── */
+.divider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: var(--sp-1) 0;
+}
+
+.divider::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: var(--brown-200);
+  z-index: 1;
+}
+
+.divider span {
+  position: relative;
+  z-index: 2;
+  padding: 0 var(--sp-2);
+  font-size: 13px;
+  color: var(--brown-400);
+  background: var(--white);  /* matches card bg */
+}
+
+/* ── GOOGLE BUTTON ──────────────────────────────────────── */
+.google-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--radius-btn);
+  border: 1.5px solid var(--brown-200);
+  background: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  font-family: var(--font);
+  color: #3c3c3c;
+}
+
+.google-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.09);
+}
+
+.google-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.google-btn img { width: 20px; }
+
+/* ── SWITCH ─────────────────────────────────────────────── */
+.switch {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: #444;
+  left:98px
+}
+
+.switch span { color: #555; }
+
+.switch a {
+  color: var(--brown-700);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.switch a:hover { text-decoration: underline; }
+
+/* ── TERMS FOOTER ───────────────────────────────────────── */
+.terms-footer {
+  font-size: 13px;
+  color: var(--brown-400);
+  text-align: center;
+  max-width: 380px;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+
+.terms-footer a {
+  color: var(--brown-700);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.terms-footer a:hover { text-decoration: underline; }
+
+/* ── GLOBAL ERROR ───────────────────────────────────────── */
+.global-error {
+  color: #d32f2f;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ============================================================
+   RESPONSIVE BREAKPOINTS
+   ============================================================ */
+
+/* ── TABLET: 768px+ ─────────────────────────────────────── */
+@media (min-width: 768px) {
+  /*
+   * WHY: At 768px we reveal the left branding panel but keep
+   * a compact ratio. The grid switches to two columns.
+   * min-height: 100vh on container ensures it always fills
+   * the screen without overflow issues on short pages.
+   */
+  .auth-container {
+    grid-template-columns: 1fr 1fr;   /* equal split on tablet */
+    min-height: 100dvh;
+  }
+
+  .auth-left {
+    display: flex;
+    flex-direction: column;
+    order: 1;
+    min-height: 100dvh;
+  }
+
+  .auth-right {
+    order: 2;
+    min-height: unset;    /* fills grid cell height instead */
+    padding: var(--sp-4) var(--sp-3);
+  }
+
+  .auth-card {
+    padding: var(--sp-4) var(--sp-4);
+  }
+
+  .auth-left-content {
+    padding: var(--sp-4) var(--sp-4);
+  }
+}
+
+/* ── DESKTOP: 1024px+ ───────────────────────────────────── */
+@media (min-width: 1024px) {
+  /*
+   * WHY: Desktop gets the premium 55/45 split giving the
+   * branding panel slightly more real estate. The left panel
+   * is sticky so it stays fixed while the right form scrolls.
+   */
+  .auth-container {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .auth-left {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+
+  .auth-left-content {
+    padding: var(--sp-6) var(--sp-5);
+    height: 100%;
+    justify-content: space-between;
+  }
+
+  .auth-right {
+    padding: var(--sp-6) var(--sp-5);
+    min-height: 100dvh;
+  }
+
+  .auth-card {
+    padding: var(--sp-6) var(--sp-5);    /* 48px 40px */
+    max-width: 480px;
+  }
+}
+
+/* ── LARGE DESKTOP: 1280px+ ─────────────────────────────── */
+@media (min-width: 1280px) {
+  .auth-container {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .auth-left-content {
+    padding: 72px 60px;
+  }
+}
+
+/* ── MOBILE FINE-TUNING: <480px ─────────────────────────── */
+@media (max-width: 480px) {
+  /*
+   * WHY: Very small phones need tighter padding so the card
+   * doesn't feel cramped against screen edges.
+   */
+  .auth-right {
+    padding: var(--sp-3) var(--sp-2);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .auth-card {
+    padding: var(--sp-4) var(--sp-3);
+    border-radius: 20px;
+    gap: var(--sp-2);
+  }
+
+  .auth-title  { font-size: 22px; }
+  .subtitle    { font-size: 14px; }
+  .primary-btn { padding: 14px; font-size: 15px; }
+  .google-btn  { padding: 13px; font-size: 14px; }
+
+  .floating-group input { font-size: 14px; }
+}

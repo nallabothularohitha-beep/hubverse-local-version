@@ -1,0 +1,53 @@
+.error-boundary-root {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fdfaf8;
+  padding: 20px;
+}
+
+.error-card {
+  background: white;
+  padding: 40px;
+  border-radius: 30px;
+  text-align: center;
+  max-width: 400px;
+  box-shadow: 0 20px 60px rgba(55, 25, 8, 0.1);
+  border: 1px solid rgba(55, 25, 8, 0.05);
+}
+
+.error-icon {
+  font-size: 50px;
+  margin-bottom: 20px;
+}
+
+.error-card h2 {
+  color: #371908;
+  margin-bottom: 15px;
+  font-weight: 800;
+}
+
+.error-card p {
+  color: #7a6b63;
+  margin-bottom: 30px;
+  line-height: 1.5;
+}
+
+.refresh-btn {
+  width: 100%;
+  padding: 16px;
+  background: #371908;
+  color: white;
+  border: none;
+  border-radius: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.refresh-btn:hover {
+  background: #522c16;
+  transform: translateY(-2px);
+}

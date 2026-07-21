@@ -1,0 +1,248 @@
+.identity-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(55, 25, 8, 0.9);
+  backdrop-filter: blur(12px);
+  z-index: 20000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.identity-modal-content {
+  margin-top: 20px;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card-capture-area {
+  width: 100%;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+}
+
+.identity-card-premium {
+  background: linear-gradient(135deg, #371908 0%, #1e0d04 100%);
+  color: white;
+  padding: 30px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  width: 100%;
+  aspect-ratio: 1 / 1.35;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Texture Overlay */
+.identity-card-premium::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("https://www.transparenttextures.com/patterns/carbon-fibre.png");
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 40px;
+}
+
+.brand-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-main {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(18px, 3vw, 24px);
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #e0cfc2;
+}
+
+.brand-sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #8b5e3c;
+  margin-top: -2px;
+}
+
+.card-chip {
+  width: 45px;
+  height: 35px;
+  background: linear-gradient(135deg, #d4af37 0%, #f9e29c 50%, #d4af37 100%);
+  border-radius: 6px;
+  position: relative;
+  opacity: 0.8;
+}
+
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.qr-section {
+  margin-bottom: 30px;
+}
+
+.qr-container-bg {
+  background: white;
+  padding: 12px;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.scan-hint {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #8b5e3c;
+  margin-top: 15px;
+}
+
+.info-section {
+  width: 100%;
+}
+
+.user-full-name {
+  font-size: clamp(20px, 4vw, 28px);
+  font-weight: 800;
+  margin-bottom: 10px;
+  letter-spacing: -0.5px;
+  color: white;
+}
+
+.user-badge-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 15px;
+}
+
+.user-role-badge {
+  background: rgba(139, 94, 60, 0.2);
+  color: #e0cfc2;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid rgba(139, 94, 60, 0.3);
+}
+
+.user-branch-badge {
+  background: rgba(255, 255, 255, 0.05);
+  color: #a09088;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.institute-box {
+  margin-bottom: 20px;
+}
+
+.institute-name {
+  font-size: 13px;
+  color: #e0cfc2;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.skills-row {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+}
+
+.skill-dot {
+  font-size: 12px;
+  color: #8b5e3c;
+  font-weight: 700;
+  position: relative;
+}
+
+.skill-dot:not(:last-child)::after {
+  content: "•";
+  margin-left: 15px;
+  opacity: 0.3;
+}
+
+.card-footer {
+  margin-top: auto;
+}
+
+.footer-line {
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgba(139, 94, 60, 0.5), transparent);
+  margin-bottom: 15px;
+}
+
+.validity {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #8b5e3c;
+  opacity: 0.8;
+  text-align: center;
+}
+
+/* Actions */
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.download-btn {
+  width: 100%;
+  padding: 18px;
+  background: #e0cfc2;
+  color: #371908;
+  border: none;
+  border-radius: 18px;
+  font-weight: 800;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.download-btn:hover {
+  background: white;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(224, 207, 194, 0.3);
+}
+
+.close-btn-ghost {
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  color: #e0cfc2;
+  border: none;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.close-btn-ghost:hover {
+  opacity: 1;
+}

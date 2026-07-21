@@ -1,0 +1,86 @@
+.bottom-nav {
+  display: none; /* Hidden by default (for desktop) */
+}
+
+@media (max-width: 768px) {
+  .bottom-nav {
+    display: block;
+    position: fixed;
+    bottom: calc(28px + env(safe-area-inset-bottom));
+    left: 16px;
+    width: calc(100% - 32px);
+    background-color: rgba(255, 241, 225, 0.95);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(142, 89, 69, 0.15);
+    box-shadow: 0 10px 40px rgba(93, 41, 0, 0.15);
+    border-radius: 40px; /* High fidelity curved edges */
+    z-index: 9999;
+  }
+
+  .bottom-nav-container {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    height: 64px;
+    padding: 0 8px;
+  }
+
+  .bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    color: #927262;
+    height: 100%;
+    flex: 1;
+    transition: all 0.3s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .icon-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 16px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .nav-icon {
+    font-size: 26px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .active-indicator {
+    position: absolute;
+    bottom: 2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background-color: #8E5945;
+    box-shadow: 0 0 8px rgba(142, 89, 69, 0.3);
+  }
+
+  /* Active State Styling */
+  .bottom-nav-item.active {
+    color: #8E5945;
+  }
+
+  .bottom-nav-item.active .icon-wrapper {
+    background-color: rgba(142, 89, 69, 0.08);
+    transform: translateY(-4px);
+  }
+
+  .bottom-nav-item.active .nav-icon {
+    transform: scale(1.1);
+  }
+
+  /* Add padding to the body when nav is active so content isn't hidden */
+  body {
+    padding-bottom: 90px;
+  }
+}

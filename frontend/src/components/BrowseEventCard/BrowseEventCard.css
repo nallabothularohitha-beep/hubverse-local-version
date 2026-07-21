@@ -1,0 +1,76 @@
+.browse-event-card {
+  /* Core styles are in Browse.css, adding specific card overrides here if needed */
+}
+
+.registered-badge {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  background: rgba(108, 54, 0, 0.95);
+  color: white;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255,255,255,0.15);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 20px rgba(108,54,0,.25);
+}
+
+.card-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.card-top-meta .date {
+  font-family: 'Outfit', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #A8825F;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-bottom-meta {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid rgba(74, 44, 26, 0.05);
+}
+
+.card-bottom-meta .location {
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #6B4C3B;
+  opacity: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.register-btn-small.registered {
+  background: #2C1810;
+  color: #EAD9C5;
+  box-shadow: 0 8px 18px rgba(44,24,16,0.3), inset 0 1px 0 rgba(255,255,255,0.06);
+  border: 1px solid rgba(234,217,197,0.12);
+}
+
+.register-btn-small.registered:hover {
+  transform: translateY(-2px);
+  background: #3a2014;
+  box-shadow: 0 10px 22px rgba(44,24,16,0.35), inset 0 1px 0 rgba(255,255,255,0.08);
+  filter: none;
+}

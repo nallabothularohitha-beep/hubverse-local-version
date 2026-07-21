@@ -1,0 +1,135 @@
+.notfound-root {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fdfaf8;
+  overflow: hidden;
+  position: relative;
+  padding: 20px;
+}
+
+.notfound-container {
+  max-width: 600px;
+  text-align: center;
+  z-index: 10;
+}
+
+.error-code {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(120px, 20vw, 200px);
+  font-weight: 900;
+  color: #371908;
+  line-height: 1;
+  margin: 0;
+  letter-spacing: -5px;
+  position: relative;
+}
+
+.glitch-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.error-title {
+  font-size: 32px;
+  color: #371908;
+  font-weight: 800;
+  margin: 20px 0 15px;
+}
+
+.error-desc {
+  color: #7a6b63;
+  font-size: 18px;
+  line-height: 1.6;
+  margin-bottom: 40px;
+}
+
+.notfound-actions {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.primary-back-btn {
+  padding: 18px 35px;
+  background: #371908;
+  color: white;
+  border: none;
+  border-radius: 50px;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 10px 30px rgba(55, 25, 8, 0.2);
+}
+
+.primary-back-btn:hover {
+  transform: translateY(-3px);
+  background: #522c16;
+  box-shadow: 0 15px 40px rgba(55, 25, 8, 0.3);
+}
+
+.secondary-browse-btn {
+  padding: 18px 35px;
+  background: white;
+  color: #371908;
+  border: 2px solid #e0cfc2;
+  border-radius: 50px;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.secondary-browse-btn:hover {
+  border-color: #371908;
+  background: #fdfaf8;
+}
+
+/* Blobs */
+.floating-elements {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.blob {
+  position: absolute;
+  filter: blur(80px);
+  border-radius: 50%;
+  opacity: 0.15;
+}
+
+.blob-1 {
+  width: 400px;
+  height: 400px;
+  background: #6c3600;
+  top: -100px;
+  right: -100px;
+}
+
+.blob-2 {
+  width: 350px;
+  height: 350px;
+  background: #8b5e3c;
+  bottom: -50px;
+  left: -100px;
+}
+
+@media (max-width: 480px) {
+  .notfound-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  
+  .primary-back-btn, 
+  .secondary-browse-btn {
+    width: 100%;
+  }
+
+  .error-title {
+    font-size: 26px;
+  }
+}

@@ -1,0 +1,153 @@
+.buzzing-section {
+  width: 100%;
+  background: #e8dcca;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-left: 36px;
+  /* FIX: this used to also carry padding-bottom:32px, which stacked with
+     the next section's .home-section margin-top (Home.css) and created an
+     oversized, inconsistent gap before "Curated for your Growth". Spacing
+     between sections now comes from .home-section alone. */
+}
+
+.buzzing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-right: 56px;
+  margin-bottom: 34px;
+  background: #e8dcca;
+}
+
+.buzzing-copy {
+  background: #e8dcca;
+}
+
+.buzzing-copy h2 {
+  width: 100%;
+  height: auto;
+
+  color: #2F190E;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 60px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: normal;
+  padding-bottom: 2px;
+  margin-bottom: 10px;
+}
+
+.buzzing-copy p {
+  width: 100%;
+  height: auto;
+
+  color: #2F190E;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 380;
+  line-height: normal;
+
+  margin-top: 12px;
+}
+
+.view-all-btn {
+  margin-top: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #27170e;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.view-all-text {
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 4px;
+  transition: letter-spacing 0.3s ease;
+}
+
+.view-all-arrow {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+  transition: transform 0.4s ease;
+}
+
+.view-all-btn:hover .view-all-text {
+  letter-spacing: 7px;
+}
+
+.view-all-btn:hover .view-all-arrow {
+  transform: translateX(36px);
+}
+
+.buzzing-carousel-window {
+  width: 100%;
+  overflow-x: auto;
+  padding-left: 4px;
+  background: #e8dcca;
+}
+
+@media (max-width: 1100px) {
+  .buzzing-section {
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 768px) {
+
+  .buzzing-header {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-right: 0;
+    margin-bottom: 20px;
+  }
+
+  .buzzing-copy {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .buzzing-copy h2 {
+    font-size: 28px;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    white-space: nowrap;
+  }
+
+  .buzzing-copy p {
+    font-size: 13px;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .view-all-btn {
+    margin-top: 0;
+    flex-shrink: 0;
+    align-self: flex-end;
+    padding-bottom: 2px;
+  }
+
+  .view-all-text {
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  .view-all-arrow {
+    font-size: 20px;
+  }
+
+}

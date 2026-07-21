@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    // Helper function to check if user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user owns the file
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // 🛡️ SECURITY: Whitelist file types and sizes
+    function isImage() {
+      return request.resource.contentType.matches('image/.*');
+    }
+
+    function isSmallFile(maxMB) {
+      return request.resource.size < maxMB * 1024 * 1024;
+    }
+
+    function isMaster() {
+      return isSignedIn() && (
+        request.auth.token.email == 'mrpk@ieee.org' ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(master)')
+      );
+    }
+
+    // Helper function to check for Admin/Host roles via Firestore
+    function isAdmin() {
+      return isSignedIn() && (
+        isMaster() ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(admin|host)')
+      );
+    }
+
+    // --- EVENT POSTERS ---
+    match /event_posters/{allPaths=**} {
+      allow read: if true; 
+      allow write: if isSignedIn() && isImage() && isSmallFile(10); 
+    }
+
+    // --- POSTERS ---
+    match /posters/{allPaths=**} {
+      allow read: if true; 
+      allow write: if isSignedIn() && isImage() && isSmallFile(10); 
+    }
+
+    // --- LOGOS ---
+    match /logos/{allPaths=**} {
+      allow read: if true; 
+      allow write: if isSignedIn() && isImage() && isSmallFile(10); 
+    }
+
+    // --- USER AVATARS ---
+    match /avatars/{userId} {
+      allow read: if true; 
+      allow write: if isOwner(userId) && isImage() && isSmallFile(5);
+    }
+
+    // --- DOCUMENTS (Identity Verification) ---
+    match /verifications/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) && isSmallFile(10);
+    }
+    
+    // --- CUSTOM REGISTRATION FILES ---
+    match /custom_registrations/{allPaths=**} {
+      allow read: if true; 
+      allow write: if isSignedIn() && isSmallFile(10); 
+    }
+
+    // --- EVENT ASSETS (Resource Vault: photos/docs a host uploads per event) ---
+    match /event_assets/{eventId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isSmallFile(25);
+      allow delete: if isSignedIn();
+    }
+
+    // --- EVENT RECEIPTS (Financial Intelligence evidence uploads) ---
+    match /event_receipts/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isSmallFile(25);
+      allow delete: if isSignedIn();
+    }
+  }
+}

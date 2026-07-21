@@ -1,0 +1,769 @@
+/* ── ELEVATE SECTION ── */
+.elevate-section {
+  width: 100%;
+  min-height: 650px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 520px;
+
+  align-items: stretch;
+  background: #e8dcca;
+  overflow: hidden;
+  margin-top: 0;
+  position: relative;
+  z-index: 1;
+  padding-left: 0;
+  gap: clamp(12px, 2vw, 24px);
+}
+
+/* ── LEFT PANEL ── */
+.elevate-left {
+  width: 100%;
+  padding: 52px 0 40px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+
+  /* Entrance animation */
+}
+
+.elevate-title {
+  margin-top: 0;
+  width: 700px;
+  max-width: 100%;
+  font-family: Outfit, sans-serif;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 900;
+  line-height: 1.1;
+  background: linear-gradient(90deg, #e19f5d 0%, #6c3600 48.08%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+}
+
+.elevate-desc {
+  margin-top: 20px;
+  padding-top: 8px;
+  width: 690px;
+  max-width: 100%;
+  color: #a17950;
+  font-family: Inter, sans-serif;
+  font-size: clamp(14px, 1.5vw, 20px);
+  font-weight: 400;
+  line-height: 1.6;
+
+}
+
+.elevate-buttons {
+  margin-top: 42px;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  justify-content: flex-start;
+
+}
+
+.elevate-buttons a {
+  display: inline-flex;
+  width: auto;
+}
+
+.btn-primary {
+  margin-top: 18px;
+  width: 240px;
+  flex: none;
+  height: 72px;
+  border-radius: 14px;
+  border: none;
+  background: #7b431f;
+  color: #fff;
+  font-family: Inter, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary:hover {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 12px 28px rgba(123, 67, 31, 0.35);
+  background: #8f4f24;
+}
+
+.btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-secondary {
+  margin-top: 18px;
+  width: 240px;
+  flex: none;
+  height: 72px;
+  border-radius: 14px;
+  color: #5b3926;
+  font-family: Inter, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2px solid rgba(146, 114, 98, 0.35);
+  background: #efe6d8;
+  box-shadow: #00000040 0px 2px 6px, #0000001a 0px 1px 4px;
+  transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-secondary:hover {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.15);
+  background: #f5ede0;
+}
+
+.btn-secondary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* ── RIGHT PANEL ── */
+.schedule-area-shell {
+  position: relative;
+  width: 100%;
+  min-height: 650px;
+  overflow: visible;
+  display: flex;
+  align-items: stretch;
+}
+
+.schedule-area {
+  position: relative;
+  width: 100%;
+  min-height: 650px;
+  overflow: visible;
+  will-change: transform, opacity;
+}
+
+.schedule-area-content {
+  position: relative;
+  width: 100%;
+  min-height: 650px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Brown diagonal background shape */
+.schedule-area::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #7b431f;
+  
+
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    88% 100%,
+    0 18%
+  );
+  z-index: 0;
+  transform-origin: top right;
+  animation: shapeReveal 1s cubic-bezier(0.16, 1, 0.3, 1) 0.5s both;
+}
+@keyframes shapeReveal {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 89%, 100% 89%, 100% 11%); }
+  to   { clip-path: polygon(0 0, 100% 0, 100% 89%, 94% 89%, 0 11%); }
+}
+
+.schedule-area::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 180, 100, 0.15),
+    transparent 70%
+  );
+  opacity: 0.6;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.schedule-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 34px 0 0;
+
+}
+
+.schedule-header h3 {
+  margin: 0;
+  color: #e9dbca;
+  font-family: Inter, sans-serif;
+  font-size: 24px;
+  font-weight: 300;
+  line-height: 114%;
+}
+
+/* FIX: this was hardcoded to width:590px while its parent grid column
+   (.elevate-section's second track) is only 520px wide, and it's inset by
+   left:40px on top of that — guaranteeing ~110px of overflow. Combined with
+   ScheduleCarousel's own padding-left, the swiper content was rendering
+   past home-main's overflow-x:hidden and getting clipped off-screen, which
+   is why "Your Schedule" appeared empty even with real data. Using
+   left+right instead of a fixed width keeps it inside its parent at any
+   screen size. */
+.schedule-cards-position {
+  position: absolute;
+  top: 110px;
+  left: 40px;
+  right: 0;
+  width: auto;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 2;
+  margin: 0;
+}
+
+.schedule-cards-position::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+
+  display: none;
+  height: 100%;
+  background: linear-gradient(to right, transparent, #7b431f);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.btn-primary::before,
+.btn-secondary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent,
+    rgba(255,255,255,0.25),
+    transparent
+  );
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+}
+
+.btn-primary:hover::before,
+.btn-secondary:hover::before {
+  transform: translateX(100%);
+}
+
+/* ── KEYFRAMES ── */
+@keyframes elevateFloat {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+  100% { transform: translateY(0px); }
+}
+
+/* ── RESPONSIVE: Large desktops (1400px+) ── */
+@media (min-width: 1400px) {
+  .elevate-title {
+    font-size: 68px;
+  }
+
+  .elevate-desc {
+    font-size: 26px;
+  }
+
+}
+
+/* ── RESPONSIVE: Standard laptops (1200px–1399px) ── */
+@media (max-width: 1399px) and (min-width: 1200px) {
+  .elevate-title {
+    font-size: 72px;
+  }
+
+}
+
+/* ── RESPONSIVE: Small laptops / large tablets landscape (992px–1199px) ── */
+@media (max-width: 1199px) and (min-width: 992px) {
+  .elevate-title {
+    font-size: 56px;
+    width: 100%;
+  }
+
+  .elevate-desc {
+    width: 100%;
+    font-size: 20px;
+    margin-top: 28px;
+  }
+
+  .elevate-buttons {
+    gap: 14px;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 220px;
+    height: 60px;
+    font-size: 16px;
+  }
+
+}
+
+@media (max-width:991px) and (min-width:769px){
+
+  .elevate-section{
+      grid-template-columns:55% 45%;
+      gap:16px;
+      min-height:560px;
+  }
+  
+  .elevate-left{
+      padding:40px 0 30px 20px;
+  }
+  
+  .elevate-title{
+      font-size:44px;
+      line-height:1.05;
+      width:100%;
+  }
+  
+  .elevate-desc{
+      width:100%;
+      max-width:95%;
+      font-size:16px;
+      margin-top:20px;
+  }
+  
+  .elevate-buttons{
+      gap:10px;
+  }
+  
+  .btn-primary,
+  .btn-secondary{
+      width:100%;
+      height:46px;
+      font-size:14px;
+      padding: 10px;
+  }
+  
+  .schedule-header{
+      padding:20px 20px 0 0;
+  }
+  
+  .schedule-header h3{
+      font-size:18px;
+  }
+  
+  .schedule-cards-position{
+      left:20px;
+      right: 0;
+      max-width: calc(100% - 20px);
+  }
+  
+  .schedule-area,
+  .schedule-area-shell,
+  .schedule-area-content{
+      min-height:560px;
+  }
+  
+  }
+
+/* ── MOBILE (≤768px) ── */
+@media (max-width: 768px) {
+  .elevate-section {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 16px;
+    padding-bottom: 0;
+  }
+
+  .elevate-left {
+    padding: 24px 16px;
+    order: 1;
+  }
+
+  .elevate-title {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 40px;
+    letter-spacing: 0.4px;
+    width: 329px;
+    max-width: 100%;
+    margin-top: 0;
+    background: linear-gradient(180deg, #e19f5d 0%, #6c3600 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .elevate-desc {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 22.75px;
+    letter-spacing: -0.15px;
+    color: #a17950;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .elevate-buttons {
+    flex-direction: row;
+    gap: 12px;
+    margin-top: 16px;
+    width: 100%;
+    display: flex;
+    padding: 0;
+  }
+
+  .elevate-buttons a {
+    flex: 1;
+    display: flex;
+    text-decoration: none !important;
+    min-width: 0;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    display: flex;
+    width: 100% !important;
+    padding: 14px 4px;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+    margin-top: 0;
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 700;
+    height: 48px;
+  }
+
+  .btn-primary {
+    background: #7b431f;
+    color: #fff;
+    border: none;
+  }
+
+  .btn-secondary {
+    border: 1.5px solid #fff1e1;
+    background: rgba(217, 217, 217, 0.01);
+    color: #5b3926;
+  }
+
+  /* Right panel on mobile */
+  .schedule-area {
+    min-height: auto;
+    order: 2;
+    padding: 0;
+    margin-top: 16px;
+    overflow: visible;
+    opacity: 1;
+  }
+
+  .schedule-area-shell {
+    min-height: auto;
+    order: 2;
+    margin-top: 16px;
+  }
+
+  .schedule-area-content {
+    min-height: auto;
+  }
+
+  .schedule-area::before {
+    display: none;
+  }
+
+  .schedule-area::after {
+    opacity: 0.35;
+  }
+
+  .schedule-header {
+    display: flex;
+    height: 28px;
+    padding: 0 16px;
+    align-items: center;
+    justify-content: flex-start;
+    margin-bottom: 20px;
+    gap: 8px;
+    opacity: 1;
+  }
+
+  .calendar-icon {
+    font-size: 20px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  .schedule-header h3 {
+    color: #27170e !important;
+    font-family: "Inter", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.44px;
+    margin: 0;
+  }
+
+  .schedule-cards-position {
+    position: relative;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    margin-top: 0;
+    overflow: visible;
+    padding-bottom: 20px;
+    padding-left: 16px;
+    opacity: 1;
+  }
+
+  .schedule-cards-position::after {
+    display: none;
+  }
+}
+
+
+/* ── Small phones (≤390px) ── */
+@media (max-width: 390px) {
+  .elevate-title {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .elevate-desc {
+    font-size: 13px;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    font-size: 13px;
+    height: 44px;
+  }
+  .elevate-buttons a {
+  flex: 1;
+  display: flex;
+  min-width: 0; /* 🔥 critical fix */
+}
+}
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.96);
+}
+.btn-primary,
+.btn-secondary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after,
+.btn-secondary::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  background: rgba(255,255,255,0.25);
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.5s ease;
+}
+
+.btn-primary:active::after,
+.btn-secondary:active::after {
+  width: 200%;
+  height: 200%;
+  transform: scale(1);
+}
+
+
+/* ── MOBILE BUTTON FIX (IMPORTANT) ── */
+@media (max-width: 768px) {
+
+  .elevate-buttons {
+    display: flex !important;   /* force flex */
+    flex-direction: row;
+    width: 100%;
+    gap: 2px;
+  }
+
+  .elevate-buttons a {
+    flex: 1;
+    display: block;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 50% !important;
+    height: 44px;
+    font-size: 13px;
+    margin: 0;
+  }
+
+  .elevate-buttons a {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+  }
+
+}
+
+/* Desktop hover (only where hover exists) */
+@media (hover: hover) {
+  .btn-primary:hover,
+  .btn-secondary:hover {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+/* Mobile tap feedback */
+.btn-primary:active,
+.btn-secondary:active {
+  transform: scale(0.95);
+  transition: transform 0.1s ease;
+}
+
+/* Smooth ripple feel */
+.btn-primary,
+.btn-secondary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after,
+.btn-secondary::after {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: 0;
+  background: rgba(255,255,255,0.25);
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.5s ease;
+}
+
+.btn-primary:active::after,
+.btn-secondary:active::after {
+  width: 200%;
+  height: 200%;
+  transform: scale(1);
+}
+
+.elevate-desc {
+  font-size: clamp(14px, 2vw, 20px);
+}
+
+/* ── EMPTY STATE GLASSMORPHISM ── */
+.schedule-empty-wrapper {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 520px;
+  height: 250px;
+  margin-top: 40px;
+  margin-left: auto;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.schedule-empty-glass {
+  width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 30px;
+  color: #fff;
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+}
+
+.schedule-empty-glass h4 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  margin: 12px 0 10px 0;
+  letter-spacing: 0.5px;
+}
+
+.schedule-empty-glass p {
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  max-width: 85%;
+  line-height: 1.5;
+  color: #fce2cd;
+  margin: 0 0 24px 0;
+}
+
+.schedule-empty-glass .empty-btn {
+  padding: 12px 28px;
+  background: #fff;
+  color: #7b431f;
+  border-radius: 12px;
+  text-decoration: none;
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.schedule-empty-glass .empty-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  background: #f5ede0;
+}
+
+@media (max-width: 991px) and (min-width: 769px) {
+  .schedule-empty-glass h4 { font-size: 20px; }
+  .schedule-empty-glass p { font-size: 13px; max-width: 95%; }
+}
+@media (max-width: 768px) {
+  .schedule-empty-wrapper {
+    position: relative;
+    top: 0; left: 16px;
+    width: calc(100% - 32px);
+    max-width: none;
+    margin-top: 0;
+    margin-left: 0;
+    margin-bottom: 30px;
+  }
+  .schedule-empty-glass {
+    background: #7b431f;
+    box-shadow: 0 4px 20px rgba(123, 67, 31, 0.2);
+    border: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Shared motion handles section entry now. Keep the layout live and still. */
+.elevate-left,
+.elevate-title,
+.elevate-desc,
+.elevate-buttons,
+.schedule-area,
+.schedule-header,
+.schedule-cards-position,
+.schedule-empty-wrapper {
+  opacity: 1;
+}

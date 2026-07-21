@@ -1,0 +1,102 @@
+.buzz-card {
+  width: 100%;
+  border-radius: 40px;
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.3s ease;
+  border: 1.003px solid #27170E;
+  background-color: #CDB79D; /* Matching the bottom section color from mocks */
+}
+
+.buzz-card:hover {
+  transform: translateY(-8px);
+}
+
+.buzz-card-image {
+  width: 100%;
+  height: 289px; /* From Figma layout query */
+  border-radius: 20px 20px 0 0;
+  background-color: lightgray;
+  background-position: 0.297px -8.798px;
+  background-size: 100% 237.378%;
+  background-repeat: no-repeat;
+  position: relative;
+}
+
+.buzz-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.8) 100%);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.buzz-category {
+  color: #FFF;
+  font-size: 10px;
+  font-weight: 700;
+  opacity: 0.9;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.buzz-title-overlay {
+  color: #FFF;
+  font-size: 24px;
+  font-weight: 800;
+  margin: 4px 0 0 0;
+  line-height: 1.1;
+}
+
+.buzz-card-footer {
+  padding: 20px 24px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.buzz-badge {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.9);
+  color: #27170E;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.buzz-title-footer {
+  color: #27170E;
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.btn-know-more {
+  background: #FFF;
+  border: 1px solid #27170E;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #27170E;
+  cursor: pointer;
+  width: fit-content;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.btn-know-more:hover {
+  background: #27170E;
+  color: #FFF;
+}
+
+.hero-image {
+  object-fit: cover;
+  object-position: center 30%;
+}

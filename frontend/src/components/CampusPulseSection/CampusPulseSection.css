@@ -1,0 +1,192 @@
+.campus-pulse-section {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-bottom: 72px;
+
+  background: #361800;
+}
+
+.campus-pulse-section::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 58%;
+  z-index: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(54, 24, 0, 0.18) 0%,
+      rgba(54, 24, 0, 0.28) 22%,
+      rgba(54, 24, 0, 0.42) 42%,
+      rgba(54, 24, 0, 0.68) 65%,
+      rgba(54, 24, 0, 0.9) 82%,
+      #361800 100%
+    ),
+    url("/src/assets/Celebrations.png");
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center top;
+}
+
+.campus-pulse-overlay {
+  display: none;
+}
+
+.pulse-br {
+  display: none;
+}
+
+.campus-pulse-content {
+  position: relative;
+  z-index: 2;
+  margin: 0 auto;
+  padding-top: 56px;
+  box-sizing: border-box;
+  
+}
+
+.campus-pulse-content h2 {
+  margin: 0;
+  background: linear-gradient(90deg, #FEFCC1, #FF8C08);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 60px;
+  font-weight: 700;
+  line-height: 1.05;
+  padding-left: 36px;
+}
+
+.campus-pulse-content p {
+  margin: 20px 0 0;
+  color: #f8edc6;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1.2;
+  padding-left: 36px;
+}
+
+.campus-pulse-carousel {
+  margin-top: 64px;
+  width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.pulse-track {
+  display: flex;
+  width: max-content;
+  gap: 90px;
+  align-items: center;
+  will-change: transform;
+  animation: scrollLoop 25s linear infinite;
+}
+
+.campus-pulse-carousel:hover .pulse-track {
+  animation-play-state: paused;
+}
+
+.campus-pulse-card {
+  flex: 0 0 760px;
+  width: 760px;
+  height: 430px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.35);
+}
+
+.campus-pulse-card--small {
+  flex: 0 0 260px;
+  width: 260px;
+  height: 470px;
+}
+
+.campus-pulse-card-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+@keyframes scrollLoop {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 768px) {
+  .campus-pulse-section {
+    min-height: auto;
+    padding-bottom: 60px;
+    background: #1a0d00;
+  }
+
+  .campus-pulse-section::before {
+    height: 100%;
+    opacity: 0.4;
+    background: 
+      linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 50%, rgba(0,0,0,0.8) 100%),
+      url("/src/assets/Celebrations.png");
+  }
+
+  .campus-pulse-content {
+    padding-top: 40px;
+  }
+
+  .campus-pulse-content h2 {
+    padding-left: 0;
+    margin: 0;
+    width: 292px;
+    font-family: 'Inter', sans-serif;
+    font-size: 24px;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 32px;
+    letter-spacing: 0.07px;
+    background: linear-gradient(180deg, #FEFCC1 20%, #FF8C08 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .pulse-br {
+    display: block;
+  }
+
+  .campus-pulse-content p {
+    padding-left: 0;
+    margin: 12px 0 0;
+    color: #FEFCC1;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    letter-spacing: -0.15px;
+  }
+
+  .campus-pulse-carousel {
+    margin-top: 40px;
+  }
+
+  .pulse-track {
+    gap: 20px;
+  }
+
+  .campus-pulse-card {
+    flex: 0 0 250px;
+    width: 250px;
+    height: 160px;
+    border-radius: 14px;
+  }
+}
+

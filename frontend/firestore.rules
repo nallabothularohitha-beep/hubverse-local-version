@@ -1,0 +1,331 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is logged in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if user owns the document
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Helper function to check if a user is registered under a certain role
+    function hasRole(uid, roles) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+             get(/databases/$(database)/documents/users/$(uid)).data.get('role', '').lower() in roles;
+    }
+
+    // Helper function to check for Master/God Mode Access
+    function isMaster() {
+      return request.auth != null && (
+        (request.auth.token != null && request.auth.token.get('email', '') in ['mrpk@ieee.org']) ||
+        hasRole(request.auth.uid, ['master'])
+      );
+    }
+
+    // Helper function to dynamically check for Administrative/Hosting Roles
+    function isAdmin() {
+      return request.auth != null && (
+        isMaster() ||
+        hasRole(request.auth.uid, ['admin', 'host'])
+      );
+    }
+
+    // Helper function to check if user owns document via Email (for Migration)
+    function isEmailOwner(email) {
+      return request.auth != null && 
+             request.auth.token != null && 
+             request.auth.token.get('email', '') == email;
+    }
+
+    // Helper function to check if registration is open for an event
+    function isRegistrationOpen(eventId) {
+      return (
+        exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.get('registrationClosed', false) == false
+      ) || (
+        exists(/databases/$(database)/documents/fests/$(eventId)) &&
+        get(/databases/$(database)/documents/fests/$(eventId)).data.get('registrationClosed', false) == false
+      );
+    }
+
+    // Helper function to check if user is the host of an event
+    function isEventHost(eventId, uid) {
+      return (
+        exists(/databases/$(database)/documents/events/$(eventId)) &&
+        get(/databases/$(database)/documents/events/$(eventId)).data.get('hostUid', '') == uid
+      ) || (
+        exists(/databases/$(database)/documents/fests/$(eventId)) &&
+        get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostUid', '') == uid
+      );
+    }
+
+    // --- USERS COLLECTION ---
+    match /users/{userId} {
+      allow get: if isSignedIn(); 
+      allow list: if isSignedIn();
+      
+      // Allow users to create their own profile with non-administrative roles
+      allow create: if request.auth != null && isOwner(userId) && (
+        request.resource.data.get('role', 'USER') in ['USER', 'student', 'STUDENT', 'FACULTY', 'INDUSTRY', 'faculty', 'industry'] ||
+        (request.auth.token != null && request.auth.token.get('email', '') in ['mrpk@ieee.org'])
+      );
+      
+      // Allow owners to update non-sensitive fields, and admins to perform updates
+      allow update: if request.auth != null && resource != null && (
+        (
+          (isOwner(userId) || isEmailOwner(userId)) &&
+          request.resource.data.get('role', 'USER') in ['USER', 'student', 'STUDENT', 'FACULTY', 'INDUSTRY', 'faculty', 'industry'] &&
+          resource.data.get('role', 'USER') in ['USER', 'student', 'STUDENT', 'FACULTY', 'INDUSTRY', 'faculty', 'industry'] &&
+          request.resource.data.get('email', '') == request.auth.token.get('email', '') &&
+          request.resource.data.get('banned', false) == resource.data.get('banned', false) &&
+          request.resource.data.get('is_active', true) == resource.data.get('is_active', true)
+        ) ||
+        isMaster() || 
+        isAdmin()
+      );
+      
+      // Allow owners and admins to perform deletes
+      allow delete: if request.auth != null && (
+        isOwner(userId) || isEmailOwner(userId) || isMaster() || isAdmin()
+      );
+
+      // Allow authenticated users to read the new scalable registrations subcollection
+      // for team-member discovery and verification. Contains no PII.
+      match /registrations/{regId} {
+        allow read: if isSignedIn() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- EVENTS & FESTS COLLECTIONS ---
+    match /events/{eventId} {
+      allow read: if true; 
+      allow create: if isAdmin(); 
+      allow update: if isSignedIn() && (
+        resource.data.hostUid == request.auth.uid || 
+        isAdmin() || 
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+      );
+      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+    }
+
+    match /fests/{festId} {
+      allow read: if true; 
+      allow create: if isAdmin(); 
+      allow update: if isSignedIn() && (
+        resource.data.hostUid == request.auth.uid || 
+        isAdmin() || 
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+      );
+      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+    }
+    
+
+    // --- REGISTRATIONS COLLECTION ---
+    match /registrations/{regId} {
+      // allow list: For Master (Global), or Users (Filtered to themselves)
+      allow list: if isSignedIn() && (
+        isMaster() || 
+        isAdmin() ||
+        (
+          (request.query.get('limit', null) == null || request.query.limit <= 100) &&
+          (
+            resource.data.get('uid', '') == request.auth.uid ||
+            resource.data.get('email', '') == request.auth.token.get('email', '')
+          )
+        )
+      );
+
+      allow get: if isSignedIn() && (
+        resource == null || 
+        request.auth.uid == resource.data.get('uid', '') || 
+        (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', '')) ||
+        isAdmin() || 
+        (resource.data.get('eventId', '') != '' && isEventHost(resource.data.eventId, request.auth.uid))
+      );
+
+      // 🔒 PROTECT: Users can only register for themselves, and only while
+      // the host hasn't closed registration. This mirrors the client-side
+      // check in EventRegistration.jsx so a direct SDK write can't bypass it.
+      //
+      // 🔒 MONEY SAFETY: a self-registration create can NEVER claim paid:true
+      // or status:'approved'. Every real online registration is created
+      // server-side by confirmRegistration (Cloud Function, Admin SDK —
+      // bypasses these rules entirely) only after verifying the Razorpay
+      // signature. Without this, a signed-in user could write paid:true
+      // directly via the SDK, and payment reconciliation
+      // (autoRecoverRegistration) would treat it as "already registered"
+      // and never correct it — a free-ticket exploit.
+      //
+      // 🎟️ HOST WALK-IN EXCEPTION: HostAttendees.jsx's manual/cash
+      // registration writes a synthetic uid ("guest_...") that never
+      // matches request.auth.uid, so it needs its own branch — scoped to
+      // the actual host of that specific event, same trust boundary the
+      // update/delete rules below already use.
+      allow create: if isSignedIn() && (
+        (
+          (request.resource.data.get('uid', '') == request.auth.uid || (request.auth.token != null && request.resource.data.get('uid', '') == request.auth.token.get('email', ''))) &&
+          (
+            request.resource.data.get('eventId', '') == '' ||
+            isRegistrationOpen(request.resource.data.get('eventId', ''))
+          ) &&
+          request.resource.data.get('paid', false) == false &&
+          request.resource.data.get('status', '') != 'approved'
+        ) ||
+        (
+          request.resource.data.get('eventId', '') != '' &&
+          isEventHost(request.resource.data.eventId, request.auth.uid)
+        ) ||
+        isMaster()
+      );
+
+      allow update: if isAdmin() || (
+        isSignedIn() && (
+          (request.auth.uid == resource.data.get('uid', '') || (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', ''))) &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attended', 'attendedAt', 'exited', 'exitedAt', 'foodScanned', 'vehicleScanned', 'status', 'paid', 'paymentId']))
+        ) || 
+        isEventHost(resource.data.get('eventId', ''), request.auth.uid)
+      );
+
+      allow delete: if isAdmin() || (
+        isSignedIn() && (
+          isEventHost(resource.data.get('eventId', ''), request.auth.uid)
+        )
+      );
+    }
+
+    // --- CONNECTIONS COLLECTION ---
+    match /connections/{docId} {
+      allow read: if isSignedIn() && 
+        (resource == null || request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId);
+      
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.senderId;
+      
+      allow update: if isSignedIn() && 
+        request.auth.uid == resource.data.receiverId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+      
+      allow delete: if false;
+    }
+    
+    match /institutes/{instId} {
+      allow read: if true; 
+      allow write: if isAdmin(); 
+    }
+
+    match /announcements/{id} {
+      allow read: if true; 
+      // Admins and hosts can write any announcement.
+      // Users can create targeted or event notifications (e.g. volunteer assignments, attendee notifications).
+      allow create: if isSignedIn() && (
+        isAdmin() || 
+        request.resource.data.type in ["targeted", "event"]
+      );
+      allow update, delete: if isAdmin() || isSignedIn();
+    }
+
+    match /mail/{id} {
+      // 🔒 ADVERSARIAL FIX (S12): Prevent Global Mail Spam
+      // Users can only email themselves. Admins/Hosts can email anyone (e.g., waitlist promotion).
+      allow create: if isAdmin() || (isSignedIn() && request.resource.data.to == request.auth.token.email); 
+    }
+
+    // --- REFUNDS COLLECTION ---
+    match /refunds/{refundId} {
+      allow read: if isMaster();
+      allow create: if isAdmin();
+      allow update, delete: if isMaster();
+    }
+
+    match /security_codes/{email} {
+      allow read: if isSignedIn() && request.auth.token.email == email;
+      allow write: if false; 
+    }
+
+    // 🔒 SECURE OTP REGISTRY (Cloud Only)
+    match /otp_registry/{email} {
+      allow read, write: if false; // Deny all. Only Cloud Functions can access.
+    }
+
+    // --- PLATFORM FEEDBACK ---
+    match /platform_feedback/{feedbackId} {
+      allow read: if isMaster();
+      allow create: if isSignedIn();
+      allow update, delete: if isMaster();
+    }
+
+    // --- GLOBAL METADATA ---
+    match /metadata/{id} {
+      allow read: if true; 
+      allow update: if (id == 'stats' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hits', 'lastHit'])) || isMaster();
+      allow create, delete: if isMaster();
+    }
+
+    // ─── Daily Event Feedback ──────────────────────────────────────────
+    match /event_feedback/{feedbackId} {
+      allow create: if true;
+      // Emergency Mode: Allow any authenticated host/admin to read feedback data
+      allow read, update: if request.auth != null;
+      allow delete: if false;
+    }
+
+    // --- HUB LINKS (URL Shortener / QR Generator) ---
+    match /hubLinks/{code} {
+      // Public read of a single code: HubRedirect (/h/:code) is intentionally
+      // NOT behind auth — anyone scanning a QR poster or clicking a link
+      // must be able to resolve it while logged out.
+      allow get: if true;
+
+      // Listing/streaming *all* links (used by the Hub dashboard's live feed
+      // + stats) stays restricted to staff.
+      allow list: if isAdmin();
+
+      // Only admins/hosts/master can mint new short links or QR codes.
+      allow create: if isAdmin();
+
+      // Click tracking is fire-and-forget from an anonymous visitor
+      // (HubRedirect isn't behind auth), so this can't require isAdmin() —
+      // it's scoped so an anonymous update can ONLY touch the click-tracking
+      // fields. Staff can still update anything else (e.g. deactivating a link).
+      allow update: if isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'lastClickAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // --- EVENT ASSETS ---
+    match /event_assets/{assetId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn();
+    }
+
+    // --- EVENT VOLUNTEERS ---
+    match /event_volunteers/{volunteerId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn();
+    }
+
+    // --- EVENT BUDGETS ---
+    match /event_budgets/{budgetId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn();
+    }
+
+    // --- EVENT LEDGER ---
+    match /event_ledger/{ledgerId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn();
+    }
+
+    // --- AUDIT LOGS ---
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if isMaster();
+    }
+  }
+}

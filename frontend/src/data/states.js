@@ -1,0 +1,42 @@
+/**
+ * Hubverse States and Union Territories Database
+ */
+
+export const STATES = [
+  { name: "Andhra Pradesh", short: "Amaravati" },
+  { name: "Arunachal Pradesh", short: "Itanagar" },
+  { name: "Assam", short: "Dispur" },
+  { name: "Bihar", short: "Patna" },
+  { name: "Chhattisgarh", short: "Raipur" },
+  { name: "Goa", short: "Panaji" },
+  { name: "Gujarat", short: "Gandhinagar" },
+  { name: "Haryana", short: "Chandigarh" },
+  { name: "Himachal Pradesh", short: "Shimla" },
+  { name: "Jharkhand", short: "Ranchi" },
+  { name: "Karnataka", short: "Bangalore" },
+  { name: "Kerala", short: "Thiruvananthapuram" },
+  { name: "Madhya Pradesh", short: "Bhopal" },
+  { name: "Maharashtra", short: "Mumbai" },
+  { name: "Manipur", short: "Imphal" },
+  { name: "Meghalaya", short: "Shillong" },
+  { name: "Mizoram", short: "Aizawl" },
+  { name: "Nagaland", short: "Kohima" },
+  { name: "Odisha", short: "Bhubaneshwar" },
+  { name: "Punjab", short: "Chandigarh" },
+  { name: "Rajasthan", short: "Jaipur" },
+  { name: "Sikkim", short: "Gangtok" },
+  { name: "Tamil Nadu", short: "Chennai" },
+  { name: "Telangana", short: "Hyderabad" },
+  { name: "Tripura", short: "Agartala" },
+  { name: "Uttarakhand", short: "Dehradun" },
+  { name: "Uttar Pradesh", short: "Lucknow" },
+  { name: "West Bengal", short: "Kolkata" },
+  { name: "Andaman and Nicobar Islands", short: "Sri Vijaya Puram" },
+  { name: "Chandigarh", short: "Chandigarh" },
+  { name: "Dadra and Nagar Haveli and Daman & Diu", short: "Daman" },
+  { name: "The Government of NCT of Delhi", short: "Delhi" },
+  { name: "Jammu & Kashmir", short: "Srinagar/Jammu" },
+  { name: "Ladakh", short: "Leh" },
+  { name: "Lakshadweep", short: "Kavaratti" },
+  { name: "Puducherry", short: "Puducherry" }
+];

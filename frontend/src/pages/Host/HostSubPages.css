@@ -1,0 +1,224 @@
+/* ── Shared styles for Resource Vault / Financial Intelligence / Volunteers Hub ── */
+/* Pixel-matched to Figma file JoffEIZvBJ1OZMangL6Eqv (PC.ADMIN) */
+
+.hsp-page {
+  background-color: #E9DBCA;
+  min-height: 100vh;
+  padding: 118px 40px 96px 40px;
+  font-family: 'Inter', sans-serif;
+  color: #1A1A1A;
+  box-sizing: border-box;
+}
+
+/* ── Header ── */
+.hsp-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.hsp-back-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #8B5A2B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.hsp-back-btn:hover { background: rgba(139, 90, 43, 0.08); }
+
+.hsp-title {
+  font-size: 50px;
+  font-weight: 700;
+  color: #2C1B12;
+  letter-spacing: -0.9px;
+  line-height: 60px;
+  margin: 0 0 8px 0;
+}
+
+.hsp-title-accent {
+  font-weight: 600;
+  color: #A17950;
+}
+
+.hsp-subtitle {
+  font-size: 20px;
+  font-weight: 300;
+  color: #4A5565;
+  letter-spacing: -0.9px;
+  line-height: 28px;
+  margin: 0;
+}
+
+/* ── Generic card ── */
+.hsp-card {
+  background: #FFFFFF;
+  border: 0.75px solid rgba(75, 54, 33, 0.1);
+  border-radius: 14px;
+  box-shadow: 0px 1px 1.5px rgba(0,0,0,0.1), 0px 1px 1px rgba(0,0,0,0.1);
+}
+
+/* ── Buttons ── */
+.hsp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: none;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  white-space: nowrap;
+}
+
+.hsp-btn-soft {
+  height: 41px;
+  padding: 0 16px;
+  background: rgba(139, 90, 43, 0.1);
+  color: #8B5A2B;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.15px;
+}
+
+.hsp-btn-soft:hover { background: rgba(139, 90, 43, 0.18); }
+
+.hsp-btn-primary {
+  height: 48px;
+  padding: 0 24px;
+  background: #8B5A2B;
+  color: white;
+  border-radius: 12.7px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.3px;
+  box-shadow: 0px 5px 4px rgba(0,0,0,0.1), 0px 3px 2.5px rgba(0,0,0,0.1);
+  transition: filter 0.2s, transform 0.2s;
+}
+
+.hsp-btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.hsp-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.hsp-btn-dark {
+  height: 50px;
+  width: 100%;
+  background: #2C1B12;
+  color: white;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.23px;
+}
+
+.hsp-btn-dark:hover { filter: brightness(1.15); }
+.hsp-btn-dark:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Stat icon wrap ── */
+.hsp-icon-wrap {
+  background: rgba(139, 90, 43, 0.1);
+  border-radius: 10px;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #8B5A2B;
+}
+
+/* ── Empty state ── */
+.hsp-empty-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #F5F5DC;
+  border: 0.75px solid rgba(139, 90, 43, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8B5A2B;
+  margin: 0 auto 24px auto;
+}
+
+.hsp-empty-title {
+  font-size: 28px;
+  font-weight: 700;
+  color: #2C1B12;
+  letter-spacing: 0.38px;
+  text-align: center;
+  margin: 0 0 12px 0;
+}
+
+.hsp-empty-sub {
+  font-size: 16px;
+  color: #4A5565;
+  letter-spacing: -0.31px;
+  text-align: center;
+  margin: 0;
+}
+
+.hsp-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: rgba(26,26,26,0.5);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ── Label / input ── */
+.hsp-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8B5A2B;
+  letter-spacing: 0.26px;
+  text-transform: uppercase;
+  display: block;
+  margin-bottom: 8px;
+}
+
+.hsp-input,
+.hsp-textarea,
+.hsp-select {
+  width: 100%;
+  border: 0.75px solid #D1D5DC;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-family: 'Inter', sans-serif;
+  color: #1A1A1A;
+  outline: none;
+  box-sizing: border-box;
+  background: #fff;
+  transition: border-color 0.2s;
+}
+
+.hsp-input:focus,
+.hsp-textarea:focus,
+.hsp-select:focus { border-color: #8B5A2B; }
+
+.hsp-input::placeholder,
+.hsp-textarea::placeholder { color: rgba(10,10,10,0.5); }
+
+.hsp-textarea { resize: vertical; min-height: 105px; line-height: 21px; }
+
+/* ── Responsive ── */
+@media (max-width: 1300px) {
+  .hsp-resource-stats,
+  .hsp-budget-grid,
+  .hsp-volunteers-grid { grid-template-columns: 1fr !important; }
+}
+
+@media (max-width: 768px) {
+  .hsp-page { padding: 100px 20px 48px 20px; }
+  .hsp-title { font-size: 36px; line-height: 42px; }
+}

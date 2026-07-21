@@ -1,0 +1,363 @@
+.buzzing-cards-scroll {
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  scroll-behavior: smooth;
+  padding-bottom: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  cursor: grab;
+}
+
+.buzzing-cards-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.buzzing-cards-scroll:active {
+  cursor: grabbing;
+}
+
+.buzzing-cards-scroll.is-dragging {
+  cursor: grabbing;
+}
+
+.buzzing-cards-track {
+  display: flex;
+  justify-content: flex-start;
+  gap: 24px;
+  width: max-content;
+}
+
+/* =========================
+   CARD WRAPPER
+   ========================= */
+   .buzz-card-wrapper {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    max-width: fit-content;
+    scroll-snap-align: start;
+  }
+
+.buzz-card-wrapper:hover {
+  transform: translateY(-8px) scale(1.02);
+}
+
+/* =========================
+   CARD BASE
+   ========================= */
+
+.buzz-card {
+
+  background: #c8aa8b;
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition:
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  width: 550px;  
+  min-width: 550px;
+  min-height: 650px; /* instead of 550px */
+}
+
+.buzz-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgba(255, 255, 255, 0.2),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.buzz-card:hover,
+.buzz-card:focus-visible {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
+}
+
+.buzz-card:hover::after,
+.buzz-card:focus-visible::after {
+  opacity: 1;
+}
+
+/* =========================
+   IMAGE
+   ========================= */
+
+.buzz-card-image-wrap {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+  background: lightgray;
+}
+
+.buzz-card-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.buzz-card:hover .buzz-card-image,
+.buzz-card:focus-visible .buzz-card-image {
+  transform: scale(1.05);
+}
+
+/* =========================
+   TAGS
+   ========================= */
+
+.buzz-tag {
+  position: absolute;
+  top: 12px;
+  left: 18px;
+  z-index: 2;
+  display: inline-flex;
+  padding: 8px 12px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 100px;
+  background: #fff;
+  color: #69381d;
+  font-family: "Inter", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.buzz-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.buzz-trending-badge {
+  background: #6c3600;
+  color: #c8aa8b;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+  font-family: "Inter", sans-serif;
+}
+
+/* =========================
+   CONTENT
+   ========================= */
+
+.buzz-card-content {
+  padding: 56px 26px 34px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  
+}
+
+
+.buzz-card-content h3 {
+  margin: 0 0 24px;
+  color: #6c3600;
+  font-family: Orbitron, sans-serif;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.08;
+
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+
+  /* Clamp so long titles don't push the footer/button out of the card */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.buzz-card-content p {
+  font-size: clamp(14px, 1.2vw, 16px);
+  line-height: 1.6;
+  color: #6c3600;
+
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.buzz-card-location {
+  font-size: clamp(12px, 1vw, 14px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.buzz-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  gap: 24px;
+}
+
+.buzz-date {
+  color: #6c3600;
+  font-family: Orbitron, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* =========================
+   BUTTON
+   ========================= */
+
+.buzz-btn {
+  min-width: 190px;
+  height: 52px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 14px;
+  background: #efe7dc;
+  color: #6c3600;
+  font-family: "Inter", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.25s ease;
+}
+
+.buzz-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(108, 54, 0, 0.14);
+  background: #f5ede3;
+}
+
+.buzz-btn:active {
+  transform: scale(0.98);
+}
+
+@media (min-width:769px) and (max-width:1099px){
+
+  .buzz-card{
+      width:430px;
+      min-width:430px;
+      min-height:540px;
+  }
+  
+  .buzz-card-image-wrap{
+      height:260px;
+  }
+  .buzz-tag{
+    top:16px;
+    left:16px;
+    font-size:13px;
+    padding:6px 10px;
+}
+.buzz-trending-badge{
+  margin-top:8px;
+}
+  
+  .buzz-card-content{
+     
+        padding:48px 20px 24px;
+    
+  }
+  
+  .buzz-card-content h3{
+      font-size:30px;
+      margin-bottom:18px;
+  }
+  
+  .buzz-btn{
+      min-width:150px;
+      height:46px;
+      font-size:15px;
+  }
+  
+  }
+
+/* =========================
+   MOBILE (≤768px)
+   ========================= */
+@media (max-width: 768px) {
+  .buzzing-cards-track {
+    gap: 16px;
+  }
+
+  .buzz-card {
+    width: 78vw;
+    min-width: 260px;
+    max-width: 320px;
+    min-height: 420px;
+  }
+
+  .buzz-card-image-wrap {
+    height: 180px;
+  }
+
+  .buzz-tag {
+    top: 10px;
+    left: 12px;
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+
+  .buzz-trending-badge {
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+
+  .buzz-card-content {
+    padding: 24px 16px 16px;
+  }
+
+  .buzz-card-content h3 {
+    font-size: 20px;
+    margin-bottom: 10px;
+    -webkit-line-clamp: 2;
+  }
+
+  .buzz-card-content p {
+    font-size: 13px;
+    -webkit-line-clamp: 2;
+  }
+
+  .buzz-date {
+    font-size: 12px;
+  }
+
+  .buzz-btn {
+    min-width: 0;
+    flex: 1;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .buzz-card-footer {
+    gap: 10px;
+  }
+}

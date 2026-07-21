@@ -1,0 +1,489 @@
+/**
+ * lib/payments.js
+ * Payment Cloud Functions: Razorpay order creation, verification, webhook recovery.
+ *
+ * 🔧 FIX #7: Seat locks migrated from an array on the event document to a
+ * subcollection `seat_locks/{lockId}`. This eliminates write contention —
+ * concurrent payments no longer fight to modify the same array field.
+ * Each lock is its own document; capacity checks read the event doc but
+ * only write to the new lock doc, dramatically reducing transaction retries.
+ */
+
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
+const admin = require("firebase-admin");
+const crypto = require("crypto");
+const Razorpay = require("razorpay");
+const { db, cleanPrice, FieldValue } = require("./helpers");
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+});
+
+// ─── Razorpay Client (Lazy Singleton) ──────────────────────────────
+
+let razorpayInstance = null;
+const getRazorpay = () => {
+  if (razorpayInstance) return razorpayInstance;
+  
+  // 🛡️ PRODUCTION SYNC: Hard-forced New Key ID
+  const keyId = process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN";
+  const keySecret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+  
+  if (!keyId || !keySecret) {
+    throw new Error(`Missing Razorpay credentials! ID: ${!!keyId}, Secret: ${!!keySecret}`);
+  }
+
+  razorpayInstance = new Razorpay({ 
+    key_id: keyId, 
+    key_secret: keySecret 
+  });
+  return razorpayInstance;
+};
+
+// ─── Helpers: Seat Lock Subcollection ──────────────────────────────
+
+/**
+ * Resolves the event reference from either 'events' or 'fests' collection.
+ */
+const resolveEventRef = async (eventId) => {
+  const eventDoc = await db.collection('events').doc(eventId).get();
+  if (eventDoc.exists) return { ref: eventDoc.ref, data: eventDoc.data(), path: `events/${eventId}` };
+  const festDoc = await db.collection('fests').doc(eventId).get();
+  if (festDoc.exists) return { ref: festDoc.ref, data: festDoc.data(), path: `fests/${eventId}` };
+  return null;
+};
+
+/**
+ * Returns the seat_locks subcollection reference for a given event.
+ * Works with both events/{id} and fests/{id}.
+ */
+const getSeatLocksCol = (eventRef) => eventRef.collection('seat_locks');
+
+/**
+ * Counts currently valid (non-expired) seat locks for an event.
+ */
+const countValidLocks = async (eventRef) => {
+  const now = Date.now();
+  const locksSnap = await getSeatLocksCol(eventRef)
+    .where('expiresAt', '>', now)
+    .get();
+  return locksSnap.docs.reduce((sum, d) => sum + (d.data().count || 1), 0);
+};
+
+/**
+ * Cleans up expired seat locks for an event (fire-and-forget).
+ */
+const purgeExpiredLocks = async (eventRef) => {
+  const now = Date.now();
+  const expired = await getSeatLocksCol(eventRef)
+    .where('expiresAt', '<=', now)
+    .get();
+  const batch = db.batch();
+  expired.docs.forEach(d => batch.delete(d.ref));
+  if (!expired.empty) await batch.commit();
+};
+
+/**
+ * Removes all seat locks for a specific user on an event.
+ */
+const releaseLocksByUid = async (eventRef, uid) => {
+  const locks = await getSeatLocksCol(eventRef)
+    .where('uid', '==', uid)
+    .get();
+  const batch = db.batch();
+  locks.docs.forEach(d => batch.delete(d.ref));
+  if (!locks.empty) await batch.commit();
+};
+
+// ─── Create Razorpay Order ─────────────────────────────────────────
+
+exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "User must be logged in.");
+  
+  try {
+    const { currency, receipt, uid, eventId, formData = {}, selectedMembershipId = null } = request.data;
+    const clientUid = request.auth.uid;
+    const idempotencyKey = `${clientUid}_${eventId}`;
+    
+    // 🛡️ SECURITY: Rate Limiter (Max 3 attempts per 10 minutes)
+    const rateLimitRef = db.collection('rate_limits').doc(clientUid);
+    const rateLimitDoc = await rateLimitRef.get();
+    const now = Date.now();
+    const recentAttempts = (rateLimitDoc.data()?.paymentAttempts || []).filter(t => now - t < 10 * 60 * 1000);
+    
+    if (recentAttempts.length >= 3) {
+      throw new HttpsError("resource-exhausted", "Too many payment attempts. Please wait 10 minutes.");
+    }
+    await rateLimitRef.set({ paymentAttempts: [...recentAttempts, now] }, { merge: true });
+
+    // 🛡️ Server-Side Price Calculation
+    if (!eventId) throw new HttpsError("invalid-argument", "eventId is required.");
+    
+    const resolved = await resolveEventRef(eventId);
+    if (!resolved) throw new HttpsError("not-found", "Event not found.");
+    const { ref: eventRef, data: eventData } = resolved;
+
+    // Calculate dynamic total
+    let total = 0;
+    
+    if (selectedMembershipId && eventData.membershipPricing) {
+      const membership = eventData.membershipPricing.find(m => m.id === selectedMembershipId);
+      if (membership) total = cleanPrice(membership.price);
+    } else if (eventData.enableStandardTicket !== false) {
+      total = cleanPrice(eventData.eventFee !== undefined ? eventData.eventFee : eventData.price);
+    }
+
+    (eventData.customQuestions || []).forEach(q => {
+      const answer = formData[`custom_${q.id}`];
+      if (!answer || !q.optionsWithPricing) return;
+
+      if (q.type === 'multi-select' && Array.isArray(answer)) {
+        answer.forEach(selectedLabel => {
+          const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
+          if (opt?.price) total += cleanPrice(opt.price);
+        });
+      } else {
+        const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
+        if (selectedOption?.price) {
+          total += cleanPrice(selectedOption.price);
+        }
+      }
+    });
+
+    // 🛡️ Pre-Payment Capacity Validation
+    const curCount = eventData.registrationsCount || 0;
+    const capacity = eventData.capacity || 999999;
+    const requestedSeats = (request.data.teamMembers?.length || 0) + 1;
+
+    // Count valid locks from subcollection (NOT from the event doc array)
+    const lockedSeatsCount = await countValidLocks(eventRef);
+
+    if (curCount + lockedSeatsCount + requestedSeats > capacity) {
+      throw new HttpsError("resource-exhausted", "Event has reached full capacity or all remaining seats are currently locked by other users paying.");
+    }
+
+    // 💰 APPLY GLOBAL PLATFORM GST
+    let platformGst = 18; // fallback default
+    const configSnap = await db.collection("metadata").doc("global_config").get();
+    if (configSnap.exists) {
+      platformGst = configSnap.data().platform_gst || 0;
+    }
+    
+    const gstAmount = total * (platformGst / 100);
+    const finalPayable = total + gstAmount;
+
+    const orderAmount = Math.round(finalPayable * 100); // Amount in paise
+
+    // 🛡️ IDEMPOTENCY: Re-enabled for production stability
+    const pendingOrderRef = db.collection('pending_orders').doc(idempotencyKey);
+    const existingOrder = await pendingOrderRef.get();
+    if (existingOrder.exists) {
+      const oData = existingOrder.data();
+      // Reuse only if amount matches and order is fresh (< 2 hours)
+      if (oData.amount === orderAmount && (now - (oData.createdAt?.toMillis?.() || 0) < 2 * 60 * 60 * 1000)) {
+        console.log("♻️ Reusing existing valid order:", oData.order_id);
+        return { order_id: oData.order_id, amount: oData.amount };
+      }
+    }
+
+    if (orderAmount < 100) {
+      throw new HttpsError("invalid-argument", "Calculated amount is less than ₹1 or ticket is free.");
+    }
+
+    // 🔧 FIX #7: Lock seats by writing to a SUBCOLLECTION instead of updating
+    // an array on the event doc. This eliminates write contention because each
+    // concurrent payment writes to its own independent document.
+    await db.runTransaction(async (t) => {
+      const snap = await t.get(eventRef);
+      if (!snap.exists) throw new HttpsError("not-found", "Event vanished.");
+      const currentData = snap.data();
+
+      // Re-count locks inside transaction for consistency
+      const locksSnap = await t.get(
+        getSeatLocksCol(eventRef).where('expiresAt', '>', Date.now())
+      );
+      const currentLockedCount = locksSnap.docs.reduce((sum, d) => sum + (d.data().count || 1), 0);
+
+      if ((currentData.registrationsCount || 0) + currentLockedCount + requestedSeats > (currentData.capacity || 999999)) {
+        throw new HttpsError("resource-exhausted", "Capacity filled while processing.");
+      }
+
+      // Write lock to its own document (no contention with other payments)
+      const lockRef = getSeatLocksCol(eventRef).doc(`${clientUid}_${Date.now()}`);
+      t.set(lockRef, {
+        uid: uid || clientUid,
+        count: requestedSeats,
+        expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes
+        createdAt: FieldValue.serverTimestamp()
+      });
+    });
+
+    // Purge expired locks in the background (non-blocking cleanup)
+    purgeExpiredLocks(eventRef).catch(() => {});
+
+    const rzp = getRazorpay();
+    const order = await rzp.orders.create({
+      amount: orderAmount,
+      currency: currency || "INR",
+      receipt: receipt || `rcpt_${Date.now()}`,
+      payment_capture: 1, 
+      notes: {
+        uid: clientUid,
+        eventId: eventId,
+        platform: "Hubverse Web"
+      }
+    });
+
+    // Save pending order for idempotency
+    await pendingOrderRef.set({
+      order_id: order.id,
+      amount: orderAmount,
+      uid: clientUid,
+      eventId: eventId,
+      createdAt: FieldValue.serverTimestamp()
+    });
+
+    return { order_id: order.id, amount: order.amount };
+  } catch (err) {
+    console.error("Razorpay Order Error:", err);
+    throw new HttpsError("internal", err.message || "Failed to create payment order.");
+  }
+});
+
+// ─── Verify Razorpay Payment ───────────────────────────────────────
+
+exports.verifyRazorpayPayment = onCall({ cors: true }, async (request) => {
+  const { order_id, payment_id, signature } = request.data;
+  const secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+  const hmac = crypto.createHmac("sha256", secret);
+  hmac.update(order_id + "|" + payment_id);
+  const expectedSignature = hmac.digest("hex");
+  if (expectedSignature !== signature) {
+    throw new HttpsError("permission-denied", "Verification failed.");
+  }
+  return { success: true };
+});
+
+// ─── Payment Recovery Core Logic ─────────────────────────────────────
+
+const handleCapacityFullRefund = async (payment, uid, eventId) => {
+  const refundRef = db.collection('refund_logs').doc(payment.id);
+  try {
+    await db.runTransaction(async (rt) => {
+      const rDoc = await rt.get(refundRef);
+      if (rDoc.exists) return;
+      rt.set(refundRef, {
+        uid, eventId, paymentId: payment.id, orderId: payment.order_id,
+        reason: "Fallback: Capacity Full", status: 'processing',
+        timestamp: FieldValue.serverTimestamp()
+      });
+    });
+    const rzp = getRazorpay();
+    await rzp.payments.refund(payment.id, { notes: { reason: "Fallback: Capacity Full" } });
+    await refundRef.update({ status: 'completed' });
+  } catch (refErr) {
+    console.error("Refund Failed:", refErr);
+    await refundRef.update({ status: 'failed', error: refErr.message }).catch(()=>{});
+  }
+};
+
+const autoRecoverRegistration = async (payment, source = 'webhook') => {
+  const { uid, eventId } = payment.notes || {};
+  if (!uid || !eventId) throw new Error("No metadata");
+  
+  const regId = `${uid}_${eventId}`;
+  const regRef = db.collection("registrations").doc(regId);
+  
+  try {
+    await db.runTransaction(async (t) => {
+      const regSnap = await t.get(regRef);
+      if (regSnap.exists && regSnap.data().paid) {
+        console.log(`✅ Registration ${regId} already exists and is paid. Skipping.`);
+        return "ALREADY_REGISTERED";
+      }
+
+      let eRef = db.collection('events').doc(eventId);
+      let eSnap = await t.get(eRef);
+      if (!eSnap.exists) {
+        eRef = db.collection('fests').doc(eventId);
+        eSnap = await t.get(eRef);
+      }
+      
+      if (!eSnap.exists) throw new Error("Event not found");
+      const eData = eSnap.data();
+
+      const newCount = (eData.registrationsCount || 0) + 1;
+      if (newCount > (eData.capacity || 999999)) {
+        throw new Error("CAPACITY_FULL");
+      }
+
+      console.log(`🚀 RECOVERY [${source}]: Auto-creating registration for ${uid} -> ${eventId}`);
+      const userDoc = await t.get(db.collection("users").doc(uid));
+      const userData = userDoc.exists ? userDoc.data() : {};
+
+      t.set(regRef, {
+        uid,
+        eventId,
+        name: userData.name || "Recovered User",
+        email: userData.email || "recovered@hubverse.in",
+        event_title: eData.title || eData.name || "Recovered Event",
+        event_date: eData.start_time || eData.date || FieldValue.serverTimestamp(),
+        status: "approved",
+        paymentId: payment.id,
+        orderId: payment.order_id,
+        paid: true,
+        amount: (payment.amount || 0) / 100, 
+        finalPrice: (payment.amount || 0) / 100, // 💰 FIX: Dashboard expects finalPrice
+        recoveredBy: source,
+        timestamp: FieldValue.serverTimestamp()
+      });
+
+      const micro = {
+        eventId,
+        type: eRef.path.includes('fests') ? 'fest' : 'event',
+        title: eData.title || eData.name || "Recovered Event",
+        date: eData.start_time || eData.date || new Date().toISOString(),
+        poster: eData.banner_url || eData.poster_path || "",
+        foodChoice: null,
+        vehicleEntry: null,
+        timestamp: new Date().toISOString()
+      };
+      
+      const userRegRef = db.collection('users').doc(uid).collection('registrations').doc(regRef.id);
+      t.set(userRegRef, { ...micro, regId: regRef.id });
+
+      t.update(eRef, { registrationsCount: newCount });
+    });
+
+    const resolved = await resolveEventRef(eventId);
+    if (resolved) {
+      releaseLocksByUid(resolved.ref, uid).catch(() => {});
+      purgeExpiredLocks(resolved.ref).catch(() => {});
+    }
+  } catch (err) {
+    console.error(`❌ Recovery Failed [${source}]:`, err);
+    if (err.message === "CAPACITY_FULL") {
+      await handleCapacityFullRefund(payment, uid, eventId);
+    }
+    throw err; // Re-throw to signal failure to caller if needed
+  }
+};
+
+// ─── Razorpay Webhook (Primary Recovery Engine) ────────────────────
+
+exports.razorpayWebhook = onRequest(async (req, res) => {
+  const secret = process.env.HUB_RZP_WEBHOOK_SECRET || "hubverse_webhook_2026";
+  const signature = req.headers["x-razorpay-signature"];
+
+  const hmac = crypto.createHmac("sha256", secret);
+  hmac.update(JSON.stringify(req.body));
+  const digest = hmac.digest("hex");
+  
+  if (digest.length !== signature.length || !crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(signature))) {
+    console.warn("🛡️ Invalid Razorpay Webhook Signature");
+    return res.status(400).send("Invalid signature");
+  }
+
+  const event = req.body.event;
+  console.log(`📡 Razorpay Webhook received: ${event}`);
+
+  if (event === "payment.captured") {
+    const payment = req.body.payload.payment.entity;
+    try {
+      await autoRecoverRegistration(payment, 'webhook');
+    } catch(err) {
+      // Return 500 so Razorpay retries if it's a transient failure (excluding expected ones)
+      if (err.message !== "CAPACITY_FULL" && err.message !== "ALREADY_REGISTERED" && err.message !== "No metadata") {
+        return res.status(500).send("Internal Server Error");
+      }
+    }
+  }
+
+  res.status(200).send({ status: "ok" });
+});
+
+// ─── Scheduled Payment Synchronization (Fallback Engine) ─────────────
+
+exports.syncMissedPayments = onSchedule("every 10 minutes", async (event) => {
+  console.log("Starting scheduled payment reconciliation...");
+  const rzp = getRazorpay();
+  
+  // Look back 4 hours to catch any missed webhooks or delayed sessions
+  const lookbackSeconds = 4 * 60 * 60; 
+  const nowUnix = Math.floor(Date.now() / 1000);
+  const fromUnix = nowUnix - lookbackSeconds;
+
+  try {
+    const response = await rzp.payments.all({
+      from: fromUnix,
+      to: nowUnix
+    });
+
+    const payments = response.items || [];
+    let recoveredCount = 0;
+
+    for (const payment of payments) {
+      if (payment.status === 'captured') {
+        const { uid, eventId } = payment.notes || {};
+        if (uid && eventId) {
+          const regId = `${uid}_${eventId}`;
+          const regSnap = await db.collection("registrations").doc(regId).get();
+          
+          if (!regSnap.exists || !regSnap.data()?.paid || regSnap.data()?.status === 'payment_pending') {
+            console.log(`[Reconciliation] Recovering missed/pending payment: ${payment.id}`);
+            try {
+              await autoRecoverRegistration(payment, 'scheduled_sync');
+              recoveredCount++;
+            } catch (err) {
+              console.error(`Failed to reconcile ${payment.id}:`, err);
+            }
+          }
+        }
+      }
+    }
+    console.log(`Reconciliation complete. Recovered ${recoveredCount} missed payments.`);
+  } catch (err) {
+    console.error("Scheduled sync failed:", err);
+  }
+});
+
+// ─── Manual Verification (User-Initiated Fallback) ───────────────────
+
+exports.verifyPayment = onCall({ cors: true }, async (request) => {
+  const { payment_id, order_id } = request.data;
+  
+  if (!payment_id && !order_id) {
+    throw new HttpsError("invalid-argument", "payment_id or order_id is required");
+  }
+
+  try {
+    const rzp = getRazorpay();
+    let payment = null;
+
+    if (payment_id) {
+      payment = await rzp.payments.fetch(payment_id);
+    } else if (order_id) {
+      const payments = await rzp.orders.fetchPayments(order_id);
+      payment = payments.items.find(p => p.status === 'captured') || payments.items[0];
+      if (!payment) return { success: false, status: 'no_payments_found' };
+    }
+
+    if (payment && payment.status === 'captured') {
+      try {
+        await autoRecoverRegistration(payment, 'manual_verification');
+        return { success: true, status: 'paid', amount: payment.amount };
+      } catch (err) {
+        if (err.message === "ALREADY_REGISTERED") return { success: true, status: 'paid', amount: payment.amount };
+        throw err;
+      }
+    } else {
+      return { success: false, status: payment ? payment.status : 'not_found' };
+    }
+  } catch (err) {
+    console.error("Verification error:", err);
+    throw new HttpsError("internal", "Failed to verify payment with Razorpay");
+  }
+});

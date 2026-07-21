@@ -1,0 +1,123 @@
+.searchable-select-container {
+  position: relative;
+  width: 100%;
+  margin-bottom: 24px;
+}
+
+.select-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8b5e3c;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.select-trigger {
+  padding: 16px 20px;
+  background: white;
+  border: 2px solid #e0cfc2;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  font-size: 16px;
+  color: #371908;
+  font-weight: 500;
+}
+
+.select-trigger:hover {
+  border-color: #8b5e3c;
+}
+
+.select-trigger.open {
+  border-color: #8b5e3c;
+  box-shadow: 0 0 0 4px rgba(139, 94, 60, 0.08);
+}
+
+.select-trigger span.placeholder {
+  color: #a09088;
+}
+
+.chevron {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.3s;
+  color: #8b5e3c;
+}
+
+.chevron.rotate {
+  transform: rotate(180deg);
+}
+
+.select-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 15px 40px rgba(55, 25, 8, 0.15);
+  border: 1px solid #f0e6de;
+  z-index: 100;
+  overflow: hidden;
+}
+
+.search-box {
+  padding: 12px;
+  border-bottom: 1px solid #f0e6de;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px 16px;
+  border: 1px solid #e0cfc2;
+  border-radius: 12px;
+  outline: none;
+  font-size: 14px;
+}
+
+.options-list {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.option-item {
+  padding: 12px 20px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.option-item:hover {
+  background: #fdfaf8;
+}
+
+.option-item.selected {
+  background: #fff5ee;
+}
+
+.opt-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #371908;
+}
+
+.opt-short {
+  font-size: 11px;
+  color: #8b5e3c;
+  opacity: 0.8;
+  text-transform: uppercase;
+}
+
+.no-results {
+  padding: 20px;
+  text-align: center;
+  color: #a09088;
+  font-size: 14px;
+}
