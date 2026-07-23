@@ -97,6 +97,17 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
         throw new Error("Registration is currently closed for this event.");
       }
 
+      const now = new Date();
+      if (eData.registrationDeadline && now > new Date(eData.registrationDeadline)) {
+        throw new Error("Registration deadline has passed.");
+      }
+      if (eData.start_time && now > new Date(eData.start_time)) {
+        throw new Error("Registration closed: Event has already started.");
+      }
+      if (eData.end_time && now > new Date(eData.end_time)) {
+        throw new Error("Registration closed: Event has already ended.");
+      }
+
       const resolvedPoster = safeRegData.event_poster || eData.posterUrl || eData.imageUrl || eData.banner_url || eData.poster_path || eData.image || eData.poster || "";
       safeRegData.event_poster = resolvedPoster;
       safeRegData.posterUrl = resolvedPoster;
@@ -249,8 +260,7 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
       
       let isWaitlisted = false;
       if (newCount > (eData.capacity || 999999)) {
-        if (paymentId || safeRegData.paid) throw new Error("CAPACITY_FULL");
-        else { isWaitlisted = true; safeRegData.status = 'waitlisted'; }
+        throw new Error("CAPACITY_FULL");
       } else {
         if (paymentId || finalPayable === 0) {
           safeRegData.paid = !!paymentId || finalPayable === 0;

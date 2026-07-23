@@ -530,10 +530,10 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
 
                 {userRole !== 'student' && (
                   <motion.div
-                    className="terms-agreement-container"
                     variants={itemVariants}
                     style={{
-                      marginTop: '24px',
+                      marginTop: '10px',
+                      marginBottom: '32px',
                       padding: '16px',
                       background: '#fff',
                       borderRadius: '20px',

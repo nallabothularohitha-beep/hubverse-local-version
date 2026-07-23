@@ -46,7 +46,8 @@ html{
   width:100%;
   max-width:1600px;
   margin:0 auto;
-
+  padding: 25px 42px;
+  box-sizing: border-box;
 }
 
 /* ===============================
@@ -157,6 +158,7 @@ SEARCH BAR
   top:50%;
   transform:translateY(-50%);
   opacity: 0.6;
+  z-index: 10;
 }
 
 .networking-search-input{

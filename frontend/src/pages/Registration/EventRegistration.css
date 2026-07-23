@@ -699,10 +699,13 @@
 
 /* Informational (read-only) sections carry less visual weight than actionable form sections */
 .about-section .section-title,
-.schedule-section .section-title {
+.schedule-section .section-title,
+.prizepool-section .section-title {
   font-size: 38px;
-  letter-spacing: -2px;
-  color: rgba(17,17,17,0.75);
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #3A1F12;
+  margin-bottom: 12px;
 }
 
 .form-hint {
@@ -971,7 +974,7 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 }
 
 /* ── PRIZEPOOL ── */
-.prizepool-section { margin-bottom: 48px; }
+.prizepool-section { margin-bottom: 48px; padding-left: 0 !important; }
 .prize-grid { display: flex; gap: 22px; flex-wrap: wrap; }
 .prize-card {
   flex: 1;
@@ -983,18 +986,11 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   align-items: center;
   padding: 0 28px;
   box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-  opacity: 0;
-  transform: translateY(30px) scale(0.9);
   transition: all 0.4s ease;
-}
-.section.active-step .prize-card {
-  opacity: 1;
-  transform: translateY(0) scale(1);
   animation: prizeFloat 4s ease-in-out infinite 0.4s;
 }
-.prize-card:nth-child(1) { transition-delay: 0.1s; }
-.prize-card:nth-child(2) { transition-delay: 0.2s; }
-.section.active-step .prize-card:nth-child(2) { animation-delay: 0.6s; }
+.prize-card:nth-child(1) { animation-delay: 0.2s; }
+.prize-card:nth-child(2) { animation-delay: 0.6s; }
 .prize-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 12px 28px rgba(0,0,0,0.12); }
 .prize-icon-circle {
   width: 80px; height: 80px;
@@ -1079,18 +1075,20 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   margin-bottom: 6px;
 }
 .price {
-  font-size: 92px;
+  font-size: clamp(32px, 8vw, 64px);
   font-weight: 900;
   color: #FFFFFF;
   line-height: 1;
   font-family: 'Helvetica Neue', 'Inter', sans-serif;
   letter-spacing: -2px;
   margin: 0 0 4px 0;
+  word-break: break-word;
 }
 .tax-info {
   font-size: 13px;
   color: rgba(255,255,255,0.40);
   font-family: 'Inter', sans-serif;
+  margin-top: 12px;
 }
 
 /* ── Details ── */

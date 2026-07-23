@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { db, auth } from '../../config/firebase';
-import { collection, addDoc, setDoc, doc, getDoc, serverTimestamp, deleteDoc, query, where, getDocs } from 'firebase/firestore';
+import { collection, addDoc, setDoc, doc, getDoc, serverTimestamp, Timestamp, deleteDoc, query, where, getDocs } from 'firebase/firestore';
 import UploadService from '../../services/UploadService';
 import CacheStore from '../../utils/CacheStore';
 import SmoothSelect from './SmoothSelect';
@@ -405,7 +405,7 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
             )}
             
             <div style={{display: 'flex', alignItems: 'center', gap: '12px', marginTop: '8px'}}>
-                <label className="switch"><input type="checkbox" checked={!!q.required} onChange={(e) => updateQuestion(q.id, 'required', e.target.checked)} /><span className="slider"></span></label>
+                <label className="hc-switch"><input type="checkbox" checked={!!q.required} onChange={(e) => updateQuestion(q.id, 'required', e.target.checked)} /><span className="hc-slider"></span></label>
                 <span style={{fontSize: '14px', fontWeight: '600'}}>Required field</span>
             </div>
         </div>
@@ -512,6 +512,7 @@ const HostCreate = () => {
     const [originalTitle, setOriginalTitle] = useState('');
     const [showPrizeErrors, setShowPrizeErrors] = useState(false);
     const [formErrors, setFormErrors] = useState({});
+    const [originalStartTimeISO, setOriginalStartTimeISO] = useState(null);
 
 
     const [hostEvents, setHostEvents] = useState([]);
@@ -572,6 +573,7 @@ const HostCreate = () => {
                     }
                     setFormData({ ...initialFormState, ...data, isFeatured: normalizedIsFeatured, prizes: normalizedPrizes });
                     setOriginalTitle(data.title || '');
+                    setOriginalStartTimeISO(data.start_time || null);
                 }
             } catch (error) {
                 console.error("Edit Mode Retrieval Error:", error);
@@ -993,6 +995,12 @@ const HostCreate = () => {
                 if (!data.category?.trim()) {
                     errs.category = 'Please select an event category.';
                 }
+                
+                if (data.registrationType === 'team') {
+                    if (Number(data.teamSizeMin) > Number(data.teamSizeMax)) {
+                        errs.teamSizeMin = 'Minimum team size cannot be greater than maximum team size.';
+                    }
+                }
 
                 if (data.prizes?.length > 0) {
                     data.prizes.forEach((p, idx) => {
@@ -1018,8 +1026,19 @@ const HostCreate = () => {
                 break;
             }
             case 2: {
+                if (data.startDate && data.startTime) {
+                    const startISO = new Date(`${data.startDate} ${data.startTime}`).toISOString();
+                    const isPast = new Date(startISO) < new Date();
+                    const timeChanged = !originalStartTimeISO || startISO !== originalStartTimeISO;
+                    
+                    if (isPast && (!eventId || timeChanged)) {
+                        errs.startDate = 'Event date and time must be in the future.';
+                        errs.startTime = 'Event date and time must be in the future.';
+                    }
+                }
+                
                 if (!data.startDate) {
-                    errs.startDate = 'Start date is required.';
+                    errs.startDate = errs.startDate || 'Start date is required.';
                 }
                 if (!data.endDate) {
                     errs.endDate = 'End date is required.';
@@ -1027,7 +1046,7 @@ const HostCreate = () => {
                     errs.endDate = 'End date cannot be earlier than start date.';
                 }
                 if (!data.startTime) {
-                    errs.startTime = 'Start time is required.';
+                    errs.startTime = errs.startTime || 'Start time is required.';
                 }
                 if (!data.endTime) {
                     errs.endTime = 'End time is required.';
@@ -1055,8 +1074,8 @@ const HostCreate = () => {
                     if (!data.standardTicketLabel?.trim()) {
                         errs.standardTicketLabel = 'Standard ticket name is required.';
                     }
-                    if (!String(data.eventFee !== undefined && data.eventFee !== null ? data.eventFee : '').trim() || Number(data.eventFee) < 0) {
-                        errs.eventFee = 'Standard ticket price is required.';
+                    if (!String(data.eventFee !== undefined && data.eventFee !== null ? data.eventFee : '').trim() || Number(data.eventFee) <= 0) {
+                        errs.eventFee = 'Standard ticket price must be > 0.';
                     }
                 }
                 if (data.membershipPricing?.length > 0) {
@@ -1064,8 +1083,8 @@ const HostCreate = () => {
                         if (!m.label?.trim()) {
                             errs[`membership_label_${m.id}`] = 'Membership category name is required.';
                         }
-                        if (!String(m.price !== undefined && m.price !== null ? m.price : '').trim() || Number(m.price) < 0) {
-                            errs[`membership_price_${m.id}`] = 'Membership category price is required.';
+                        if (!String(m.price !== undefined && m.price !== null ? m.price : '').trim() || Number(m.price) <= 0) {
+                            errs[`membership_price_${m.id}`] = 'Membership category price must be > 0.';
                         }
                     });
                 }
@@ -1231,6 +1250,21 @@ const HostCreate = () => {
             const startISO = formData.startDate && formData.startTime 
                 ? new Date(`${formData.startDate} ${formData.startTime}`).toISOString() 
                 : null;
+                
+            // BUG FIX: Prevent creating/updating to a past event
+            if (startISO) {
+                const isPast = new Date(startISO) < new Date();
+                const timeChanged = !originalStartTimeISO || startISO !== originalStartTimeISO;
+                
+                if (isPast && (!eventId || timeChanged)) {
+                    setLoading(false);
+                    setFormErrors({ startDate: 'Event date and time must be in the future.', startTime: 'Event date and time must be in the future.' });
+                    showToast('error', 'Invalid Date', 'Event date and time must be in the future.');
+                    setStep(2);
+                    return;
+                }
+            }
+                
             const endISO = formData.endDate && formData.endTime 
                 ? new Date(`${formData.endDate} ${formData.endTime}`).toISOString() 
                 : startISO;
@@ -1252,6 +1286,7 @@ const HostCreate = () => {
                 is_featured: formData.isFeatured === true,
                 isFeatured: formData.isFeatured === true,
                 start_time: startISO,
+                start_timestamp: formData.startDate && formData.startTime ? Timestamp.fromDate(new Date(`${formData.startDate} ${formData.startTime}`)) : null,
                 end_time: endISO,
                 registrationEnabled: formData.registrationClosed ? false : (formData.registrationEnabled !== undefined ? formData.registrationEnabled : true),
                 registrationClosed: !(formData.registrationClosed ? false : (formData.registrationEnabled !== undefined ? formData.registrationEnabled : true)),
@@ -1538,9 +1573,9 @@ const HostCreate = () => {
                                             </p>
                                         </div>
                                     </div>
-                                    <label className="switch" style={{ flexShrink: 0 }}>
+                                    <label className="hc-switch" style={{ flexShrink: 0 }}>
                                         <input type="checkbox" checked={!!formData.isFeatured} onChange={() => handleSelect('isFeatured', !formData.isFeatured)} />
-                                        <span className="slider"></span>
+                                        <span className="hc-slider"></span>
                                     </label>
                                 </div>
                             </div>
@@ -1603,11 +1638,13 @@ const HostCreate = () => {
                                     <div className="grid-2-col" style={{marginTop: '16px'}}>
                                         <div>
                                             <label className="input-label">Min Team Size</label>
-                                            <input type="number" name="teamSizeMin" className="input-field" value={formData.teamSizeMin} onChange={handleInputChange} min="1" max="10" />
+                                            <input id="input-teamSizeMin" type="number" name="teamSizeMin" className={`input-field ${formErrors.teamSizeMin ? 'input-error' : ''}`} value={formData.teamSizeMin} onChange={handleInputChange} min="1" max="10" />
+                                            {formErrors.teamSizeMin && <InlineError message={formErrors.teamSizeMin} />}
                                         </div>
                                         <div>
                                             <label className="input-label">Max Team Size</label>
-                                            <input type="number" name="teamSizeMax" className="input-field" value={formData.teamSizeMax} onChange={handleInputChange} min="2" max="20" />
+                                            <input id="input-teamSizeMax" type="number" name="teamSizeMax" className={`input-field ${formErrors.teamSizeMax ? 'input-error' : ''}`} value={formData.teamSizeMax} onChange={handleInputChange} min="2" max="20" />
+                                            {formErrors.teamSizeMax && <InlineError message={formErrors.teamSizeMax} />}
                                         </div>
                                     </div>
                                 )}
@@ -1939,7 +1976,7 @@ const HostCreate = () => {
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                                         Online Event
                                     </div>
-                                    <label className="switch"><input type="checkbox" checked={formData.isOnline} onChange={() => handleToggle('isOnline')} /><span className="slider"></span></label>
+                                    <label className="hc-switch"><input type="checkbox" checked={formData.isOnline} onChange={() => handleToggle('isOnline')} /><span className="hc-slider"></span></label>
                                 </div>
                                 <p style={{fontSize: '13px', opacity: 0.6, marginTop: '8px', marginBottom: 0}}>Enable for virtual sessions, webinars, or online internships.</p>
                                 
@@ -1997,7 +2034,7 @@ const HostCreate = () => {
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                         VNR VJIET Only
                                     </div>
-                                    <label className="switch"><input type="checkbox" checked={formData.restrictedToCollege} onChange={() => handleToggle('restrictedToCollege')} /><span className="slider"></span></label>
+                                    <label className="hc-switch"><input type="checkbox" checked={formData.restrictedToCollege} onChange={() => handleToggle('restrictedToCollege')} /><span className="hc-slider"></span></label>
                                 </div>
                                 <p style={{fontSize: '14px', color: 'rgba(26,26,26,0.5)', margin: '0 0 16px 0'}}>Restrict to verified college students</p>
                                 {formData.restrictedToCollege && (
@@ -2015,7 +2052,7 @@ const HostCreate = () => {
                                         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                                         Paid Event
                                     </div>
-                                    <label className="switch"><input type="checkbox" checked={formData.isPaidEvent} onChange={() => handleToggle('isPaidEvent')} /><span className="slider"></span></label>
+                                    <label className="hc-switch"><input type="checkbox" checked={formData.isPaidEvent} onChange={() => handleToggle('isPaidEvent')} /><span className="hc-slider"></span></label>
                                 </div>
                                 <p style={{fontSize: '14px', color: 'rgba(26,26,26,0.5)', margin: '4px 0 16px 0'}}>Charge registration fee</p>
                                 {formData.isPaidEvent && (
@@ -2026,7 +2063,7 @@ const HostCreate = () => {
                                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
                                                     Enable Standard Public Ticket
                                                 </div>
-                                                <label className="switch"><input type="checkbox" checked={formData.enableStandardTicket} onChange={() => handleToggle('enableStandardTicket')} /><span className="slider"></span></label>
+                                                <label className="hc-switch"><input type="checkbox" checked={formData.enableStandardTicket} onChange={() => handleToggle('enableStandardTicket')} /><span className="hc-slider"></span></label>
                                             </div>
                                             
                                             {formData.enableStandardTicket && (

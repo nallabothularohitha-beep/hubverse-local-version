@@ -57,10 +57,20 @@ service cloud.firestore {
     function isEventHost(eventId, uid) {
       return (
         exists(/databases/$(database)/documents/events/$(eventId)) &&
-        get(/databases/$(database)/documents/events/$(eventId)).data.get('hostUid', '') == uid
+        (
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('hostUid', '') == uid ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('hostId', '') == uid ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('organizerId', '') == uid ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('uid', '') == uid
+        )
       ) || (
         exists(/databases/$(database)/documents/fests/$(eventId)) &&
-        get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostUid', '') == uid
+        (
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostUid', '') == uid ||
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostId', '') == uid ||
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('organizerId', '') == uid ||
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('uid', '') == uid
+        )
       );
     }
 
@@ -104,22 +114,30 @@ service cloud.firestore {
     // --- EVENTS & FESTS COLLECTIONS ---
     match /events/{eventId} {
       allow read: if true; 
-      allow create: if isAdmin(); 
+      allow create: if isAdmin() && 
+                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
         isAdmin() || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+      ) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
+        request.resource.data.start_timestamp > request.time
       );
       allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
     }
 
     match /fests/{festId} {
       allow read: if true; 
-      allow create: if isAdmin(); 
+      allow create: if isAdmin() && 
+                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
         isAdmin() || 
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+      ) && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
+        request.resource.data.start_timestamp > request.time
       );
       allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
     }
@@ -178,7 +196,10 @@ service cloud.firestore {
         ) ||
         (
           request.resource.data.get('eventId', '') != '' &&
-          isEventHost(request.resource.data.eventId, request.auth.uid)
+          (
+            isAdmin() ||
+            isEventHost(request.resource.data.eventId, request.auth.uid)
+          )
         ) ||
         isMaster()
       );

@@ -1456,7 +1456,8 @@ const EventRegistration = () => {
 
   // Registration is closed either because the host flipped "Reg. Open" off, or because the
   // countdown above has run out — keep both surfaces (banner + both CTA buttons) in sync.
-  const isRegistrationClosed = !!event.registrationClosed || timeLeft === 'REGISTRATION CLOSED';
+  const isEventStarted = event?.start_time ? new Date(event.start_time).getTime() < new Date().getTime() : false;
+  const isRegistrationClosed = !!event.registrationClosed || timeLeft === 'REGISTRATION CLOSED' || isEventStarted;
 
   // Event Services are opt-in per event — only show cards the host has actually turned on
   // (event.enabledServices: ['certificate','food','parking','kit']). Nothing configured = nothing shown.
@@ -1763,15 +1764,15 @@ const EventRegistration = () => {
         <button
           className="get-ticket-btn"
           onClick={handleRegister}
-          disabled={registering || isRegistrationClosed || isSiblingLocked || !eligibility.eligible}
-          style={(isRegistrationClosed || isSiblingLocked || !eligibility.eligible) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}}
+          disabled={registering || isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull}
+          style={(isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}}
         >
           <span>
             {registering ? 'Processing...' :
               isRegistrationClosed ? 'Registration Closed' :
                 isSiblingLocked ? 'Registration Locked' :
                   !eligibility.eligible ? 'Not Eligible' :
-                    isFull ? 'Join Waitlist' :
+                    isFull ? 'Capacity Full' :
                       event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
           </span>
           {!registering && <LucideTicket size={20} />}
@@ -2905,8 +2906,8 @@ const EventRegistration = () => {
     <button
       className={`get-ticket-btn sticky-register-btn ${isRegistered ? 'success' : ''}`}
       onClick={isRegistered ? () => exitNavigate('/my-events') : handleRegister}
-      disabled={registering || (!isRegistered && (isRegistrationClosed || isSiblingLocked || !eligibility.eligible))}
-      style={!isRegistered ? { background: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible) ? '#ccc' : themeColor, color: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible) ? '#666' : '#fff', cursor: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible) ? 'not-allowed' : 'pointer' } : {}}
+      disabled={registering || (!isRegistered && (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull))}
+      style={!isRegistered ? { background: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? '#ccc' : themeColor, color: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? '#666' : '#fff', cursor: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? 'not-allowed' : 'pointer' } : {}}
     >
       <span>
         {registering ? 'Processing...' :
@@ -2914,7 +2915,7 @@ const EventRegistration = () => {
             isRegistrationClosed ? 'Registration Closed' :
               isSiblingLocked ? 'Registration Locked' :
                 !eligibility.eligible ? 'Not Eligible' :
-                  isFull ? 'Join Waitlist' :
+                  isFull ? 'Capacity Full' :
                     event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
       </span>
     </button>
