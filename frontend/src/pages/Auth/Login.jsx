@@ -181,6 +181,8 @@ const Login = () => {
         const role = finalRole.toLowerCase();
         if (role === 'master' || role === 'admin') {
           dest = '/god-mode';
+        } else if (role === 'superadmin') {
+          dest = '/superadmin';
         } else if (role === 'host') {
           dest = '/host/manage';
         }
@@ -271,6 +273,8 @@ const Login = () => {
           const role = finalRole.toLowerCase();
           if (role === 'master' || role === 'admin') {
             dest = '/god-mode';
+          } else if (role === 'superadmin') {
+            dest = '/superadmin';
           } else if (role === 'host') {
             dest = '/host/manage';
           }
@@ -368,6 +372,8 @@ const Login = () => {
           const roleLower = role.toLowerCase();
           if (roleLower === 'master' || roleLower === 'admin') {
             dest = '/god-mode';
+          } else if (roleLower === 'superadmin') {
+            dest = '/superadmin';
           } else if (roleLower === 'host') {
             dest = '/host/manage';
           }

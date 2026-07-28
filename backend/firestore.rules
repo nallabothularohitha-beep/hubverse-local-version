@@ -35,6 +35,22 @@ service cloud.firestore {
       );
     }
 
+    // Helper function to dynamically check for Super Admin (College scoped)
+    function isSuperAdmin() {
+      return request.auth != null && hasRole(request.auth.uid, ['superadmin']);
+    }
+
+    // Helper function to check if Super Admin's college matches the event's college
+    function isSuperAdminForEvent(eventId) {
+      return eventId != '' && isSuperAdmin() &&
+        (
+          (exists(/databases/$(database)/documents/events/$(eventId)) &&
+           get(/databases/$(database)/documents/events/$(eventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '')) ||
+          (exists(/databases/$(database)/documents/fests/$(eventId)) &&
+           get(/databases/$(database)/documents/fests/$(eventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', ''))
+        );
+    }
+
     // Helper function to check if user owns document via Email (for Migration)
     function isEmailOwner(email) {
       return request.auth != null && 
@@ -119,6 +135,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
         isAdmin() || 
+        (isSuperAdminForEvent(eventId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'description', 'date', 'time', 'venue', 'poster', 'posterUrl', 'coverImage', 'startDate', 'endDate', 'startTime', 'endTime', 'eventFee', 'capacity', 'maxParticipants', 'category'])) ||
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
       ) && (
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
@@ -134,6 +151,7 @@ service cloud.firestore {
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
         isAdmin() || 
+        (isSuperAdminForEvent(festId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'description', 'date', 'time', 'venue', 'poster', 'posterUrl', 'coverImage', 'startDate', 'endDate', 'startTime', 'endTime', 'eventFee', 'capacity', 'maxParticipants', 'category'])) ||
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
       ) && (
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
@@ -149,6 +167,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (
         isMaster() || 
         isAdmin() ||
+        isSuperAdmin() ||
         (
           (request.query.get('limit', null) == null || request.query.limit <= 100) &&
           (
@@ -163,6 +182,7 @@ service cloud.firestore {
         request.auth.uid == resource.data.get('uid', '') || 
         (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', '')) ||
         isAdmin() || 
+        (isSuperAdmin() && isSuperAdminForEvent(resource.data.get('eventId', ''))) ||
         (resource.data.get('eventId', '') != '' && isEventHost(resource.data.eventId, request.auth.uid))
       );
 
@@ -303,49 +323,49 @@ service cloud.firestore {
 
       // Listing/streaming *all* links (used by the Hub dashboard's live feed
       // + stats) stays restricted to staff.
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isSuperAdmin();
 
       // Only admins/hosts/master can mint new short links or QR codes.
-      allow create: if isAdmin();
+      allow create: if isAdmin() || isSuperAdmin();
 
       // Click tracking is fire-and-forget from an anonymous visitor
       // (HubRedirect isn't behind auth), so this can't require isAdmin() —
       // it's scoped so an anonymous update can ONLY touch the click-tracking
       // fields. Staff can still update anything else (e.g. deactivating a link).
-      allow update: if isAdmin() ||
+      allow update: if isAdmin() || isSuperAdmin() ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'lastClickAt']);
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || isSuperAdmin();
     }
 
     // --- EVENT ASSETS ---
     match /event_assets/{assetId} {
       allow read: if true;
-      allow create, update, delete: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && !isSuperAdmin();
     }
 
     // --- EVENT VOLUNTEERS ---
     match /event_volunteers/{volunteerId} {
       allow read: if true;
-      allow create, update, delete: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && !isSuperAdmin();
     }
 
     // --- EVENT BUDGETS ---
     match /event_budgets/{budgetId} {
       allow read: if true;
-      allow create, update, delete: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && !isSuperAdmin();
     }
 
     // --- EVENT LEDGER ---
     match /event_ledger/{ledgerId} {
       allow read: if true;
-      allow create, update, delete: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && !isSuperAdmin();
     }
 
     // --- AUDIT LOGS ---
     match /audit_logs/{logId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
+      allow read: if isAdmin() || isSuperAdmin();
+      allow create: if isAdmin() && !isSuperAdmin();
       allow update, delete: if isMaster();
     }
   }

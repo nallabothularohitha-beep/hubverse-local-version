@@ -29,6 +29,8 @@ const FinancialIntelligence = () => {
   const navigate = useNavigate();
   const notificationsCtx = useNotifications();
   const addToast = notificationsCtx?.addToast;
+  const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+  const isSuperAdmin = localUser.role === 'superadmin';
 
   const [event, setEvent] = useState(null);
   const [budget, setBudget] = useState(null);  // Firestore budget doc
@@ -272,10 +274,12 @@ const FinancialIntelligence = () => {
                 onChange={e => setLimitInput(e.target.value)}
                 style={{ flex: 1 }}
               />
-              <button className="hsp-btn" onClick={handleUpdateLimit}
-                style={{ background: '#2C1B12', color: 'white', borderRadius: 10, padding: '0 20px', fontWeight: 600, fontSize: 14, fontFamily: 'Inter', cursor: 'pointer', border: 'none', whiteSpace: 'nowrap' }}>
-                UPDATE
-              </button>
+              {!isSuperAdmin && (
+                <button className="hsp-btn" onClick={handleUpdateLimit}
+                  style={{ background: '#2C1B12', color: 'white', borderRadius: 10, padding: '0 20px', fontWeight: 600, fontSize: 14, fontFamily: 'Inter', cursor: 'pointer', border: 'none', whiteSpace: 'nowrap' }}>
+                  UPDATE
+                </button>
+              )}
             </div>
           </div>
 
@@ -298,10 +302,12 @@ const FinancialIntelligence = () => {
                 onChange={e => setRevenueInput(e.target.value)}
                 style={{ flex: 1 }}
               />
-              <button className="hsp-btn" onClick={handleUpdateRevenue}
-                style={{ background: '#2C1B12', color: 'white', borderRadius: 10, padding: '0 20px', fontWeight: 600, fontSize: 14, fontFamily: 'Inter', cursor: 'pointer', border: 'none', whiteSpace: 'nowrap' }}>
-                UPDATE
-              </button>
+              {!isSuperAdmin && (
+                <button className="hsp-btn" onClick={handleUpdateRevenue}
+                  style={{ background: '#2C1B12', color: 'white', borderRadius: 10, padding: '0 20px', fontWeight: 600, fontSize: 14, fontFamily: 'Inter', cursor: 'pointer', border: 'none', whiteSpace: 'nowrap' }}>
+                  UPDATE
+                </button>
+              )}
             </div>
           </div>
 
@@ -374,12 +380,14 @@ const FinancialIntelligence = () => {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <span style={{ fontWeight: 700, fontSize: 14, color: '#ef4444' }}>{fmt(t.amount)}</span>
-                      <button onClick={() => handleDeleteTransaction(t.id, t.purpose)} title="Delete Transaction"
-                        style={{ background: 'transparent', border: 'none', color: '#99A1AF', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center', transition: 'color 0.2s' }}
-                        onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
-                        onMouseLeave={e => e.currentTarget.style.color = '#99A1AF'}>
-                        <TrashIcon size={15} />
-                      </button>
+                      {!isSuperAdmin && (
+                        <button onClick={() => handleDeleteTransaction(t.id, t.purpose)} title="Delete Transaction"
+                          style={{ background: 'transparent', border: 'none', color: '#99A1AF', cursor: 'pointer', padding: 4, display: 'flex', alignItems: 'center', transition: 'color 0.2s' }}
+                          onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
+                          onMouseLeave={e => e.currentTarget.style.color = '#99A1AF'}>
+                          <TrashIcon size={15} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -389,124 +397,126 @@ const FinancialIntelligence = () => {
         </div>
 
         {/* ── Right column: Capture Expense ── */}
-        <div className="hsp-card" style={{ padding: 25 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-            <div className="hsp-icon-wrap">
-              <CameraIcon size={22} />
+        {!isSuperAdmin && (
+          <div className="hsp-card" style={{ padding: 25 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+              <div className="hsp-icon-wrap">
+                <CameraIcon size={22} />
+              </div>
+              <div>
+                <h3 style={{ fontWeight: 700, fontSize: 22, color: '#2C1B12', letterSpacing: -0.26, margin: 0, lineHeight: '33px' }}>Capture Expense</h3>
+                <p style={{ fontWeight: 400, fontSize: 13, color: '#6A7282', letterSpacing: -0.08, margin: 0 }}>Record a new transaction with digital artifacts</p>
+              </div>
             </div>
-            <div>
-              <h3 style={{ fontWeight: 700, fontSize: 22, color: '#2C1B12', letterSpacing: -0.26, margin: 0, lineHeight: '33px' }}>Capture Expense</h3>
-              <p style={{ fontWeight: 400, fontSize: 13, color: '#6A7282', letterSpacing: -0.08, margin: 0 }}>Record a new transaction with digital artifacts</p>
-            </div>
-          </div>
 
-          {txSuccessMsg && (
-            <div style={{
-              background: '#FAF6F0',
-              border: '1.5px solid #8B5A2B',
-              borderRadius: 12,
-              padding: '14px 16px',
-              marginBottom: 18,
-              display: 'flex',
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-              gap: 12,
-              boxShadow: '0 4px 14px rgba(139, 90, 43, 0.15)',
-              animation: 'fadeIn 0.25s ease-in-out'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                <div style={{ background: '#8B5A2B', color: '#fff', borderRadius: '50%', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 'bold', flexShrink: 0, marginTop: 1 }}>
-                  ✓
+            {txSuccessMsg && (
+              <div style={{
+                background: '#FAF6F0',
+                border: '1.5px solid #8B5A2B',
+                borderRadius: 12,
+                padding: '14px 16px',
+                marginBottom: 18,
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: 12,
+                boxShadow: '0 4px 14px rgba(139, 90, 43, 0.15)',
+                animation: 'fadeIn 0.25s ease-in-out'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                  <div style={{ background: '#8B5A2B', color: '#fff', borderRadius: '50%', width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 'bold', flexShrink: 0, marginTop: 1 }}>
+                    ✓
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <span style={{ fontWeight: 800, fontSize: 13, color: '#2C1B12', textTransform: 'uppercase', letterSpacing: 0.3 }}>Transaction Recorded</span>
+                    <span style={{ fontSize: 13, color: '#5C3A21', fontWeight: 500, lineHeight: 1.4 }}>{txSuccessMsg}</span>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <span style={{ fontWeight: 800, fontSize: 13, color: '#2C1B12', textTransform: 'uppercase', letterSpacing: 0.3 }}>Transaction Recorded</span>
-                  <span style={{ fontSize: 13, color: '#5C3A21', fontWeight: 500, lineHeight: 1.4 }}>{txSuccessMsg}</span>
+                <button
+                  onClick={() => setTxSuccessMsg(null)}
+                  style={{ background: 'transparent', border: 'none', color: '#8B5A2B', cursor: 'pointer', fontSize: 16, padding: '0 4px', fontWeight: 700 }}
+                  title="Close message"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {/* Transaction Purpose */}
+              <div>
+                <label className="hsp-label">Transaction Purpose</label>
+                <input className="hsp-input" type="text" placeholder="e.g., Audio Visual Equipment"
+                  value={form.purpose} onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))} />
+              </div>
+
+              {/* Category + Amount */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                <div>
+                  <label className="hsp-label">Category</label>
+                  <select className="hsp-select" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+                    <option value=""></option>
+                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="hsp-label">Amount (INR)</label>
+                  <div style={{ position: 'relative' }}>
+                    <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 14, color: '#6A7282', lineHeight: '21px' }}>₹</span>
+                    <input className="hsp-input" type="number" placeholder="0.00"
+                      value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+                      style={{ paddingLeft: 28 }} />
+                  </div>
                 </div>
               </div>
-              <button
-                onClick={() => setTxSuccessMsg(null)}
-                style={{ background: 'transparent', border: 'none', color: '#8B5A2B', cursor: 'pointer', fontSize: 16, padding: '0 4px', fontWeight: 700 }}
-                title="Close message"
-              >
-                ✕
+
+              {/* Receipt */}
+              <div>
+                <label className="hsp-label">Receipt / Evidence</label>
+                <label style={{ cursor: 'pointer', display: 'block' }}>
+                  <input type="file" style={{ display: 'none' }} onChange={e => setForm(f => ({ ...f, receipt: e.target.files[0] }))} />
+                  <div style={{ border: `1.5px dashed ${form.receipt ? '#8B5A2B' : '#D1D5DC'}`, borderRadius: 10, padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, transition: 'all 0.2s', background: form.receipt ? '#FDFBF7' : 'transparent' }}>
+                    <UploadIcon size={22} style={{ color: form.receipt ? '#8B5A2B' : '#6A7282' }} />
+                    <span style={{ fontSize: 13, color: form.receipt ? '#2C1B12' : '#6A7282', fontWeight: form.receipt ? 600 : 500, textAlign: 'center', wordBreak: 'break-all' }}>
+                      {form.receipt ? `Attached: ${form.receipt.name}` : 'Click to attach'}
+                    </span>
+                    {form.receipt && (
+                      <span
+                        style={{ fontSize: 12, color: '#ef4444', fontWeight: 600, textDecoration: 'underline', marginTop: 4 }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setForm(f => ({ ...f, receipt: null }));
+                        }}
+                      >
+                        Remove file
+                      </span>
+                    )}
+                  </div>
+                </label>
+              </div>
+
+              {/* Memo */}
+              <div>
+                <label className="hsp-label">Memorandum / Description</label>
+                <textarea className="hsp-textarea" placeholder="Provide context for this expenditure…"
+                  value={form.memo} onChange={e => setForm(f => ({ ...f, memo: e.target.value }))} />
+              </div>
+
+              {/* Extended Metadata */}
+              <p style={{ fontSize: 11, fontWeight: 600, color: '#6A7282', textTransform: 'uppercase', letterSpacing: 0.26, margin: 0 }}>
+                Extended Metadata • Add Attribute
+              </p>
+
+              {/* Submit */}
+              <button className="hsp-btn hsp-btn-dark" onClick={handleRecordTransaction} disabled={saving}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.8 : 1 }}>
+                <CameraIcon size={18} />
+                {saving ? (form.receipt ? 'Uploading Receipt & Recording…' : 'Recording…') : 'RECORD TRANSACTION'}
               </button>
             </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Transaction Purpose */}
-            <div>
-              <label className="hsp-label">Transaction Purpose</label>
-              <input className="hsp-input" type="text" placeholder="e.g., Audio Visual Equipment"
-                value={form.purpose} onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))} />
-            </div>
-
-            {/* Category + Amount */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div>
-                <label className="hsp-label">Category</label>
-                <select className="hsp-select" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
-                  <option value=""></option>
-                  {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="hsp-label">Amount (INR)</label>
-                <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 14, color: '#6A7282', lineHeight: '21px' }}>₹</span>
-                  <input className="hsp-input" type="number" placeholder="0.00"
-                    value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-                    style={{ paddingLeft: 28 }} />
-                </div>
-              </div>
-            </div>
-
-            {/* Receipt */}
-            <div>
-              <label className="hsp-label">Receipt / Evidence</label>
-              <label style={{ cursor: 'pointer', display: 'block' }}>
-                <input type="file" style={{ display: 'none' }} onChange={e => setForm(f => ({ ...f, receipt: e.target.files[0] }))} />
-                <div style={{ border: `1.5px dashed ${form.receipt ? '#8B5A2B' : '#D1D5DC'}`, borderRadius: 10, padding: '24px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, transition: 'all 0.2s', background: form.receipt ? '#FDFBF7' : 'transparent' }}>
-                  <UploadIcon size={22} style={{ color: form.receipt ? '#8B5A2B' : '#6A7282' }} />
-                  <span style={{ fontSize: 13, color: form.receipt ? '#2C1B12' : '#6A7282', fontWeight: form.receipt ? 600 : 500, textAlign: 'center', wordBreak: 'break-all' }}>
-                    {form.receipt ? `Attached: ${form.receipt.name}` : 'Click to attach'}
-                  </span>
-                  {form.receipt && (
-                    <span
-                      style={{ fontSize: 12, color: '#ef4444', fontWeight: 600, textDecoration: 'underline', marginTop: 4 }}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setForm(f => ({ ...f, receipt: null }));
-                      }}
-                    >
-                      Remove file
-                    </span>
-                  )}
-                </div>
-              </label>
-            </div>
-
-            {/* Memo */}
-            <div>
-              <label className="hsp-label">Memorandum / Description</label>
-              <textarea className="hsp-textarea" placeholder="Provide context for this expenditure…"
-                value={form.memo} onChange={e => setForm(f => ({ ...f, memo: e.target.value }))} />
-            </div>
-
-            {/* Extended Metadata */}
-            <p style={{ fontSize: 11, fontWeight: 600, color: '#6A7282', textTransform: 'uppercase', letterSpacing: 0.26, margin: 0 }}>
-              Extended Metadata • Add Attribute
-            </p>
-
-            {/* Submit */}
-            <button className="hsp-btn hsp-btn-dark" onClick={handleRecordTransaction} disabled={saving}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.8 : 1 }}>
-              <CameraIcon size={18} />
-              {saving ? (form.receipt ? 'Uploading Receipt & Recording…' : 'Recording…') : 'RECORD TRANSACTION'}
-            </button>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

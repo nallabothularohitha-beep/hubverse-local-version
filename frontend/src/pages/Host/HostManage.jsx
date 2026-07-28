@@ -100,6 +100,8 @@ const formatDisplayTime = (timeStr) => {
 
 const HostManage = () => {
     const navigate = useNavigate();
+    const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+    const isSuperAdmin = false;
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState([
@@ -212,7 +214,6 @@ const HostManage = () => {
                             }
 
                             if (isCompleted) {
-                                // 🛡️ Expire and remove volunteer access upon event completion
                                 await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
                             } else {
                                 volunteerEvents.push({ id: eSnap.id, ...eData, type: eSnap.ref.path.includes('fests') ? 'fest' : 'event', isVolunteerOnly: true });
@@ -421,6 +422,7 @@ const HostManage = () => {
             await addDoc(collection(db, "audit_logs"), {
                 action: "EVENT_DELETED",
                 details: `Host deleted event: ${title} (${eventId}). Reason: ${reason}`,
+                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
                 performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
                 timestamp: serverTimestamp()
             });
@@ -506,15 +508,17 @@ const HostManage = () => {
                     <h1 className="hm-page-title">Manage Events</h1>
                     <p className="hm-page-subtitle">Track registrations, manage resources, and oversee your events.</p>
                 </div>
-                <motion.button
-                    className="hm-create-btn"
-                    onClick={() => navigate('/host/create')}
-                    whileHover={{ y: -3, filter: 'brightness(1.1)' }}
-                    whileTap={{ scale: 0.96 }}
-                >
-                    <PlusIcon className="hm-create-btn-icon" size={22} />
-                    Create Event
-                </motion.button>
+                {!isSuperAdmin && (
+                    <motion.button
+                        className="hm-create-btn"
+                        onClick={() => navigate('/host/create')}
+                        whileHover={{ y: -3, filter: 'brightness(1.1)' }}
+                        whileTap={{ scale: 0.96 }}
+                    >
+                        <PlusIcon className="hm-create-btn-icon" size={22} />
+                        Create Event
+                    </motion.button>
+                )}
             </div>
 
             {/* ── FILTER BAR ── */}
@@ -771,57 +775,61 @@ const HostManage = () => {
                                         {!event.isVolunteerOnly && (
                                             <>
                                                 {/* Toggle switches */}
-                                                <div className="hm-switches-box">
-                                                    <div className="hm-switch-row">
-                                                        <span className="hm-switch-label"><QrIcon size={15} /> Scan QR</span>
-                                                        <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false)}
-                                                                onChange={() => {
-                                                                    const currentVal = event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false);
-                                                                    handleToggleSetting(event.id, 'qrScanningEnabled', !currentVal);
-                                                                }}
-                                                            />
-                                                            <span className="slider"></span>
-                                                        </label>
+                                                {!isSuperAdmin && (
+                                                    <div className="hm-switches-box">
+                                                        <div className="hm-switch-row">
+                                                            <span className="hm-switch-label"><QrIcon size={15} /> Scan QR</span>
+                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false)}
+                                                                    onChange={() => {
+                                                                        const currentVal = event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false);
+                                                                        handleToggleSetting(event.id, 'qrScanningEnabled', !currentVal);
+                                                                    }}
+                                                                />
+                                                                <span className="slider"></span>
+                                                            </label>
+                                                        </div>
+                                                        <div className="hm-switch-row">
+                                                            <span className="hm-switch-label"><UserCheckIcon size={15} /> Registration Open</span>
+                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed}
+                                                                    onChange={() => {
+                                                                        const currentVal = event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed;
+                                                                        handleToggleSetting(event.id, 'registrationEnabled', !currentVal);
+                                                                    }}
+                                                                />
+                                                                <span className="slider"></span>
+                                                            </label>
+                                                        </div>
+                                                        <div className="hm-switch-row">
+                                                            <span className="hm-switch-label"><FeedbackIcon size={15} /> Feedback</span>
+                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false)}
+                                                                    onChange={() => {
+                                                                        const currentVal = event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false);
+                                                                        handleToggleSetting(event.id, 'feedbackEnabled', !currentVal);
+                                                                    }}
+                                                                />
+                                                                <span className="slider"></span>
+                                                            </label>
+                                                        </div>
                                                     </div>
-                                                    <div className="hm-switch-row">
-                                                        <span className="hm-switch-label"><UserCheckIcon size={15} /> Registration Open</span>
-                                                        <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed}
-                                                                onChange={() => {
-                                                                    const currentVal = event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed;
-                                                                    handleToggleSetting(event.id, 'registrationEnabled', !currentVal);
-                                                                }}
-                                                            />
-                                                            <span className="slider"></span>
-                                                        </label>
-                                                    </div>
-                                                    <div className="hm-switch-row">
-                                                        <span className="hm-switch-label"><FeedbackIcon size={15} /> Feedback</span>
-                                                        <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false)}
-                                                                onChange={() => {
-                                                                    const currentVal = event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false);
-                                                                    handleToggleSetting(event.id, 'feedbackEnabled', !currentVal);
-                                                                }}
-                                                            />
-                                                            <span className="slider"></span>
-                                                        </label>
-                                                    </div>
-                                                </div>
+                                                )}
 
                                                 {/* Action grid */}
                                                 <div className="hm-matrix-grid">
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
-                                                        <EditIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Edit</span>
-                                                    </motion.div>
+                                                    {!isSuperAdmin && (
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
+                                                            <EditIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Edit</span>
+                                                        </motion.div>
+                                                    )}
                                                     <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'link' })}>
                                                         <LinkIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Link</span>
@@ -846,10 +854,12 @@ const HostManage = () => {
                                                         <LayersIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Sub</span>
                                                     </motion.div>
-                                                    <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
-                                                        <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
-                                                        <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
-                                                    </motion.div>
+                                                    {!isSuperAdmin && (
+                                                        <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
+                                                            <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
+                                                            <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
+                                                        </motion.div>
+                                                    )}
                                                 </div>
 
                                                 {/* Quick links: Resources / Budget / Volunteers / Insights / Attendance / Export */}

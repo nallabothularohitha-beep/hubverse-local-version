@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
 import { signOut } from "firebase/auth";
@@ -155,8 +156,10 @@ export default function TransactionCenter() {
 
   // ── Export ─────────────────────────────────────────────────────────────────
   const [exporting, setExporting] = useState(false);
+  const [expandedEventId, setExpandedEventId] = useState(null);
+  const [eventsMapState, setEventsMapState] = useState({});
 
-  // ── Outside click handlers ─────────────────────────────────────────────────
+  // ── Outside click handlers & Body Scroll Lock ──────────────────────────────
   useEffect(() => {
     const handler = (e) => {
       if (navRef.current    && !navRef.current.contains(e.target))    setOpenMenu(null);
@@ -165,6 +168,15 @@ export default function TransactionCenter() {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
+
+  useEffect(() => {
+    if (selectedTx || showRefundModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => { document.body.style.overflow = ""; };
+  }, [selectedTx, showRefundModal]);
 
   // ── Auto-clear toasts ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -191,12 +203,12 @@ export default function TransactionCenter() {
         const eventsSnap = await getDocs(query(collection(db, "events"), limit(300)));
         eventsSnap.forEach(d => {
           const data = d.data();
-          eventsMap[d.id] = data.title || data.eventName || data.name || `Event (${d.id.slice(0, 6)})`;
+          eventsMap[d.id] = { title: data.title || data.eventName || data.name || `Event (${d.id.slice(0, 6)})`, college: data.college || "", hostUid: data.hostUid || "" };
         });
         const festsSnap = await getDocs(query(collection(db, "fests"), limit(300)));
         festsSnap.forEach(d => {
           const data = d.data();
-          eventsMap[d.id] = data.title || data.eventName || data.name || `Fest (${d.id.slice(0, 6)})`;
+          eventsMap[d.id] = { title: data.title || data.eventName || data.name || `Fest (${d.id.slice(0, 6)})`, college: data.college || "", hostUid: data.hostUid || "" };
         });
       } catch (e) {
         console.warn("Could not load events/fests map:", e);
@@ -213,7 +225,7 @@ export default function TransactionCenter() {
         }
         regDocs = snap.docs.map((d) => {
           const data = d.data();
-          const evTitle = data.eventTitle || data.eventName || eventsMap[data.eventId] || (data.eventId ? `Event (${data.eventId.slice(0, 6)})` : "Event Registration");
+          const evTitle = data.eventTitle || data.eventName || eventsMap[data.eventId]?.title || (data.eventId ? `Event (${data.eventId.slice(0, 6)})` : "Event Registration");
           return {
             id: d.id,
             ...data,
@@ -232,7 +244,7 @@ export default function TransactionCenter() {
         const snap = await getDocs(query(collection(db, "event_ledger"), limit(500)));
         ledgerDocs = snap.docs.map((d) => {
           const data = d.data();
-          const evTitle = data.eventTitle || data.eventName || eventsMap[data.eventId] || (data.eventId ? `Event (${data.eventId.slice(0, 6)})` : "Event Budget Item");
+          const evTitle = data.eventTitle || data.eventName || eventsMap[data.eventId]?.title || (data.eventId ? `Event (${data.eventId.slice(0, 6)})` : "Event Budget Item");
           const amt = Number(data.amount || 0);
           return {
             id: d.id,
@@ -251,12 +263,21 @@ export default function TransactionCenter() {
         console.warn("Event ledger fetch error:", err);
       }
 
+      if (userData?.role === 'superadmin' && userData?.college) {
+        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.college === userData.college);
+        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.college === userData.college);
+      } else if (userData?.role === 'admin' || userData?.role === 'host') {
+        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);
+        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);
+      }
+
       const raw = [...regDocs, ...ledgerDocs];
 
       // In-memory sort by createdAt desc
       raw.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
       setTransactions(raw);
+      setEventsMapState(eventsMap);
       computeKpi(raw);
     } catch (err) {
       console.error("Transaction fetch error:", err);
@@ -349,6 +370,47 @@ export default function TransactionCenter() {
     });
 
     return arr;
+  })();
+
+  // ── GROUPED LIST ─────────────────────────────────────────────────
+  const groupedTx = (() => {
+    const groups = {};
+    const unassigned = [];
+    
+    filteredTx.forEach(r => {
+      const eid = r.eventId;
+      if (!eid) {
+        unassigned.push(r);
+      } else {
+        if (!groups[eid]) groups[eid] = [];
+        groups[eid].push(r);
+      }
+    });
+
+    const groupArr = Object.keys(groups).map(eid => {
+      const txList = groups[eid];
+      txList.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      return {
+        eventId: eid,
+        eventTitle: eventsMapState[eid]?.title || `Event (${eid.slice(0,6)})`,
+        transactions: txList,
+        latestDate: txList[0]?.createdAt?.seconds || 0,
+      };
+    });
+
+    groupArr.sort((a, b) => b.latestDate - a.latestDate);
+    
+    if (unassigned.length > 0) {
+      unassigned.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      groupArr.push({
+        eventId: 'unassigned',
+        eventTitle: 'Global / Unassigned Events',
+        transactions: unassigned,
+        latestDate: unassigned[0]?.createdAt?.seconds || 0
+      });
+    }
+
+    return groupArr;
   })();
 
   // ── INITIATE REFUND ────────────────────────────────────────────────────────
@@ -566,9 +628,6 @@ export default function TransactionCenter() {
           <div className="tc-fin-card">
             <div className="tc-fin-card-top">
               <div className="tc-fin-icon">₹</div>
-              <span className="tc-fin-badge tc-fin-badge--green">
-                ↑ +23%
-              </span>
             </div>
             <span className="tc-fin-label">REVENUE</span>
             <span className="tc-fin-value">{fmtShort(kpi.totalRevenue)}</span>
@@ -749,89 +808,114 @@ export default function TransactionCenter() {
             </div>
           ) : (
             <div className="tc-tx-list">
-              {filteredTx.length === 0 ? (
+              {groupedTx.length === 0 ? (
                 <div className="tc-empty-state">No transactions match your filters.</div>
               ) : (
-                filteredTx.map((r) => {
-                  const status = getStatus(r);
-                  const method = getMethodLabel(r);
-                  return (
-                    <div
-                      key={r.id}
-                      className="tc-tx-row"
-                      onClick={() => setSelectedTx(r)}
+                groupedTx.map((group) => (
+                  <div key={group.eventId} className="tc-event-group">
+                    <div 
+                      className="tc-event-group-header" 
+                      onClick={() => setExpandedEventId(expandedEventId === group.eventId ? null : group.eventId)}
+                      style={{
+                        padding: "16px 20px", background: "#FAF6F0", borderRadius: expandedEventId === group.eventId ? "12px 12px 0 0" : "12px", border: "1px solid #E2D7C8", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", marginBottom: expandedEventId === group.eventId ? 0 : 12, transition: "all 0.2s ease"
+                      }}
                     >
-                      <div className="tc-tx-row-left">
-                        {/* Card/Expense icon */}
-                        <div className="tc-tx-card-icon" style={r.fromLedger || r.txType === "expense" ? { background: "rgba(201,48,48,0.08)", borderColor: "#C93030" } : {}}>
-                          {r.fromLedger || r.txType === "expense" ? (
-                            <span style={{ fontSize: 13 }}>💸</span>
-                          ) : (
-                            <svg width="22" height="16" viewBox="0 0 22 16" fill="none">
-                              <rect x="0.5" y="0.5" width="21" height="15" rx="3" stroke="#B8A898" strokeWidth="1"/>
-                              <rect x="0.5" y="4"    width="21" height="3"  fill="#B8A898" opacity="0.4"/>
-                            </svg>
-                          )}
-                        </div>
-
-                        <div className="tc-tx-info">
-                          <div className="tc-tx-row-title-line">
-                            <span className="tc-tx-title">
-                              {r.eventTitle || r.eventName || (r.eventId ? `Event (${r.eventId.slice(0, 6)})` : "Platform Transaction")}
-                            </span>
-                            <span style={{
-                              fontSize: 10,
-                              fontWeight: 800,
-                              padding: "2px 6px",
-                              borderRadius: 4,
-                              background: r.fromLedger || r.txType === "expense" ? "rgba(201,48,48,0.12)" : "rgba(28,111,0,0.12)",
-                              color: r.fromLedger || r.txType === "expense" ? "#C93030" : "#1C6F00",
-                              letterSpacing: 0.3
-                            }}>
-                              {r.fromLedger || r.txType === "expense" ? "BUDGET EXPENSE" : "TICKET REVENUE"}
-                            </span>
-                            <StatusBadge status={status} />
-                            <MethodBadge label={method} />
-                          </div>
-                          <div className="tc-tx-meta">
-                            {r.fromLedger || r.txType === "expense" ? (
-                              <>
-                                <span>Item: <strong style={{ color: "#2C1B12" }}>{r.purpose || r.name || "—"}</strong></span>
-                                <span className="tc-tx-meta-sep">•</span>
-                                <span>Category: {r.category || "General"}</span>
-                                {r.memo && (
-                                  <>
-                                    <span className="tc-tx-meta-sep">•</span>
-                                    <span>{r.memo}</span>
-                                  </>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <span>{r.name || "—"}</span>
-                                <span className="tc-tx-meta-sep">•</span>
-                                <span>{r.email || "—"}</span>
-                                <span className="tc-tx-meta-sep">•</span>
-                                <span>ID: {r.txnId || r.orderId || r.id?.slice(0, 8) || "—"}</span>
-                              </>
-                            )}
-                            <span className="tc-tx-meta-sep">•</span>
-                            <span>{fmtDateTime(r.createdAt)}</span>
-                          </div>
-                        </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: "#2C1B12" }}>{group.eventTitle}</span>
+                        <span style={{ fontSize: 13, color: "#8B7B6B" }}>{group.transactions.length} transaction{group.transactions.length !== 1 ? 's' : ''}</span>
                       </div>
-
-                      <div className="tc-tx-amount" style={r.fromLedger || r.txType === "expense" ? { color: "#C93030" } : {}}>
-                        {r.fromLedger || r.txType === "expense"
-                          ? `−₹${Number(r.amount || r.finalPrice || 0).toLocaleString("en-IN")}`
-                          : Number(r.finalPrice || 0) === 0
-                            ? <span className="tc-free-tag">FREE</span>
-                            : `+₹${Number(r.finalPrice).toLocaleString("en-IN")}`
-                        }
+                      <div>
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={{ transform: expandedEventId === group.eventId ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>
+                          <path d="M6 9L12 15L18 9" stroke="#8B7B6B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
                       </div>
                     </div>
-                  );
-                })
+                    {expandedEventId === group.eventId && (
+                      <div className="tc-event-group-body" style={{ background: "#fff", border: "1px solid #E2D7C8", borderTop: "none", borderRadius: "0 0 12px 12px", padding: "12px", marginBottom: 12 }}>
+                        {group.transactions.map((r) => {
+                          const status = getStatus(r);
+                          const method = getMethodLabel(r);
+                          return (
+                            <div
+                              key={r.id}
+                              className="tc-tx-row"
+                              onClick={() => setSelectedTx(r)}
+                            >
+                              <div className="tc-tx-row-left">
+                                {/* Card/Expense icon */}
+                                <div className="tc-tx-card-icon" style={r.fromLedger || r.txType === "expense" ? { background: "rgba(201,48,48,0.08)", borderColor: "#C93030" } : {}}>
+                                  {r.fromLedger || r.txType === "expense" ? (
+                                    <span style={{ fontSize: 13 }}>💸</span>
+                                  ) : (
+                                    <svg width="22" height="16" viewBox="0 0 22 16" fill="none">
+                                      <rect x="0.5" y="0.5" width="21" height="15" rx="3" stroke="#B8A898" strokeWidth="1"/>
+                                      <rect x="0.5" y="4"    width="21" height="3"  fill="#B8A898" opacity="0.4"/>
+                                    </svg>
+                                  )}
+                                </div>
+        
+                                <div className="tc-tx-info">
+                                  <div className="tc-tx-row-title-line">
+                                    <span className="tc-tx-title">
+                                      {r.eventTitle || r.eventName || (r.eventId ? `Event (${r.eventId.slice(0, 6)})` : "Platform Transaction")}
+                                    </span>
+                                    <span style={{
+                                      fontSize: 10,
+                                      fontWeight: 800,
+                                      padding: "2px 6px",
+                                      borderRadius: 4,
+                                      background: r.fromLedger || r.txType === "expense" ? "rgba(201,48,48,0.12)" : "rgba(28,111,0,0.12)",
+                                      color: r.fromLedger || r.txType === "expense" ? "#C93030" : "#1C6F00",
+                                      letterSpacing: 0.3
+                                    }}>
+                                      {r.fromLedger || r.txType === "expense" ? "BUDGET EXPENSE" : "TICKET REVENUE"}
+                                    </span>
+                                    <StatusBadge status={status} />
+                                    <MethodBadge label={method} />
+                                  </div>
+                                  <div className="tc-tx-meta">
+                                    {r.fromLedger || r.txType === "expense" ? (
+                                      <>
+                                        <span>Item: <strong style={{ color: "#2C1B12" }}>{r.purpose || r.name || "—"}</strong></span>
+                                        <span className="tc-tx-meta-sep">•</span>
+                                        <span>Category: {r.category || "General"}</span>
+                                        {r.memo && (
+                                          <>
+                                            <span className="tc-tx-meta-sep">•</span>
+                                            <span>{r.memo}</span>
+                                          </>
+                                        )}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>{r.name || "—"}</span>
+                                        <span className="tc-tx-meta-sep">•</span>
+                                        <span>{r.email || "—"}</span>
+                                        <span className="tc-tx-meta-sep">•</span>
+                                        <span>ID: {r.txnId || r.orderId || r.id?.slice(0, 8) || "—"}</span>
+                                      </>
+                                    )}
+                                    <span className="tc-tx-meta-sep">•</span>
+                                    <span>{fmtDateTime(r.createdAt)}</span>
+                                  </div>
+                                </div>
+                              </div>
+        
+                              <div className="tc-tx-amount" style={r.fromLedger || r.txType === "expense" ? { color: "#C93030" } : {}}>
+                                {r.fromLedger || r.txType === "expense"
+                                  ? `−₹${Number(r.amount || r.finalPrice || 0).toLocaleString("en-IN")}`
+                                  : Number(r.finalPrice || 0) === 0
+                                    ? <span className="tc-free-tag">FREE</span>
+                                    : `+₹${Number(r.finalPrice).toLocaleString("en-IN")}`
+                                }
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))
               )}
             </div>
           )}
@@ -839,7 +923,7 @@ export default function TransactionCenter() {
       </div>
 
       {/* ════════════════════ DETAIL MODAL ════════════════════ */}
-      {selectedTx && !showRefundModal && (
+      {selectedTx && !showRefundModal && createPortal(
         <div className="tc-overlay" onClick={() => setSelectedTx(null)}>
           <div className="tc-modal" onClick={(e) => e.stopPropagation()}>
             <div className="tc-modal-header">
@@ -891,7 +975,11 @@ export default function TransactionCenter() {
                         rel="noreferrer"
                         style={{ color: "#8B5A2B", fontWeight: 700, textDecoration: "underline", display: "inline-flex", alignItems: "center", gap: 6 }}
                       >
-                        📎 View Artifact Document ({selectedTx.receiptName || "Attachment"})
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                          <path d="M13 1H6C4.89543 1 4 1.89543 4 3V10C4 11.1046 4.89543 12 6 12H13C14.1046 12 15 11.1046 15 10V3C15 1.89543 14.1046 1 13 1Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                          <path d="M1 4V13C1 14.1046 1.89543 15 3 15H12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        View Receipt Document
                       </a>
                     </div>
                   )}
@@ -899,22 +987,18 @@ export default function TransactionCenter() {
               ) : (
                 <div className="tc-detail-grid">
                   {[
-                    { label: "Transaction Type",  value: "Event Registration (Revenue)" },
-                    { label: "Event Name",        value: selectedTx.eventTitle || selectedTx.eventName || "—" },
-                    { label: "Registrant",        value: selectedTx.name  || "—" },
+                    { label: "Transaction Type",  value: "Ticket Registration (Revenue)" },
+                    { label: "Name",              value: selectedTx.name || "—" },
                     { label: "Email",             value: selectedTx.email || "—" },
-                    { label: "Event ID",          value: selectedTx.eventId || "—" },
-                    { label: "Registration ID",   value: selectedTx.id },
-                    { label: "Transaction ID",    value: selectedTx.txnId || selectedTx.orderId || "—" },
-                    { label: "Payment Method",    value: getMethodLabel(selectedTx) },
-                    { label: "Base Price",        value: fmt(selectedTx.basePrice || selectedTx.finalPrice || 0) },
-                    { label: "Discount",          value: selectedTx.discountCode
-                        ? `${selectedTx.discountCode} (−${fmt(selectedTx.discountAmount || 0)})`
-                        : "—" },
-                    { label: "GST (18%)",         value: fmt(selectedTx.gstAmount || (Number(selectedTx.finalPrice || 0) * 0.18).toFixed(2)) },
-                    { label: "Final Amount",      value: fmt(selectedTx.finalPrice || 0) },
+                    { label: "Phone",             value: selectedTx.phone || "—" },
+                    { label: "Event Title",       value: selectedTx.eventTitle || selectedTx.eventName || "—" },
                     { label: "Date",              value: `${fmtDate(selectedTx.createdAt)} at ${fmtTime(selectedTx.createdAt)}` },
-                    { label: "Category",          value: selectedTx.category || selectedTx.eventCategory || "—" },
+                    { label: "Payment Status",    value: selectedTx.paymentStatus || "—" },
+                    { label: "Subtotal",          value: fmt(selectedTx.subtotal || 0) },
+                    { label: "Tax / GST",         value: fmt(selectedTx.gstAmount || ((selectedTx.finalPrice||0)*0.18)) },
+                    { label: "Final Paid",        value: fmt(selectedTx.finalPrice || 0) },
+                    { label: "Gateway Txn ID",    value: selectedTx.txnId || selectedTx.orderId || "—" },
+                    { label: "Ledger ID",         value: selectedTx.id },
                   ].map(({ label, value }) => (
                     <div key={label} className="tc-detail-row">
                       <span className="tc-detail-label">{label}</span>
@@ -925,22 +1009,25 @@ export default function TransactionCenter() {
               )}
             </div>
 
-            <div className="tc-modal-footer">
-              <button className="tc-modal-btn tc-modal-btn--cancel" onClick={() => setSelectedTx(null)}>
+            <div className="tc-modal-footer" style={{ justifyContent: "space-between" }}>
+              <div style={{ display: "flex", gap: 10 }}>
+                {!selectedTx.fromLedger && selectedTx.txType !== "expense" && getStatus(selectedTx) === "Success" && (
+                  <button className="tc-modal-btn tc-modal-btn--danger" onClick={() => setShowRefundModal(true)}>
+                    Refund
+                  </button>
+                )}
+              </div>
+              <button className="tc-modal-btn tc-modal-btn--primary" onClick={() => setSelectedTx(null)}>
                 Close
               </button>
-              {!selectedTx.fromLedger && selectedTx.txType !== "expense" && getStatus(selectedTx) === "Success" && (
-                <button className="tc-modal-btn tc-modal-btn--primary" onClick={() => setShowRefundModal(true)}>
-                  ↩ Initiate Refund
-                </button>
-              )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ════════════════════ REFUND MODAL ════════════════════ */}
-      {showRefundModal && selectedTx && (
+      {showRefundModal && selectedTx && createPortal(
         <div className="tc-overlay" onClick={() => setShowRefundModal(false)}>
           <div className="tc-modal" onClick={(e) => e.stopPropagation()}>
             <div className="tc-modal-header">
@@ -998,7 +1085,8 @@ export default function TransactionCenter() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

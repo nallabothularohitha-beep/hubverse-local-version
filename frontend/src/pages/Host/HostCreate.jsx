@@ -880,6 +880,7 @@ const HostCreate = () => {
             await addDoc(collection(db, "audit_logs"), {
                 action,
                 details,
+                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
                 performed_by: {
                     uid: currentUser?.uid,
                     email: currentUser?.email,
@@ -1279,6 +1280,7 @@ const HostCreate = () => {
                 selectedDepartments: formData.restrictedToCollege ? (formData.selectedDepartments || []) : [],
                 selectedYears: formData.restrictedToCollege ? (formData.selectedYears || []) : [],
                 lowercase_title: (formData.title || "").toLowerCase(),
+                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
                 hostUid: auth.currentUser.uid,
                 is_active: formData.visibility === 'public',
                 // Featured: store both field names so Browse.jsx picks it up regardless

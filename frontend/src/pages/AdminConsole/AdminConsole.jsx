@@ -2598,7 +2598,7 @@ function AdminConsole() {
           </div>
         </div>
       )}
-      {showAdminModal && (
+      {showAdminModal && createPortal(
         <div className="admin-modal-overlay">
           <div className="admin-modal">
             <div className="modal-header">
@@ -2683,7 +2683,7 @@ function AdminConsole() {
           </div>
         </div>
       )}
-      {showCreateModal && (
+      {showCreateModal && createPortal(
         <div className="admin-modal-overlay">
           <div className="admin-modal-content" style={{maxWidth: '500px'}}>
             <div className="modal-header">
@@ -2753,7 +2753,7 @@ function AdminConsole() {
         </div>
       )}
       {/* ════════ QR SCANNER MODAL ════════ */}
-      {showQRScanner && (
+      {showQRScanner && createPortal(
         <div className="ah-qr-overlay" onClick={(e) => { if (e.target === e.currentTarget) stopQRScanner(); }}>
           <div className="ah-qr-modal">
             <div className="ah-qr-icon-wrap">
@@ -2782,7 +2782,7 @@ function AdminConsole() {
       )}
 
       {/* ── MY ACTIVITY HISTORY MODAL ── */}
-      {showMyActivityModal && (
+      {showMyActivityModal && createPortal(
         <div className="admin-modal-overlay" onClick={() => setShowMyActivityModal(false)}>
           <div className="admin-modal-container" style={{maxWidth: '750px', width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column'}} onClick={e => e.stopPropagation()}>
             <div className="admin-modal-header" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '16px', marginBottom: '16px'}}>

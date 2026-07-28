@@ -1462,7 +1462,7 @@ const HostAttendees = () => {
                         </AnimatePresence>
                     </div>
                 </div>
-                {!isVolunteerOnly && (
+                {!isSuperAdmin && (
                     <motion.button className="ha-danger-icon-btn" onClick={handleDeleteEvent} title="Delete Entire Event" whileHover={{ scale: 1.08, rotate: -6 }} whileTap={springTap}>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>
                     </motion.button>
@@ -1707,11 +1707,13 @@ const HostAttendees = () => {
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><polyline points="14 2 14 8 20 8" /></svg> CSV
                             </motion.button>
                             <motion.button className="ha-btn" onClick={handleExportPDF} whileHover={{ y: -3, boxShadow: '0 10px 22px rgba(139, 90, 43, 0.18)' }} whileTap={springTap}>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><polyline points="14 2 14 8 20 8" /></svg> PDF Report
+                                <FileTextIcon size={15} style={{ marginRight: 6 }} /> Export PDF
                             </motion.button>
-                            <motion.button className="ha-btn success" onClick={() => setIsManualRegOpen(true)} whileHover={{ y: -3, boxShadow: '0 10px 22px rgba(30, 142, 90, 0.28)' }} whileTap={springTap}>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg> Add Participant
-                            </motion.button>
+                            {!isSuperAdmin && (
+                                <motion.button className="ha-btn success" onClick={() => setIsManualRegOpen(true)} whileHover={{ y: -3, boxShadow: '0 10px 22px rgba(30, 142, 90, 0.28)' }} whileTap={springTap}>
+                                    <PlusIcon size={15} style={{ marginRight: 6 }} /> Add Attendee
+                                </motion.button>
+                            )}
                         </>
                     ) : (
                         <span style={{ fontSize: '13px', fontWeight: 800, color: '#8B5A2B', background: 'rgba(139, 90, 43, 0.12)', padding: '8px 14px', borderRadius: '10px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -2097,15 +2099,12 @@ const HostAttendees = () => {
                                                             )}
                                                             <td>
                                                                 <div className="ha-checkin-col">
-                                                                    {attendee.status === 'waitlisted' ? (
-                                                                        !isVolunteerOnly ? (
-                                                                            <motion.button whileHover={{ scale: 1.03 }} whileTap={springTap} className="ha-action-btn success-solid full" onClick={() => handlePromoteWaitlist(attendee.id)}>
-                                                                                PROMOTE TO APPROVED
-                                                                            </motion.button>
-                                                                        ) : (
-                                                                            <span style={{ fontSize: '11px', fontWeight: 700, color: '#e5a500', padding: '4px 8px', background: 'rgba(229,165,0,0.1)', borderRadius: '6px' }}>Waitlisted</span>
-                                                                        )
-                                                                    ) : (
+                                                                    {!isSuperAdmin && attendee.status === 'waitlisted' && (
+                                                                        <motion.button whileHover={{ scale: 1.03 }} whileTap={springTap} className="ha-action-btn success-solid full" onClick={() => handlePromoteWaitlist(attendee.id)}>
+                                                                            <CheckCircleIcon size={14} style={{ marginRight: 5 }} /> Approve Off Waitlist
+                                                                        </motion.button>
+                                                                    )}
+                                                                    {attendee.status !== 'waitlisted' && (
                                                                         <div className="ha-checkin-row">
                                                                             <motion.button
                                                                                 whileHover={{ scale: 1.04 }}
@@ -2317,10 +2316,10 @@ const HostAttendees = () => {
                                 <div className="ha-footer-row">
                                     {liveSelectedAttendee.status === 'refunded' ? (
                                         <div className="ha-refunded-note">REFUNDED</div>
-                                    ) : liveSelectedAttendee.paid && !isVolunteerOnly ? (
-                                        <motion.button whileHover={{ y: -2 }} whileTap={springTap} className="ha-refund-btn" onClick={() => handleRequestRefund(liveSelectedAttendee)}>REQUEST REFUND</motion.button>
                                     ) : (
-                                        <div style={{ flex: 1 }}></div>
+                                        !isSuperAdmin && (
+                                            <motion.button whileHover={{ y: -2 }} whileTap={springTap} className="ha-refund-btn" onClick={() => handleRequestRefund(liveSelectedAttendee)}>REQUEST REFUND</motion.button>
+                                        )
                                     )}
                                     {!isVolunteerOnly && (
                                         <button

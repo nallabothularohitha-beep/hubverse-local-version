@@ -266,7 +266,7 @@ const Register = () => {
       localStorage.setItem("token", idToken);
       localStorage.setItem("user", JSON.stringify(userData));
 
-      fireRipple(googleBtnRef, () => navigate(redirectTo || (["admin", "host"].includes(finalRole.toLowerCase()) ? "/host/manage" : "/")));
+      fireRipple(googleBtnRef, () => navigate(redirectTo || (finalRole.toLowerCase() === "superadmin" ? "/superadmin" : (["admin", "host"].includes(finalRole.toLowerCase()) ? "/host/manage" : "/"))));
     } catch (err) {
       console.error("Auth Error:", err);
       setError(err.message || "Connection failed");

@@ -31,7 +31,7 @@ const Navbar = () => {
                     const data = userDoc.data();
                     const role = data.role?.toLowerCase() || 'student';
                     setUserRole(role);
-                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master');
+                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin');
                 }
             } catch (e) {
                 console.error("Auth Anchor Failure:", e);
@@ -101,7 +101,19 @@ const Navbar = () => {
             </li>
             {isAdmin ? (
               <>
-                {userRole === 'master' ? (
+                {userRole === 'superadmin' ? (
+                  <>
+                    <li>
+                      <NavLink to="/superadmin" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Super Admin</NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/superadmin/host/manage" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
+                    </li>
+                    <li>
+                      <NavLink to="/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
+                    </li>
+                  </>
+                ) : userRole === 'master' ? (
                   <>
                     <li>
                       <NavLink to="/master/console" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Master</NavLink>

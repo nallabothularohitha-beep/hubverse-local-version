@@ -631,9 +631,9 @@
   width: 100%; max-width: 520px;
   position: relative; box-shadow: var(--tc-shadow-modal);
   border: 1px solid rgba(255,255,255,0.5);
-  max-height: 92vh; overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #B69575 transparent;
+  
+  
+  
 }
 .tc-modal-header {
   display: flex; justify-content: space-between; align-items: flex-start;

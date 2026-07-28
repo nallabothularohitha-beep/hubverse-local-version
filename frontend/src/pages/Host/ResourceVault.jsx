@@ -28,6 +28,8 @@ const ExternalIcon = (p) => <Icon {...p}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0
 const ResourceVault = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+  const isSuperAdmin = localUser.role === 'superadmin';
 
   const [event, setEvent] = useState(null);
   const [assets, setAssets] = useState([]);
@@ -213,21 +215,23 @@ const ResourceVault = () => {
       </div>
 
       {/* ── Action toolbar ── */}
-      <div className="hsp-card" style={{ padding: '24px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 12 }}>
-          <button className="hsp-btn hsp-btn-soft" onClick={handleNotifyAttendees}>
-            <BellIcon size={16} />
-            Notify Attendees
-          </button>
-        </div>
-        <label style={{ cursor: 'pointer' }}>
-          <input type="file" style={{ display: 'none' }} onChange={handleUpload} disabled={uploading} />
-          <div className="hsp-btn hsp-btn-primary" style={{ pointerEvents: uploading ? 'none' : 'auto', opacity: uploading ? 0.6 : 1 }}>
-            <UploadIcon size={18} />
-            {uploading ? `Uploading… ${uploadProgress}%` : 'Upload New Asset'}
+      {!isSuperAdmin && (
+          <div className="hsp-card" style={{ padding: '24px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button className="hsp-btn hsp-btn-soft" onClick={handleNotifyAttendees}>
+                <BellIcon size={16} />
+                Notify Attendees
+              </button>
+            </div>
+            <label style={{ cursor: 'pointer' }}>
+              <input type="file" style={{ display: 'none' }} onChange={handleUpload} disabled={uploading} />
+              <div className="hsp-btn hsp-btn-primary" style={{ pointerEvents: uploading ? 'none' : 'auto', opacity: uploading ? 0.6 : 1 }}>
+                <UploadIcon size={18} />
+                {uploading ? `Uploading… ${uploadProgress}%` : 'Upload New Asset'}
+              </div>
+            </label>
           </div>
-        </label>
-      </div>
+      )}
 
       {/* ── Stat cards ── */}
       <div className="hsp-resource-stats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 32 }}>
