@@ -58,3 +58,32 @@ exports.shareEvent = seo.shareEvent;
 const eventsApi = require("./lib/eventsApi");
 exports.eventSettingsApi = eventsApi.eventSettingsApi;
 exports.api = eventsApi.eventSettingsApi;
+
+// ─── Super Admin Services ───────────────────────────────────────────
+const dashboard = require("./lib/admin_services/dashboard");
+exports.getDashboardStats = dashboard.getDashboardStats;
+exports.getActivityFeed = dashboard.getActivityFeed;
+
+const audit = require("./lib/admin_services/audit");
+exports.getAuditLogs = audit.getAuditLogs;
+
+const institutes = require("./lib/admin_services/institutes");
+exports.listInstitutes = institutes.listInstitutes;
+exports.createInstitute = institutes.createInstitute;
+
+const users = require("./lib/admin_services/users");
+exports.listUsers = users.listUsers;
+exports.updateUserRole = users.updateUserRole;
+
+const timetable = require("./lib/admin_services/timetable");
+exports.createTimetable = timetable.createTimetable;
+exports.updateTimetable = timetable.updateTimetable;
+exports.updateScheduleSlot = timetable.updateScheduleSlot;
+exports.deleteTimetable = timetable.deleteTimetable;
+exports.duplicateTimetable = timetable.duplicateTimetable;
+exports.publishTimetable = timetable.publishTimetable;
+exports.archiveTimetable = timetable.archiveTimetable;
+exports.listTimetables = timetable.listTimetables;
+exports.getTimetable = timetable.getTimetable;
+exports.getFacultyByClass = timetable.getFacultyByClass;
+

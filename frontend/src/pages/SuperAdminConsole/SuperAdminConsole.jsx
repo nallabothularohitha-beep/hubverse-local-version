@@ -9,6 +9,8 @@ import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./SuperAdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import AcademicManagement from "./AcademicManagement";
+
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -1504,10 +1506,22 @@ function SuperAdminConsole() {
           <button className={`tab-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
           <button className={`tab-link ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
           <button className={`tab-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Master Audit</button>
+          <button className={`tab-link ${activeTab === 'academic' ? 'active' : ''}`} onClick={() => setActiveTab('academic')}>Academic Management</button>
           <button className={`tab-link ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
           <button className={`tab-link ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
           <button className={`tab-link ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
         </div>
+
+      )}
+
+      {activeTab === 'feedback' && (
+        <div style={{ padding: '24px' }}>
+          {/* Feedback UI */}
+        </div>
+      )}
+
+      {activeTab === 'academic' && (
+        <AcademicManagement />
       )}
 
       {activeTab === 'pulse' && (

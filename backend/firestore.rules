@@ -368,5 +368,36 @@ service cloud.firestore {
       allow create: if isAdmin() && !isSuperAdmin();
       allow update, delete: if isMaster();
     }
+
+    // --- ACADEMIC MANAGEMENT COLLECTIONS ---
+    match /departments/{deptId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /subjects/{subjId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /facultyAssignments/{assignId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /timetables/{timetableId} {
+      allow read: if isSignedIn() && (!hasRole(request.auth.uid, ['student']));
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+
+      match /schedule/{slotId} {
+        allow read: if isSignedIn() && (!hasRole(request.auth.uid, ['student']));
+        allow create, update, delete: if isSignedIn() && (isMaster() || isSuperAdmin());
+      }
+    }
   }
 }
+
