@@ -112,7 +112,7 @@ const SuperAdminHostManage = () => {
 
     const [shareModal, setShareModal] = useState({ isOpen: false, eventId: null, title: '', poster: '' });
     const [announceModal, setAnnounceModal] = useState({ isOpen: false, eventId: null, title: '' });
-    const [deleteModal, setDeleteModal] = useState({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
+    const [deleteModal, setDeleteModal] = useState({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '', type: 'event' });
     const [filterMonth, setFilterMonth] = useState('All months');
     const [filterOpen, setFilterOpen] = useState(false);
     const [eventSearchTerm, setEventSearchTerm] = useState('');
@@ -137,12 +137,7 @@ const SuperAdminHostManage = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    useEffect(() => {
-        if (!deleteModal.isOpen) return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => { document.body.style.overflow = prevOverflow; };
-    }, [deleteModal.isOpen]);
+    // Removed overflow hidden effect to prevent UI freezing
 
     // ── Month filter options, derived from actual event dates ──
     const availableMonths = React.useMemo(() => {
@@ -450,26 +445,36 @@ const SuperAdminHostManage = () => {
         } catch (err) { console.error(err); alert("Failed to export event stats."); }
     };
 
-    const handleDeleteEvent = (eventId, title) => {
-        setDeleteModal({ isOpen: true, eventId, title, confirmText: '', reason: '' });
+    const handleDeleteEvent = (eventId, title, type = 'event') => {
+        setDeleteModal({ isOpen: true, eventId, title, confirmText: '', reason: '', type });
     };
 
-    const confirmDeleteEvent = async () => {
-        const { eventId, title, confirmText, reason } = deleteModal;
+    const confirmDeleteEvent = () => {
+        const { eventId, title, confirmText, reason, type } = deleteModal;
         if (confirmText.toLowerCase() !== 'delete') { alert("Type 'delete' to confirm."); return; }
         if (!reason || reason.trim().length < 5) { alert("Please provide a valid reason for deletion."); return; }
-        try {
-            const event = events.find(e => e.id === eventId);
-            await deleteDoc(doc(db, event?.type === 'fest' ? 'fests' : 'events', eventId));
-            await addDoc(collection(db, "audit_logs"), {
-                action: "EVENT_DELETED",
-                details: `Host deleted event: ${title} (${eventId}). Reason: ${reason}`,
-                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
-                performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
-                timestamp: serverTimestamp()
-            });
-            setDeleteModal({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
-        } catch (err) { console.error(err); alert("Failed to delete event."); }
+        
+        const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+        const uid = auth.currentUser?.uid || localUser?.uid || 'unknown';
+        const email = auth.currentUser?.email || localUser?.email || 'unknown';
+        
+        const collectionName = type === 'fest' ? 'fests' : 'events';
+        
+        // Fire and forget to prevent UI hanging
+        deleteDoc(doc(db, collectionName, eventId)).catch(err => {
+            console.error("Delete failed:", err); 
+            alert(`Failed to delete event: ${err.message}`);
+        });
+        
+        addDoc(collection(db, "audit_logs"), {
+            action: "EVENT_DELETED",
+            details: `Host deleted ${type}: ${title} (${eventId}). Reason: ${reason}`,
+            college: localUser?.institute || "",
+            performed_by: { uid, email },
+            timestamp: serverTimestamp()
+        }).catch(err => console.error("Audit log failed:", err));
+        
+        setDeleteModal(prev => ({ ...prev, isOpen: false, confirmText: '', reason: '' }));
     };
 
     // ── RENDER ──
@@ -550,17 +555,15 @@ const SuperAdminHostManage = () => {
                     <h1 className="hm-page-title">Manage Events</h1>
                     <p className="hm-page-subtitle">Track registrations, manage resources, and oversee your events.</p>
                 </div>
-                {!isSuperAdmin && (
-                    <motion.button
-                        className="hm-create-btn"
-                        onClick={() => navigate('/host/create')}
-                        whileHover={{ y: -3, filter: 'brightness(1.1)' }}
-                        whileTap={{ scale: 0.96 }}
-                    >
-                        <PlusIcon className="hm-create-btn-icon" size={22} />
-                        Create Event
-                    </motion.button>
-                )}
+                <motion.button
+                    className="hm-create-btn"
+                    onClick={() => navigate('/host/create')}
+                    whileHover={{ y: -3, filter: 'brightness(1.1)' }}
+                    whileTap={{ scale: 0.96 }}
+                >
+                    <PlusIcon className="hm-create-btn-icon" size={22} />
+                    Create Event
+                </motion.button>
             </div>
 
             {/* ── FILTER BAR ── */}
@@ -866,7 +869,7 @@ const SuperAdminHostManage = () => {
 
                                                 {/* Action grid */}
                                                 <div className="hm-matrix-grid">
-                                                    {!isSuperAdmin && (
+                                                    {(event.hostUid === (auth.currentUser?.uid || localUser?.uid) || localUser?.role === 'master') && (
                                                         <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
                                                             <EditIcon className="hm-matrix-btn-icon" />
                                                             <span className="hm-matrix-btn-label">Edit</span>
@@ -896,8 +899,8 @@ const SuperAdminHostManage = () => {
                                                         <LayersIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Sub</span>
                                                     </motion.div>
-                                                    {!isSuperAdmin && (
-                                                        <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
+                                                    {(event.hostUid === (auth.currentUser?.uid || localUser?.uid) || localUser?.role === 'master') && (
+                                                        <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title, event.type)}>
                                                             <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
                                                             <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
                                                         </motion.div>
@@ -1005,7 +1008,7 @@ const SuperAdminHostManage = () => {
             {createPortal(
                 <AnimatePresence>
                     {deleteModal.isOpen && (
-                        <div className="elite-modal-overlay" onClick={() => setDeleteModal({ ...deleteModal, isOpen: false })}>
+                        <div className="elite-overlay" onClick={() => setDeleteModal({ ...deleteModal, isOpen: false })}>
                             <motion.div
                                 className="elite-container"
                                 initial={{ scale: 0.9, opacity: 0 }}

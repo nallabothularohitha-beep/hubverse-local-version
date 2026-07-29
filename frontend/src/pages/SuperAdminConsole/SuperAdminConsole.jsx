@@ -147,6 +147,7 @@ function SuperAdminConsole() {
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
   const navigate = useNavigate();
+  const localUser = JSON.parse(localStorage.getItem("user") || "{}");
 
   const isMyAdminActivity = useCallback((item) => {
     const user = auth.currentUser || currentUser;
@@ -216,11 +217,11 @@ function SuperAdminConsole() {
 
       eventsSnap.forEach(doc => {
         regsTotal += doc.data().registrationsCount || 0;
-        allCollegeEvents.push({ id: doc.id, ...doc.data() });
+        allCollegeEvents.push({ id: doc.id, ...doc.data(), type: 'event' });
       });
       festsSnap.forEach(doc => {
         regsTotal += doc.data().registrationsCount || 0;
-        allCollegeEvents.push({ id: doc.id, ...doc.data() });
+        allCollegeEvents.push({ id: doc.id, ...doc.data(), type: 'fest' });
       });
 
       // Update global events state for the dashboard if needed
@@ -793,10 +794,12 @@ function SuperAdminConsole() {
   const fetchAllEvents = async () => {
     setFetchingEvents(true);
     try {
-      const q = query(collection(db, "events"));
-      const snap = await getDocs(q);
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setAllEvents(list);
+      const qE = query(collection(db, "events"));
+      const qF = query(collection(db, "fests"));
+      const [snapE, snapF] = await Promise.all([getDocs(qE), getDocs(qF)]);
+      const listE = snapE.docs.map(d => ({ id: d.id, ...d.data(), type: 'event' }));
+      const listF = snapF.docs.map(d => ({ id: d.id, ...d.data(), type: 'fest' }));
+      setAllEvents([...listE, ...listF]);
     } catch (err) {
       console.error("Master Event Fetch Error:", err);
       setError("Failed to fetch global events.");
@@ -831,8 +834,11 @@ function SuperAdminConsole() {
     
     setLoading(true);
     try {
+      const event = allEvents.find(e => e.id === eventId);
+      const collectionName = event?.type === 'fest' ? 'fests' : 'events';
+      
       const batch = writeBatch(db);
-      batch.delete(doc(db, "events", eventId));
+      batch.delete(doc(db, collectionName, eventId));
       // Optionally delete related registrations/feedback here
       await batch.commit();
       
@@ -1505,6 +1511,7 @@ function SuperAdminConsole() {
           <button className={`tab-link ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
           <button className={`tab-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
           <button className={`tab-link ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
+          <button className={`tab-link ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
           <button className={`tab-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Master Audit</button>
           <button className={`tab-link ${activeTab === 'academic' ? 'active' : ''}`} onClick={() => setActiveTab('academic')}>Academic Management</button>
           <button className={`tab-link ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
@@ -1686,7 +1693,76 @@ function SuperAdminConsole() {
         </div>
       )}
 
-            {activeTab === 'events' && (
+      {activeTab === 'approvals' && (
+        <div className="admin-users-section">
+          <div className="admin-search-container">
+            <h2 className="admin-title" style={{fontSize: '20px'}}>Pending Sub-Event Requests</h2>
+            <button className="refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents}>
+              {fetchingEvents ? "..." : "↺ Refresh"}
+            </button>
+          </div>
+          
+          {allEvents.filter(e => e.status === 'pending_approval').length === 0 ? (
+            <div style={{padding: '40px', textAlign: 'center', color: 'var(--host-text-muted)'}}>No pending approval requests.</div>
+          ) : (
+            <div className="institutes-table-wrapper">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Sub-Event</th>
+                    <th>Requested By</th>
+                    <th>Parent Fest ID</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allEvents.filter(e => e.status === 'pending_approval').map(ev => (
+                    <tr key={ev.id}>
+                      <td>
+                        <div className="user-cell">
+                          <img src={ev.poster || ev.posterUrl || ev.imageUrl || ev.banner_url || ev.image || "https://images.unsplash.com/photo-1503428593586-e225b39bddfe"} alt="" style={{borderRadius: '8px', width: '60px', height: '35px', objectFit: 'cover'}} />
+                          <div>
+                            <div className="u-name">{ev.title}</div>
+                            <div className="u-email">{ev.id}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div className="host-info">
+                          <div style={{fontSize: '11px', fontWeight: '800'}}>{ev.createdBy?.slice(0, 8)}...</div>
+                        </div>
+                      </td>
+                      <td>
+                        <div style={{fontSize: '11px'}}>{ev.parentEventId}</div>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <button className="view-btn" style={{ background: '#0B4A12', color: 'white' }} onClick={async () => {
+                            if (window.confirm('Approve this sub-event?')) {
+                                await updateDoc(doc(db, "events", ev.id), { status: 'approved' });
+                                setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, status: 'approved' } : e));
+                                createAuditLog('EVENT_APPROVED', `Approved sub-event request for: ${ev.title} (${ev.id})`);
+                            }
+                          }}>Approve</button>
+                          <button className="view-btn demote" onClick={async () => {
+                            if (window.confirm('Reject this sub-event?')) {
+                                await updateDoc(doc(db, "events", ev.id), { status: 'rejected' });
+                                setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, status: 'rejected' } : e));
+                                createAuditLog('EVENT_REJECTED', `Rejected sub-event request for: ${ev.title} (${ev.id})`);
+                            }
+                          }}>Reject</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'events' && (
         <div className="admin-users-section">
           <div className="admin-search-container">
               <h2 className="admin-title" style={{fontSize: '20px'}}>Global Event Registry</h2>
@@ -1737,9 +1813,13 @@ function SuperAdminConsole() {
                     <td>
                       <div className="row-actions">
                         <button className="view-btn" style={{ background: '#0B4A12', color: 'white' }} onClick={() => window.location.href = `/host/attendance/${ev.id}`}>Attendance</button>
-                        <button className="view-btn" onClick={() => window.location.href = `/superadmin/host/manage/${ev.id}`}>Master Edit</button>
+                        {(localUser?.role === 'master' || ev.hostUid === (currentUser?.uid || localUser?.uid)) && (
+                            <button className="view-btn" onClick={() => window.location.href = `/superadmin/host/manage/${ev.id}`}>Master Edit</button>
+                        )}
                         <button className="view-btn" style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.5)' }} onClick={() => handleExportEventCounts(ev.id, ev.title)}>Export CSV</button>
-                        <button className="view-btn demote" onClick={() => handleMasterDeleteEvent(ev.id, ev.title)}>Purge</button>
+                        {(localUser?.role === 'master' || ev.hostUid === (currentUser?.uid || localUser?.uid)) && (
+                            <button className="view-btn demote" onClick={() => handleMasterDeleteEvent(ev.id, ev.title)}>Purge</button>
+                        )}
                       </div>
                     </td>
                   </tr>

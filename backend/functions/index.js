@@ -87,3 +87,6 @@ exports.listTimetables = timetable.listTimetables;
 exports.getTimetable = timetable.getTimetable;
 exports.getFacultyByClass = timetable.getFacultyByClass;
 
+const eventsApproval = require("./lib/admin_services/events_approval");
+exports.notifyOnEventRequest = eventsApproval.notifyOnEventRequest;
+exports.notifyOnEventStatusChange = eventsApproval.notifyOnEventStatusChange;

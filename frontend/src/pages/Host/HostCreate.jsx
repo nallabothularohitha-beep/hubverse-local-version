@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { db, auth } from '../../config/firebase';
+import { onAuthStateChanged } from 'firebase/auth';
 import { collection, addDoc, setDoc, doc, getDoc, serverTimestamp, Timestamp, deleteDoc, query, where, getDocs } from 'firebase/firestore';
 import UploadService from '../../services/UploadService';
 import CacheStore from '../../utils/CacheStore';
@@ -447,6 +448,7 @@ const HostCreate = () => {
     };
     const initialFormState = {
         // Step 1: Basics
+        festType: 'institution', // For Fest Mode (two-tier fest system)
         visibility: 'public',
         isFeatured: false,
         title: '',
@@ -454,6 +456,8 @@ const HostCreate = () => {
         subEventIds: [],
         subEventLimit: 'multiple',
         enableDirectRegistration: true,
+        requiresApprovalForSubEvents: true,
+        parentEventId: '',
         registrationType: 'individual',
         teamSizeMin: 1,
         teamSizeMax: 4,
@@ -516,8 +520,36 @@ const HostCreate = () => {
 
 
     const [hostEvents, setHostEvents] = useState([]);
+    const [availableFests, setAvailableFests] = useState([]);
+    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
     useEffect(() => {
+        const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                const userDoc = await getDoc(doc(db, "users", user.uid));
+                if (userDoc.exists() && (userDoc.data().role === 'superadmin' || userDoc.data().role === 'master')) {
+                    setIsSuperAdmin(true);
+                }
+            }
+        });
+
+        const fetchFests = async () => {
+            try {
+                const festsSnap = await getDocs(collection(db, "fests"));
+                const allFests = festsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // Filter: Institution fests are visible to everyone to join.
+                // Admin fests are only visible to their owners.
+                const filtered = allFests.filter(fest => 
+                    fest.type === 'institution' || !fest.type || 
+                    (fest.type === 'admin' && fest.hostUid === auth.currentUser?.uid)
+                );
+                setAvailableFests(filtered);
+            } catch (err) {
+                console.error("Failed to fetch fests", err);
+            }
+        };
+        fetchFests();
+
         const fetchHostEvents = async () => {
             if (!auth.currentUser) return;
             try {
@@ -592,6 +624,9 @@ const HostCreate = () => {
             }
         };
         init();
+        return () => {
+            if (unsubscribeAuth) unsubscribeAuth();
+        };
     }, [eventId]);
 
     const categories = [
@@ -888,7 +923,6 @@ const HostCreate = () => {
                 },
                 timestamp: serverTimestamp()
             });
-            console.log(`Audit Ledger Updated: ${action}`);
         } catch (err) {
             console.error("Audit log failed:", err);
         }
@@ -1299,20 +1333,44 @@ const HostCreate = () => {
                 lastUpdated: serverTimestamp()
             };
 
+            // If Admin selected a parent Fest
+            if (formData.enableDirectRegistration !== false && formData.parentEventId) {
+                const selectedFest = availableFests.find(f => f.id === formData.parentEventId);
+                // If it's an admin fest, no approval needed. If institution, follow the flag.
+                const isPending = selectedFest?.type === 'admin' ? false : selectedFest?.requiresApprovalForSubEvents === true;
+                
+                finalPayload.parentEventId = formData.parentEventId;
+                finalPayload.is_sub_event = true;
+                finalPayload.status = isPending ? 'pending_approval' : 'approved';
+                finalPayload.createdBy = auth.currentUser.uid;
+            } else if (formData.enableDirectRegistration !== false) {
+                finalPayload.parentEventId = null;
+                finalPayload.is_sub_event = false;
+                finalPayload.status = 'approved';
+            }
+
             let parentId = eventId;
+            const targetCollection = formData.enableDirectRegistration === false ? "fests" : "events";
+            
+            if (targetCollection === 'fests') {
+                finalPayload.type = isSuperAdmin ? (formData.festType || 'institution') : 'admin';
+                if (finalPayload.type === 'admin') {
+                    finalPayload.requiresApprovalForSubEvents = false;
+                }
+            }
 
             if (eventId) {
-                await setDoc(doc(db, "events", eventId), finalPayload, { merge: true });
+                await setDoc(doc(db, targetCollection, eventId), finalPayload, { merge: true });
                 const nameDelta = originalTitle && originalTitle !== formData.title 
                     ? `(Renamed from "${originalTitle}")` 
                     : "";
                 await createAuditLog("EVENT_UPDATED", `Host updated event details: ${formData.title} ${nameDelta} (${eventId})`);
                 setOriginalTitle(formData.title);
             } else {
-                const newDoc = await addDoc(collection(db, "events"), {
+                const newDoc = await addDoc(collection(db, targetCollection), {
                     ...finalPayload,
                     createdAt: serverTimestamp(),
-                    status: 'Active',
+                    status: finalPayload.status || 'Active',
                     registrationsCount: 0
                 });
                 parentId = newDoc.id;
@@ -1322,6 +1380,7 @@ const HostCreate = () => {
             const newSubEventIds = formData.subEventIds || [];
             const subEventsPromises = hostEvents.filter(evt => evt.id !== parentId).map(async (evt) => {
                 const isSub = newSubEventIds.includes(evt.id);
+                // In subevents array, it's always an event.
                 const evtRef = doc(db, "events", evt.id);
                 if (isSub) {
                     await setDoc(evtRef, { is_sub_event: true, parentEventId: parentId }, { merge: true });
@@ -1351,7 +1410,11 @@ const HostCreate = () => {
             );
         } catch (error) {
             console.error("Cloud Synchro Failure:", error);
-            showToast('error', 'Sync Failed', 'Please check your connection and try again.');
+            if (error.code === 'permission-denied') {
+                showToast('error', 'Creation Failed', 'Please ensure your start date and time are set in the future. Past events cannot be created.');
+            } else {
+                showToast('error', 'Sync Failed', 'Please check your connection and try again.');
+            }
         } finally {
             setLoading(false);
         }
@@ -1595,12 +1658,65 @@ const HostCreate = () => {
                                         <h4>Enabled</h4>
                                         <p>Users can buy tickets for this specific event</p>
                                     </div>
-                                    <div className={`selection-card ${formData.enableDirectRegistration === false ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: false }))}>
-                                        <h4>Disabled (Fest Mode)</h4>
-                                        <p>Only acts as a container for Sub-Events</p>
+                                    {isSuperAdmin && (
+                                        <div className={`selection-card ${formData.enableDirectRegistration === false && formData.festType === 'institution' ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: false, festType: 'institution' }))}>
+                                            <h4>Institution Fest</h4>
+                                            <p>Global fest for the entire college</p>
+                                        </div>
+                                    )}
+                                    <div className={`selection-card ${formData.enableDirectRegistration === false && (!isSuperAdmin || formData.festType === 'admin') ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: false, festType: 'admin' }))}>
+                                        <h4>Fest</h4>
+                                        <p>Container for sub events</p>
                                     </div>
                                 </div>
                             </div>
+                            
+                            {isSuperAdmin && formData.enableDirectRegistration === false && formData.festType === 'institution' && (
+                                <div className="precision-section" style={{marginTop: '24px'}}>
+                                    <div className="form-section-title">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                        </svg>
+                                        Sub-Event Approval
+                                    </div>
+                                    <div className="card-row">
+                                        <div className={`selection-card ${formData.requiresApprovalForSubEvents !== false ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, requiresApprovalForSubEvents: true }))}>
+                                            <h4>Require Approval</h4>
+                                            <p>Admins must submit sub-events for your approval</p>
+                                        </div>
+                                        <div className={`selection-card ${formData.requiresApprovalForSubEvents === false ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, requiresApprovalForSubEvents: false }))}>
+                                            <h4>Auto-Approve</h4>
+                                            <p>Admins can add sub-events instantly</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {formData.enableDirectRegistration !== false && (
+                                <div className="precision-section" style={{marginTop: '24px'}}>
+                                    <div className="form-section-title">Associate with a Fest (Optional)</div>
+                                    <div className="dropdown-wrap">
+                                        <select 
+                                            className="input-field" 
+                                            value={formData.parentEventId || ''} 
+                                            onChange={e => setFormData(prev => ({...prev, parentEventId: e.target.value}))}
+                                        >
+                                            <option value="">No Parent Fest</option>
+                                            {availableFests.map(fest => (
+                                                <option key={fest.id} value={fest.id}>{fest.title}</option>
+                                            ))}
+                                        </select>
+                                        <svg className="dropdown-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
+                                    </div>
+                                    {formData.parentEventId && availableFests.find(f => f.id === formData.parentEventId)?.requiresApprovalForSubEvents && (
+                                        <div style={{marginTop: '12px', padding: '12px', background: 'rgba(255, 170, 0, 0.1)', border: '1px solid rgba(255, 170, 0, 0.3)', borderRadius: '8px', color: '#B37400', fontSize: '13px', display: 'flex', gap: '8px', alignItems: 'flex-start'}}>
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginTop: '2px', flexShrink: 0}}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                            <span>This event will be sent to the Superadmin for approval before it appears under <strong>{availableFests.find(f => f.id === formData.parentEventId)?.title}</strong>.</span>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <div className="precision-section">
                                 <label className="input-label">Event Title <span className="required-indicator">*</span></label>
                                 <input 
@@ -2036,7 +2152,26 @@ const HostCreate = () => {
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                         VNR VJIET Only
                                     </div>
-                                    <label className="hc-switch"><input type="checkbox" checked={formData.restrictedToCollege} onChange={() => handleToggle('restrictedToCollege')} /><span className="hc-slider"></span></label>
+                                    <div style={{display: 'flex', alignItems: 'center', gap: '12px'}}>
+                                        {formData.restrictedToCollege && (() => {
+                                            const allSelected = formData.selectedDepartments.length === departments.length && formData.selectedYears.length === years.length;
+                                            return (
+                                                <button 
+                                                    type="button" 
+                                                    onClick={() => setFormData(prev => {
+                                                        if (allSelected) {
+                                                            return {...prev, selectedDepartments: [], selectedYears: []};
+                                                        }
+                                                        return {...prev, selectedDepartments: [...departments], selectedYears: [...years]};
+                                                    })}
+                                                    style={{fontSize: '11px', background: 'rgba(224, 82, 82, 0.1)', color: '#E05252', padding: '4px 8px', borderRadius: '6px', border: '1px solid rgba(224, 82, 82, 0.2)', cursor: 'pointer', fontWeight: 'bold'}}
+                                                >
+                                                    {allSelected ? 'Deselect All' : 'Select All'}
+                                                </button>
+                                            );
+                                        })()}
+                                        <label className="hc-switch"><input type="checkbox" checked={formData.restrictedToCollege} onChange={() => handleToggle('restrictedToCollege')} /><span className="hc-slider"></span></label>
+                                    </div>
                                 </div>
                                 <p style={{fontSize: '14px', color: 'rgba(26,26,26,0.5)', margin: '0 0 16px 0'}}>Restrict to verified college students</p>
                                 {formData.restrictedToCollege && (

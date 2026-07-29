@@ -508,17 +508,15 @@ const HostManage = () => {
                     <h1 className="hm-page-title">Manage Events</h1>
                     <p className="hm-page-subtitle">Track registrations, manage resources, and oversee your events.</p>
                 </div>
-                {!isSuperAdmin && (
-                    <motion.button
-                        className="hm-create-btn"
-                        onClick={() => navigate('/host/create')}
-                        whileHover={{ y: -3, filter: 'brightness(1.1)' }}
-                        whileTap={{ scale: 0.96 }}
-                    >
-                        <PlusIcon className="hm-create-btn-icon" size={22} />
-                        Create Event
-                    </motion.button>
-                )}
+                <motion.button
+                    className="hm-create-btn"
+                    onClick={() => navigate('/host/create')}
+                    whileHover={{ y: -3, filter: 'brightness(1.1)' }}
+                    whileTap={{ scale: 0.96 }}
+                >
+                    <PlusIcon className="hm-create-btn-icon" size={22} />
+                    Create Event
+                </motion.button>
             </div>
 
             {/* ── FILTER BAR ── */}
@@ -824,12 +822,10 @@ const HostManage = () => {
 
                                                 {/* Action grid */}
                                                 <div className="hm-matrix-grid">
-                                                    {!isSuperAdmin && (
-                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
-                                                            <EditIcon className="hm-matrix-btn-icon" />
-                                                            <span className="hm-matrix-btn-label">Edit</span>
-                                                        </motion.div>
-                                                    )}
+                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
+                                                        <EditIcon className="hm-matrix-btn-icon" />
+                                                        <span className="hm-matrix-btn-label">Edit</span>
+                                                    </motion.div>
                                                     <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'link' })}>
                                                         <LinkIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Link</span>
@@ -854,12 +850,10 @@ const HostManage = () => {
                                                         <LayersIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Sub</span>
                                                     </motion.div>
-                                                    {!isSuperAdmin && (
-                                                        <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
-                                                            <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
-                                                            <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
-                                                        </motion.div>
-                                                    )}
+                                                    <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
+                                                        <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
+                                                        <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
+                                                    </motion.div>
                                                 </div>
 
                                                 {/* Quick links: Resources / Budget / Volunteers / Insights / Attendance / Export */}

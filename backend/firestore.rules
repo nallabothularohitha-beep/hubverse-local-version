@@ -130,23 +130,45 @@ service cloud.firestore {
     // --- EVENTS & FESTS COLLECTIONS ---
     match /events/{eventId} {
       allow read: if true; 
-      allow create: if isAdmin() && 
-                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
+      allow create: if (isAdmin() || isSuperAdmin()) && 
+                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time) &&
+                    (
+                      !request.resource.data.get('is_sub_event', false) ||
+                      !exists(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)) ||
+                      (
+                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('type', 'institution') == 'institution' &&
+                        (
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('requiresApprovalForSubEvents', false) == false ||
+                          request.resource.data.get('status', '') == 'pending_approval'
+                        )
+                      ) ||
+                      (
+                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('type', 'institution') == 'admin' &&
+                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.hostUid == request.auth.uid
+                      )
+                    ); 
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
         isAdmin() || 
         (isSuperAdminForEvent(eventId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'description', 'date', 'time', 'venue', 'poster', 'posterUrl', 'coverImage', 'startDate', 'endDate', 'startTime', 'endTime', 'eventFee', 'capacity', 'maxParticipants', 'category'])) ||
-        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count', 'status'])
       ) && (
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
         request.resource.data.start_timestamp > request.time
       );
-      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin() || isSuperAdminForEvent(eventId));
     }
 
     match /fests/{festId} {
       allow read: if true; 
-      allow create: if isAdmin() && 
+      allow create: if (
+                      (
+                        (isSuperAdmin() || isMaster()) && 
+                        (request.resource.data.get('type', 'institution') == 'institution' || request.resource.data.get('type', 'institution') == 'admin')
+                      ) || (
+                        isAdmin() && request.resource.data.get('type', 'institution') == 'admin' && request.resource.data.hostUid == request.auth.uid
+                      )
+                    ) && 
                     (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
       allow update: if isSignedIn() && (
         resource.data.hostUid == request.auth.uid || 
@@ -157,7 +179,7 @@ service cloud.firestore {
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
         request.resource.data.start_timestamp > request.time
       );
-      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin() || isSuperAdminForEvent(festId));
     }
     
 
@@ -365,7 +387,7 @@ service cloud.firestore {
     // --- AUDIT LOGS ---
     match /audit_logs/{logId} {
       allow read: if isAdmin() || isSuperAdmin();
-      allow create: if isAdmin() && !isSuperAdmin();
+      allow create: if isAdmin() || isSuperAdmin();
       allow update, delete: if isMaster();
     }
 
