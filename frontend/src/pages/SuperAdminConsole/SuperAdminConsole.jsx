@@ -111,6 +111,16 @@ function SuperAdminConsole() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingData, setEditingData] = useState([]); // [{code, name}, ...]
   const [activeTab, setActiveTab] = useState("pulse"); // pulse, users, institutes, rules, analytics
+  const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics, platform
+
+  useEffect(() => {
+    if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
+    else if (['events', 'approvals'].includes(activeTab)) setActiveGroup('events');
+    else if (['academic'].includes(activeTab)) setActiveGroup('academic');
+    else if (['users'].includes(activeTab)) setActiveGroup('users');
+    else if (['analytics'].includes(activeTab)) setActiveGroup('analytics');
+    else if (['institutes', 'audit', 'rules', 'feedback'].includes(activeTab)) setActiveGroup('platform');
+  }, [activeTab]);
   const [users, setUsers] = useState([]);
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [expandedUserId, setExpandedUserId] = useState(null);
@@ -1421,26 +1431,59 @@ function SuperAdminConsole() {
   // instead of fake rows that looked identical to real audit events.
 
   return (
-    <div className="superadmin-console-wrapper">
-
-      {/* ════════ FIGMA NAVBAR ════════ */}
-      <nav className="ah-navbar">
-        <div className="ah-nav-brand">
-          <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
-          <span className="ah-nav-wordmark">HUBVERSE</span>
+    <div className="topnav-layout">
+      {/* ════════ LEVEL 1 TOP NAVIGATION BAR ════════ */}
+      <header className="topnav-level1">
+        <div className="topnav-brand" onClick={() => { setActiveGroup('dashboard'); setActiveTab('pulse'); }}>
+          <img src={HubverseLogo} alt="Hubverse" className="topnav-brand-logo" />
+          <span className="topnav-brand-wordmark">HUBVERSE</span>
         </div>
 
-        <div className="ah-nav-links">
-          <span
-            className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
-            onClick={() => setActiveTab('pulse')}
-          >Home</span>
-          <span className="ah-nav-link" onClick={() => navigate('/superadmin/host/manage')}>Host</span>
-          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-          <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
-        </div>
+        {/* Primary Group Tabs */}
+        <nav className="topnav-primary-menu">
+          <button className={`topnav-primary-item ${activeGroup === 'dashboard' ? 'active' : ''}`} onClick={() => { setActiveGroup('dashboard'); setActiveTab('pulse'); }}>Dashboard</button>
+          <button className={`topnav-primary-item ${activeGroup === 'events' ? 'active' : ''}`} onClick={() => { setActiveGroup('events'); setActiveTab('events'); }}>Events</button>
+          <button className={`topnav-primary-item ${activeGroup === 'academic' ? 'active' : ''}`} onClick={() => { setActiveGroup('academic'); setActiveTab('academic'); }}>Academic</button>
+          <button className={`topnav-primary-item ${activeGroup === 'users' ? 'active' : ''}`} onClick={() => { setActiveGroup('users'); setActiveTab('users'); }}>Users</button>
+          <button className={`topnav-primary-item ${activeGroup === 'analytics' ? 'active' : ''}`} onClick={() => { setActiveGroup('analytics'); setActiveTab('analytics'); }}>Analytics</button>
+          <button className={`topnav-primary-item ${activeGroup === 'platform' ? 'active' : ''}`} onClick={() => { setActiveGroup('platform'); setActiveTab('institutes'); }}>Platform</button>
+        </nav>
 
+        {/* Top Right Actions */}
         <div className="ah-nav-actions" ref={navActionsRef}>
+          {/* Quick Create Menu */}
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn"
+              style={{ background: "#8B5A2B", color: "#fff", padding: "8px 16px", borderRadius: "20px", fontWeight: "700", fontSize: "13px" }}
+              aria-label="Create Menu"
+              aria-expanded={openMenu === 'create'}
+              onClick={() => setOpenMenu(openMenu === 'create' ? null : 'create')}
+            >
+              + Quick Create ▾
+            </button>
+            {openMenu === 'create' && (
+              <div className="ah-nav-dropdown" style={{ width: "190px", padding: "8px 0" }}>
+                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/host/create'); }}>
+                  ✨ <span>Create Event</span>
+                </div>
+                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/host/manage'); }}>
+                  📷 <span>Scan QR Checkin</span>
+                </div>
+                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); setActiveGroup('users'); setActiveTab('users'); }}>
+                  👥 <span>Manage Users</span>
+                </div>
+                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/transactions'); }}>
+                  💳 <span>Transactions</span>
+                </div>
+                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); setActiveGroup('academic'); setActiveTab('academic'); }}>
+                  📅 <span>Time Table</span>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Search */}
           <div className="ah-nav-action-wrap">
             <button
@@ -1502,24 +1545,57 @@ function SuperAdminConsole() {
             )}
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* ════════ MASTER CONSOLE TABS (hidden when on pulse/home tab) ════════ */}
-      {activeTab !== 'pulse' && (
-        <div className="admin-tabs">
-          <button className="tab-link ah-back-home" onClick={() => setActiveTab('pulse')}>← Home</button>
-          <button className={`tab-link ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
-          <button className={`tab-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
-          <button className={`tab-link ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
-          <button className={`tab-link ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
-          <button className={`tab-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Master Audit</button>
-          <button className={`tab-link ${activeTab === 'academic' ? 'active' : ''}`} onClick={() => setActiveTab('academic')}>Academic Management</button>
-          <button className={`tab-link ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
-          <button className={`tab-link ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
-          <button className={`tab-link ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
-        </div>
+      {/* ════════ LEVEL 2 SECONDARY SUB-NAVIGATION BAR ════════ */}
+      <div className="topnav-level2">
+        {activeGroup === 'dashboard' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'pulse' ? 'active' : ''}`} onClick={() => setActiveTab('pulse')}>Overview & KPIs</button>
+          </>
+        )}
 
-      )}
+        {activeGroup === 'events' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
+            <button className={`topnav-sub-item ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
+            <button className="topnav-sub-item" onClick={() => navigate('/superadmin/host/manage')}>Host Operations</button>
+            <button className="topnav-sub-item" onClick={() => navigate('/transactions')}>Transactions</button>
+          </>
+        )}
+
+        {activeGroup === 'academic' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'academic' ? 'active' : ''}`} onClick={() => setActiveTab('academic')}>Timetables & Classes</button>
+          </>
+        )}
+
+        {activeGroup === 'users' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
+            <button className="topnav-sub-item" onClick={() => navigate('/superadmin/host/manage')}>Host Accounts</button>
+          </>
+        )}
+
+        {activeGroup === 'analytics' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
+            <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
+          </>
+        )}
+
+        {activeGroup === 'platform' && (
+          <>
+            <button className={`topnav-sub-item ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
+            <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
+            <button className={`topnav-sub-item ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
+            <button className={`topnav-sub-item ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
+          </>
+        )}
+      </div>
+
+      {/* MAIN CONTENT AREA */}
+      <div className="topnav-content-container">
 
       {activeTab === 'feedback' && (
         <div style={{ padding: '24px' }}>
@@ -1545,7 +1621,7 @@ function SuperAdminConsole() {
                 <div className="ah-eyebrow-dot" />
                 <span className="ah-eyebrow-text">Dashboard</span>
               </div>
-              <h1 className="ah-title">Admin Portal</h1>
+              <h1 className="ah-title">Super Admin Portal</h1>
               <p className="ah-subtitle">Manage your events and operations</p>
             </header>
 
@@ -2929,6 +3005,8 @@ function SuperAdminConsole() {
         </div>,
         document.body
       )}
+
+        </div> {/* End topnav-content-container */}
       {/* ════════ QR SCANNER MODAL ════════ */}
       {showQRScanner && createPortal(
         <div className="ah-qr-overlay" onClick={(e) => { if (e.target === e.currentTarget) stopQRScanner(); }}>
