@@ -23,6 +23,7 @@ import NotificationService from '../../services/NotificationService';
 
 import { normalizeInstitute } from '../../utils/DataNormalizer';
 import { validateAudienceEligibility } from '../../utils/audienceValidation';
+import ScheduleModal from './ScheduleModal';
 
 import { useCinematicScroll } from '../../utils/useCinematicScroll';
 
@@ -141,6 +142,7 @@ const EventRegistration = () => {
   const [subEvents, setSubEvents] = useState([]);
   const [parentEvent, setParentEvent] = useState(null);
   const [userGlobalRegistrations, setUserGlobalRegistrations] = useState([]);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
@@ -496,6 +498,7 @@ const EventRegistration = () => {
     setPageExiting(true);
     setTimeout(() => navigate(path, opts), 340);
   };
+  const [requiresFestTicket, setRequiresFestTicket] = useState(false);
 
   /* ── 1. Fetch event + check registration ── */
   useEffect(() => {
@@ -517,35 +520,67 @@ const EventRegistration = () => {
           return;
         }
 
-        const eventRef = doc(db, "events", eventId);
-        const eventSnap = await getDoc(eventRef);
+        let eventSnap = await getDoc(doc(db, "events", eventId));
+        if (!eventSnap.exists()) {
+          eventSnap = await getDoc(doc(db, "fests", eventId));
+        }
         if (!eventSnap.exists()) throw new Error("Event not found");
 
         const eventData = { ...previewEvent, ...eventSnap.data(), id: eventSnap.id };
         setEvent(eventData);
 
-        // FETCH SUB-EVENTS (Top-Down)
+        // FETCH SUB-EVENTS (Top-Down & Bottom-Up)
+        const subEventsMap = new Map();
+        
+        // 1. Fetch by explicit subEventIds (Top-Down)
         if (eventData.subEventIds && eventData.subEventIds.length > 0) {
-          const subEventsList = [];
           for (let i = 0; i < eventData.subEventIds.length; i += 10) {
             const chunk = eventData.subEventIds.slice(i, i + 10);
-            const subEventsQuery = query(collection(db, "events"), where("__name__", "in", chunk), where("status", "==", "Active"));
+            const subEventsQuery = query(collection(db, "events"), where("__name__", "in", chunk), where("status", "in", ["Active", "approved"]));
             const subEventsSnap = await getDocs(subEventsQuery);
-            subEventsSnap.docs.forEach(doc => subEventsList.push({ id: doc.id, ...doc.data() }));
+            subEventsSnap.docs.forEach(doc => subEventsMap.set(doc.id, { id: doc.id, ...doc.data() }));
           }
-          // Preserve custom sorting order (based on how they were selected in the array)
-          subEventsList.sort((a, b) => eventData.subEventIds.indexOf(a.id) - eventData.subEventIds.indexOf(b.id));
-          setSubEvents(subEventsList);
-        } else {
-          setSubEvents([]);
         }
+        
+        // 2. Fetch by parentEventId (Bottom-Up) - Catches admin-created sub-events not in the array
+        const childEventsQuery = query(collection(db, "events"), where("parentEventId", "==", eventData.id), where("status", "in", ["Active", "approved"]));
+        const childEventsSnap = await getDocs(childEventsQuery);
+        childEventsSnap.docs.forEach(doc => {
+          if (!subEventsMap.has(doc.id)) {
+            subEventsMap.set(doc.id, { id: doc.id, ...doc.data() });
+          }
+        });
+
+        const subEventsList = Array.from(subEventsMap.values());
+        
+        // Sort: explicit IDs first (in their original order), then the rest
+        subEventsList.sort((a, b) => {
+          const indexA = eventData.subEventIds ? eventData.subEventIds.indexOf(a.id) : -1;
+          const indexB = eventData.subEventIds ? eventData.subEventIds.indexOf(b.id) : -1;
+          if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+          if (indexA !== -1) return -1;
+          if (indexB !== -1) return 1;
+          return 0; // Both are not in the array, leave as is
+        });
+        
+        setSubEvents(subEventsList);
 
         // FETCH PARENT EVENT (If this is a Sub-Event)
         if (eventData.is_sub_event && eventData.parentEventId) {
           try {
-            const parentSnap = await getDoc(doc(db, "events", eventData.parentEventId));
+            let parentSnap = await getDoc(doc(db, "events", eventData.parentEventId));
+            if (!parentSnap.exists()) {
+              parentSnap = await getDoc(doc(db, "fests", eventData.parentEventId));
+            }
             if (parentSnap.exists()) {
               setParentEvent({ id: parentSnap.id, ...parentSnap.data() });
+              
+              // NEW RULE: Check if user holds valid ticket for the Parent Fest
+              const regSnap = await getDoc(doc(db, "registrations", `${firebaseUser.uid}_${eventData.parentEventId}`));
+              const regData = regSnap.exists() ? regSnap.data() : null;
+              if (!(regData && (regData.paid || regData.status === 'approved'))) {
+                setRequiresFestTicket(true);
+              }
             }
           } catch (pErr) {
             console.error("Failed to fetch parent event details", pErr);
@@ -1759,54 +1794,73 @@ const EventRegistration = () => {
         </div>
       </div>
 
-      {/* Get Ticket CTA */}
-      {!recoveryOrderId && !isRegistered ? (
-        <button
-          className="get-ticket-btn"
-          onClick={handleRegister}
-          disabled={registering || isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull}
-          style={(isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}}
-        >
-          <span>
-            {registering ? 'Processing...' :
-              isRegistrationClosed ? 'Registration Closed' :
-                isSiblingLocked ? 'Registration Locked' :
-                  !eligibility.eligible ? 'Not Eligible' :
-                    isFull ? 'Capacity Full' :
-                      event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
-          </span>
-          {!registering && <LucideTicket size={20} />}
-        </button>
-      ) : !isRegistered ? (
-        <div className="recovery-ui" style={{ margin: '14px 28px 0' }}>
-          <p style={{ fontSize: '13px', color: 'rgba(253,249,244,0.6)', marginBottom: '12px', lineHeight: '1.4', textAlign: 'center' }}>
-            Did you complete the payment via UPI? If yes, please wait a moment or click verify.
-          </p>
-          <button
-            className="get-ticket-btn"
-            style={{ background: '#3D2D26', opacity: isRecovering ? 0.7 : 1 }}
-            onClick={handleVerifyPayment}
-            disabled={isRecovering}
-          >
-            <span>{isRecovering ? 'Checking with Bank...' : 'I have already paid'}</span>
-          </button>
-          <button
-            style={{ width: '100%', marginTop: '10px', padding: '10px', background: 'transparent', border: 'none', color: 'rgba(253,249,244,0.5)', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px' }}
-            onClick={() => setRecoveryOrderId(null)}
-            disabled={isRecovering}
-          >
-            Cancel & Try Again
-          </button>
+      {/* Get Ticket CTA & Schedule */}
+      <div style={{ display: 'flex', gap: '12px', padding: '0 28px', marginTop: 'auto', marginBottom: '28px' }}>
+        <div style={{ flex: 1 }}>
+          {!recoveryOrderId && !isRegistered ? (
+            <button
+              className="get-ticket-btn"
+              onClick={handleRegister}
+              disabled={registering || isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull}
+              style={{ width: '100%', margin: 0, ...((isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}) }}
+            >
+              <span>
+                {registering ? 'Processing...' :
+                  isRegistrationClosed ? 'Registration Closed' :
+                    isSiblingLocked ? 'Registration Locked' :
+                      !eligibility.eligible ? 'Not Eligible' :
+                        isFull ? 'Capacity Full' :
+                          event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
+              </span>
+              {!registering && <LucideTicket size={20} />}
+            </button>
+          ) : !isRegistered ? (
+            <div className="recovery-ui" style={{ margin: 0 }}>
+              <p style={{ fontSize: '13px', color: 'rgba(253,249,244,0.6)', marginBottom: '12px', lineHeight: '1.4', textAlign: 'center' }}>
+                Did you complete the payment via UPI? If yes, please wait a moment or click verify.
+              </p>
+              <button
+                className="get-ticket-btn"
+                style={{ background: '#3D2D26', opacity: isRecovering ? 0.7 : 1, width: '100%', margin: 0 }}
+                onClick={handleVerifyPayment}
+                disabled={isRecovering}
+              >
+                <span>{isRecovering ? 'Checking with Bank...' : 'I have already paid'}</span>
+              </button>
+              <button
+                style={{ width: '100%', marginTop: '10px', padding: '10px', background: 'transparent', border: 'none', color: 'rgba(253,249,244,0.5)', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px' }}
+                onClick={() => setRecoveryOrderId(null)}
+                disabled={isRecovering}
+              >
+                Cancel & Try Again
+              </button>
+            </div>
+          ) : (
+            <button
+              className="get-ticket-btn success"
+              onClick={() => exitNavigate('/my-events')}
+              style={{ width: '100%', margin: 0 }}
+            >
+              <span>OPEN PASS</span>
+              <LucideTicket size={20} />
+            </button>
+          )}
         </div>
-      ) : (
+        
         <button
-          className="get-ticket-btn success"
-          onClick={() => exitNavigate('/my-events')}
+          className="get-ticket-btn success schedule-btn"
+          style={{ flex: '0 0 auto', width: 'auto', padding: '0 20px', margin: 0 }}
+          onClick={() => {
+            if (event?.schedulePdfUrl) {
+              window.open(event.schedulePdfUrl, '_blank');
+            } else {
+              setIsScheduleModalOpen(true);
+            }
+          }}
         >
-          <span>OPEN PASS</span>
-          <LucideTicket size={20} />
+          <span>Schedule</span>
         </button>
-      )}
+      </div>
 
       {/* Community Gateway — only when registered + whatsapp group */}
       {isRegistered && event.whatsappGroup && (
@@ -1965,6 +2019,7 @@ const EventRegistration = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 1.2, duration: 0.8 }}
+              style={{ display: 'flex', gap: '12px' }}
             >
               <button
                 className="scroll-to-content-btn"
@@ -1986,6 +2041,20 @@ const EventRegistration = () => {
                     </svg>
                   )}
                 </div>
+              </button>
+              
+              <button
+                className="scroll-to-content-btn"
+                onClick={() => {
+                  if (event?.schedulePdfUrl) {
+                    window.open(event.schedulePdfUrl, '_blank');
+                  } else {
+                    setIsScheduleModalOpen(true);
+                  }
+                }}
+              >
+                <span>SCHEDULE</span>
+                <Calendar size={18} />
               </button>
             </motion.div>
           </div>
@@ -2161,6 +2230,40 @@ const EventRegistration = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
             >
+              {requiresFestTicket && !isRegistered && (
+                <div style={{
+                  position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                  background: 'rgba(255, 255, 255, 0.7)',
+                  backdropFilter: 'blur(5px)', zIndex: 11,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '24px',
+                  padding: '20px'
+                }}>
+                  <div style={{
+                    background: '#FBF4EA', padding: '32px', borderRadius: '20px',
+                    border: '1.5px solid rgba(139,90,43,0.3)', color: '#3D2C24',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px', maxWidth: '440px',
+                    boxShadow: '0 20px 45px rgba(44,24,16,0.25)'
+                  }}>
+                    <LucideTicket size={36} style={{ color: '#8B5A2B' }} />
+                    <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '800' }}>Fest Ticket Required</h3>
+                    <p style={{ margin: 0, fontSize: '15px', lineHeight: '1.5', opacity: 0.85 }}>
+                      You need a valid ticket for <strong>{parentEvent?.title || 'the Parent Fest'}</strong> to register for this event.
+                    </p>
+                    <button
+                      onClick={() => navigate(`/event/register?event=${parentEvent?.id}`)}
+                      style={{
+                        background: '#8B5A2B', color: '#fff', border: 'none',
+                        padding: '12px 24px', borderRadius: '12px', fontSize: '15px', fontWeight: '700',
+                        marginTop: '8px', cursor: 'pointer', transition: 'background 0.2s', width: '100%'
+                      }}
+                      onMouseOver={(e) => e.target.style.background = '#6F4822'}
+                      onMouseOut={(e) => e.target.style.background = '#8B5A2B'}
+                    >
+                      Buy Fest Ticket
+                    </button>
+                  </div>
+                </div>
+              )}
               {isRegistrationClosed && !isRegistered && (
                 <div style={{
                   position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
@@ -3139,6 +3242,12 @@ const EventRegistration = () => {
       </motion.button>
     )
   }
+
+      <ScheduleModal 
+        isOpen={isScheduleModalOpen} 
+        onClose={() => setIsScheduleModalOpen(false)} 
+        eventId={eventId} 
+      />
     </div >
   );
 };

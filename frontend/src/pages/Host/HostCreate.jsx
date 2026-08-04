@@ -433,6 +433,7 @@ const HostCreate = () => {
     const [loading, setLoading] = useState(false);
     const [uploadingPoster, setUploadingPoster] = useState(false);
     const [uploadingLogo, setUploadingLogo] = useState(false);
+    const [uploadingSchedulePdf, setUploadingSchedulePdf] = useState(false);
     const [uploadSuccessPoster, setUploadSuccessPoster] = useState(false);
     const [uploadSuccessLogo, setUploadSuccessLogo] = useState(false);
     const [toast, setToast] = useState(null);
@@ -468,6 +469,7 @@ const HostCreate = () => {
         // (Previously pre-filled with sample Registration/Opening/Hackathon
         // rows, which silently got saved as real schedule data on every event.)
         schedule: [],
+        schedulePdfUrl: '',
         posterUrl: '',
         logoUrl: '',
         // Step 2: Details
@@ -524,106 +526,134 @@ const HostCreate = () => {
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
     useEffect(() => {
-        const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-            if (user) {
+        let unsubscribeAuth;
+        
+        const init = async (user) => {
+            if (!user) return;
+            
+            try {
+                // 1. Fetch user document to get accurate role and college
                 const userDoc = await getDoc(doc(db, "users", user.uid));
-                if (userDoc.exists() && (userDoc.data().role === 'superadmin' || userDoc.data().role === 'master')) {
+                const dbUser = userDoc.exists() ? userDoc.data() : {};
+                const userRole = dbUser.role || "user";
+                const currentUserCollege = dbUser.institute || dbUser.college || dbUser.institute_name || dbUser.university || "";
+                
+                if (userRole === 'superadmin' || userRole === 'master') {
                     setIsSuperAdmin(true);
                 }
-            }
-        });
 
-        const fetchFests = async () => {
-            try {
+                // 2. Fetch Fests
                 const festsSnap = await getDocs(collection(db, "fests"));
                 const allFests = festsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                // Filter: Institution fests are visible to everyone to join.
-                // Admin fests are only visible to their owners.
-                const filtered = allFests.filter(fest => 
-                    fest.type === 'institution' || !fest.type || 
-                    (fest.type === 'admin' && fest.hostUid === auth.currentUser?.uid)
-                );
-                setAvailableFests(filtered);
-            } catch (err) {
-                console.error("Failed to fetch fests", err);
-            }
-        };
-        fetchFests();
 
-        const fetchHostEvents = async () => {
-            if (!auth.currentUser) return;
-            try {
-                const q = query(collection(db, "events"), where("hostUid", "==", auth.currentUser.uid));
-                const snap = await getDocs(q);
-                setHostEvents(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-            } catch (err) {
-                console.error("Failed to fetch host events", err);
-            }
-        };
+                const filteredFests = allFests.filter(fest => {
+                    // Always show if they own it or are delegated
+                    if (fest.hostUid === user.uid) return true;
+                    if (fest.admins && fest.admins.includes(user.uid)) return true;
+                    
+                    const isGlobalFest = !fest.college || fest.college === '' || fest.college.toLowerCase() === 'hubverse';
 
-        const fetchEventForEdit = async () => {
-            if (!eventId) return;
-            try {
-                const docSnap = await getDoc(doc(db, "events", eventId));
-                if (docSnap.exists()) {
-                    const data = docSnap.data();
-                    const normalizedIsFeatured = data.isFeatured === true || data.featured === true || data.is_featured === true;
-                    let normalizedPrizes = (data.prizes || []).map(p => {
-                        let cash = p.cash || '';
-                        let rewards = p.rewards || '';
-                        if (!cash && !rewards && (p.amount || p.amt)) {
-                            const amtStr = String(p.amount || p.amt);
-                            const parts = amtStr.split('+').map(s => s.trim());
-                            const firstPartNum = parts[0].replace(/[^0-9]/g, '');
-                            if (firstPartNum) {
-                                cash = firstPartNum;
-                                if (parts.length > 1) {
-                                    rewards = parts.slice(1).join(' + ');
-                                }
-                            } else {
-                                rewards = amtStr;
-                            }
-                        }
-                        const numericStr = String(cash || '').replace(/[^0-9]/g, '');
-                        const formattedCash = numericStr ? `₹${Number(numericStr).toLocaleString('en-IN')}` : '';
-                        const rewardsStr = rewards ? rewards.trim() : '';
-                        const computedAmount = formattedCash + (formattedCash && rewardsStr ? ' + ' : '') + rewardsStr;
-                        return { ...p, cash: numericStr, rewards: rewardsStr, label: p.label || p.lbl || '', amount: computedAmount || p.amount || p.amt || '', touched: {} };
-                    });
-                    if ((!normalizedPrizes || normalizedPrizes.length === 0) && typeof data.prizePool === 'string' && data.prizePool.trim().length > 0) {
-                        const rawPool = data.prizePool.trim();
-                        const numMatch = rawPool.replace(/[^0-9]/g, '');
-                        const rewardsMatch = numMatch ? rawPool.replace(/^[^\+]+\+?\s*/, '').trim() : rawPool;
-                        const formattedCash = numMatch ? `₹${Number(numMatch).toLocaleString('en-IN')}` : '';
-                        normalizedPrizes = [{ 
-                            label: '1st Prize', 
-                            cash: numMatch || '', 
-                            rewards: rewardsMatch !== `₹${numMatch}` && rewardsMatch !== numMatch ? rewardsMatch : '',
-                            amount: rawPool,
-                            touched: {}
-                        }];
+                    // Institution fests
+                    if (fest.type === 'institution' || !fest.type) {
+                        if (isGlobalFest || !currentUserCollege) return true;
+                        return fest.college === currentUserCollege;
                     }
-                    setFormData({ ...initialFormState, ...data, isFeatured: normalizedIsFeatured, prizes: normalizedPrizes });
-                    setOriginalTitle(data.title || '');
-                    setOriginalStartTimeISO(data.start_time || null);
+                    
+                    // Admin fests (Container for sub-events)
+                    if (fest.type === 'admin') {
+                        if (isGlobalFest || !currentUserCollege || fest.college === currentUserCollege) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                setAvailableFests(filteredFests);
+
+                // 3. Fetch Host Events
+                const q = query(collection(db, "events"), where("hostUid", "==", user.uid));
+                const hostEventsSnap = await getDocs(q);
+                setHostEvents(hostEventsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+
+                // 4. Load Event for Edit if needed
+                if (eventId) {
+                    let docSnap = await getDoc(doc(db, "events", eventId));
+                    let isFest = false;
+                    
+                    if (!docSnap.exists()) {
+                        docSnap = await getDoc(doc(db, "fests", eventId));
+                        isFest = docSnap.exists();
+                    }
+
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        const normalizedIsFeatured = data.isFeatured === true || data.featured === true || data.is_featured === true;
+                        let normalizedPrizes = (data.prizes || []).map(p => {
+                            let cash = p.cash || '';
+                            let rewards = p.rewards || '';
+                            if (!cash && !rewards && (p.amount || p.amt)) {
+                                const amtStr = String(p.amount || p.amt);
+                                const parts = amtStr.split('+').map(s => s.trim());
+                                const firstPartNum = parts[0].replace(/[^0-9]/g, '');
+                                if (firstPartNum) {
+                                    cash = firstPartNum;
+                                    if (parts.length > 1) {
+                                        rewards = parts.slice(1).join(' + ');
+                                    }
+                                } else {
+                                    rewards = amtStr;
+                                }
+                            }
+                            const numericStr = String(cash || '').replace(/[^0-9]/g, '');
+                            const formattedCash = numericStr ? `₹${Number(numericStr).toLocaleString('en-IN')}` : '';
+                            const rewardsStr = rewards ? rewards.trim() : '';
+                            const computedAmount = formattedCash + (formattedCash && rewardsStr ? ' + ' : '') + rewardsStr;
+                            return { ...p, cash: numericStr, rewards: rewardsStr, label: p.label || p.lbl || '', amount: computedAmount || p.amount || p.amt || '', touched: {} };
+                        });
+                        if ((!normalizedPrizes || normalizedPrizes.length === 0) && typeof data.prizePool === 'string' && data.prizePool.trim().length > 0) {
+                            const rawPool = data.prizePool.trim();
+                            const numMatch = rawPool.replace(/[^0-9]/g, '');
+                            const rewardsMatch = numMatch ? rawPool.replace(/^[^\+]+\+?\s*/, '').trim() : rawPool;
+                            const formattedCash = numMatch ? `₹${Number(numMatch).toLocaleString('en-IN')}` : '';
+                            normalizedPrizes = [{ 
+                                label: '1st Prize', 
+                                cash: numMatch || '', 
+                                rewards: rewardsMatch !== `₹${numMatch}` && rewardsMatch !== numMatch ? rewardsMatch : '',
+                                amount: rawPool,
+                                touched: {}
+                            }];
+                        }
+                        
+                        // If it's a fest, ensure enableDirectRegistration is false and festType is set correctly
+                        let festOverrides = {};
+                        if (isFest) {
+                            festOverrides = {
+                                enableDirectRegistration: false,
+                                festType: data.type === 'institution' ? 'institution' : 'admin'
+                            };
+                        }
+                        
+                        setFormData({ ...initialFormState, ...data, isFeatured: normalizedIsFeatured, prizes: normalizedPrizes, ...festOverrides });
+                        setOriginalTitle(data.title || '');
+                        setOriginalStartTimeISO(data.start_time || null);
+                    }
+                } else {
+                    setFormData(initialFormState);
                 }
-            } catch (error) {
-                console.error("Edit Mode Retrieval Error:", error);
+            } catch (err) {
+                console.error("Initialization error:", err);
             } finally {
                 setLoading(false);
             }
         };
 
-        const init = async () => {
-            setFormData(initialFormState);
-            await fetchHostEvents();
-            if (eventId) {
-                await fetchEventForEdit();
+        unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+            if (user) {
+                init(user);
             } else {
                 setLoading(false);
             }
-        };
-        init();
+        });
+
         return () => {
             if (unsubscribeAuth) unsubscribeAuth();
         };
@@ -915,7 +945,7 @@ const HostCreate = () => {
             await addDoc(collection(db, "audit_logs"), {
                 action,
                 details,
-                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
+                college: (() => { const u = JSON.parse(localStorage.getItem('user') || '{}'); return u.institute || u.college || u.institute_name || u.university || ''; })(),
                 performed_by: {
                     uid: currentUser?.uid,
                     email: currentUser?.email,
@@ -977,6 +1007,26 @@ const HostCreate = () => {
         } finally {
             if (field === 'posterUrl') setUploadingPoster(false);
             if (field === 'logoUrl') setUploadingLogo(false);
+        }
+    };
+
+    const handleSchedulePdfUpload = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        
+        if (file.type !== 'application/pdf') {
+            showToast('error', 'Invalid File', 'Please upload a valid PDF document for the schedule.');
+            return;
+        }
+        
+        try {
+            setUploadingSchedulePdf(true);
+            const url = await UploadService.uploadReceipt(file, 'schedules');
+            setFormData(prev => ({ ...prev, schedulePdfUrl: url }));
+        } catch (error) {
+            showToast('error', 'Upload Failed', error.message);
+        } finally {
+            setUploadingSchedulePdf(false);
         }
     };
 
@@ -1314,7 +1364,7 @@ const HostCreate = () => {
                 selectedDepartments: formData.restrictedToCollege ? (formData.selectedDepartments || []) : [],
                 selectedYears: formData.restrictedToCollege ? (formData.selectedYears || []) : [],
                 lowercase_title: (formData.title || "").toLowerCase(),
-                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
+                college: (() => { const u = JSON.parse(localStorage.getItem('user') || '{}'); return u.institute || u.college || u.institute_name || u.university || ''; })(),
                 hostUid: auth.currentUser.uid,
                 is_active: formData.visibility === 'public',
                 // Featured: store both field names so Browse.jsx picks it up regardless
@@ -1940,14 +1990,41 @@ const HostCreate = () => {
                                     </div>
                                 </div>
                                 <div className="prize-schedule-section">
-                                    <div className="form-section-title" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                                    <div className="form-section-title" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'}}>
                                         <span style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
                                             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                                             Schedule
                                         </span>
-                                        <button onClick={addScheduleItem} style={{background: 'var(--host-brown-primary)', color: 'white', border: 'none', padding: '6px 14px', borderRadius: '100px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap'}}>+ Add Item</button>
+                                        <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+                                            <input 
+                                                type="file" 
+                                                id="schedulePdfUpload" 
+                                                style={{display: 'none'}} 
+                                                accept="application/pdf"
+                                                onChange={handleSchedulePdfUpload}
+                                            />
+                                            <button 
+                                                type="button" 
+                                                onClick={() => document.getElementById('schedulePdfUpload').click()} 
+                                                style={{background: 'rgba(139, 90, 43, 0.1)', color: 'var(--host-brown-primary)', border: '1.5px dashed rgba(139, 90, 43, 0.4)', padding: '6px 14px', borderRadius: '100px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap'}}
+                                                disabled={uploadingSchedulePdf}
+                                            >
+                                                {uploadingSchedulePdf ? 'Uploading...' : 'Upload PDF'}
+                                            </button>
+                                            <span style={{fontSize: '11px', opacity: 0.5}}>OR</span>
+                                            <button onClick={addScheduleItem} style={{background: 'var(--host-brown-primary)', color: 'white', border: 'none', padding: '6px 14px', borderRadius: '100px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap'}}>+ Add Item</button>
+                                        </div>
                                     </div>
                                     <div className="schedule-list">
+                                        {formData.schedulePdfUrl && (
+                                            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'rgba(139, 90, 43, 0.05)', borderRadius: '8px', marginBottom: '12px', border: '1px solid rgba(139, 90, 43, 0.2)'}}>
+                                                <div style={{display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--host-brown-primary)', fontSize: '13px', fontWeight: 500}}>
+                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                                                    <a href={formData.schedulePdfUrl} target="_blank" rel="noreferrer" style={{color: 'inherit', textDecoration: 'underline'}}>View Uploaded Schedule PDF</a>
+                                                </div>
+                                                <button type="button" onClick={() => setFormData({...formData, schedulePdfUrl: ''})} style={{background: 'none', border: 'none', color: '#E05252', cursor: 'pointer', fontSize: '13px', fontWeight: 500}}>Remove</button>
+                                            </div>
+                                        )}
                                         {formData.schedule?.map((item, idx) => {
                                             const labelErr = formErrors[`schedule_label_${idx}`];
                                             const timeErr = formErrors[`schedule_time_${idx}`];

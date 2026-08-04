@@ -263,9 +263,10 @@ export default function TransactionCenter() {
         console.warn("Event ledger fetch error:", err);
       }
 
-      if (userData?.role === 'superadmin' && userData?.college) {
-        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.college === userData.college);
-        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.college === userData.college);
+      const userCollege = userData?.institute || userData?.college || userData?.institute_name || userData?.university || "";
+      if (userData?.role === 'superadmin' && userCollege) {
+        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
+        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
       } else if (userData?.role === 'admin' || userData?.role === 'host') {
         regDocs = regDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);
         ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);

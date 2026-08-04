@@ -1,0 +1,355 @@
+.hsm-container {
+    padding: 24px 32px;
+    max-width: 1200px;
+    margin: 0 auto;
+    font-family: 'Inter', 'Outfit', sans-serif;
+    color: #1a1a1a;
+}
+
+.hsm-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 60vh;
+    font-size: 1.2rem;
+    color: #8b5a2b;
+}
+
+/* Header */
+.hsm-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 40px;
+}
+
+.hsm-header-left {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.hsm-back-btn {
+    background: #f0f0f0;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: #444;
+}
+
+.hsm-back-btn:hover {
+    background: #e4e4e4;
+    color: #1a1a1a;
+}
+
+.hsm-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0 0 4px 0;
+    color: #1a1a1a;
+}
+
+.hsm-subtitle {
+    margin: 0;
+    color: #666;
+    font-size: 14px;
+}
+
+.hsm-add-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #8b5a2b;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(139, 90, 43, 0.2);
+}
+
+.hsm-add-btn:hover {
+    background: #7a4a1b;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(139, 90, 43, 0.3);
+}
+
+/* Empty State */
+.hsm-empty {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+}
+
+.hsm-empty-icon {
+    color: #8b5a2b;
+    opacity: 0.6;
+    margin-bottom: 16px;
+}
+
+.hsm-empty h3 {
+    margin: 0 0 8px 0;
+    font-size: 20px;
+}
+
+.hsm-empty p {
+    color: #666;
+    margin: 0 0 24px 0;
+}
+
+/* Timeline */
+.hsm-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.hsm-item-card {
+    display: flex;
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+    border-left: 4px solid #8b5a2b;
+    gap: 24px;
+    transition: all 0.2s ease;
+}
+
+.hsm-item-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+}
+
+.hsm-item-time {
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+    border-right: 1px solid #eee;
+    padding-right: 24px;
+    justify-content: center;
+}
+
+.hsm-time-main {
+    font-size: 20px;
+    font-weight: 700;
+    color: #8b5a2b;
+}
+
+.hsm-time-sub {
+    font-size: 13px;
+    color: #888;
+    margin-top: 4px;
+}
+
+.hsm-item-content {
+    flex: 1;
+}
+
+.hsm-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.hsm-item-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.hsm-item-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.hsm-action-btn {
+    background: #f8f8f8;
+    border: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: #666;
+}
+
+.hsm-action-btn:hover {
+    background: #e4e4e4;
+    color: #1a1a1a;
+}
+
+.hsm-action-btn.delete:hover {
+    background: #fee2e2;
+    color: #ef4444;
+}
+
+.hsm-item-desc {
+    margin: 0 0 16px 0;
+    color: #555;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.hsm-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.hsm-meta-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #666;
+    background: #f8f8f8;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+
+.hsm-meta-tag.sub-event-link {
+    background: rgba(139, 90, 43, 0.1);
+    color: #8b5a2b;
+}
+
+/* Modal Form */
+.hsm-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.hsm-modal {
+    background: white;
+    width: 100%;
+    max-width: 500px;
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.hsm-modal-title {
+    margin: 0 0 24px 0;
+    font-size: 24px;
+}
+
+.hsm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.hsm-form-row {
+    display: flex;
+    gap: 16px;
+}
+
+.hsm-form-row > .hsm-form-group {
+    flex: 1;
+}
+
+.hsm-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.hsm-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #444;
+}
+
+.hsm-form-group input,
+.hsm-form-group select,
+.hsm-form-group textarea {
+    padding: 12px 16px;
+    border: 1.5px solid #e0e0e0;
+    border-radius: 12px;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all 0.2s;
+    outline: none;
+}
+
+.hsm-form-group input:focus,
+.hsm-form-group select:focus,
+.hsm-form-group textarea:focus {
+    border-color: #8b5a2b;
+    box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.1);
+}
+
+.hsm-form-error {
+    color: #ef4444;
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+    padding: 12px;
+    background: #fee2e2;
+    border-radius: 8px;
+}
+
+.hsm-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.hsm-btn-cancel {
+    background: #f0f0f0;
+    color: #444;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.hsm-btn-cancel:hover:not(:disabled) {
+    background: #e4e4e4;
+}
+
+.hsm-btn-save {
+    background: #8b5a2b;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.hsm-btn-save:hover:not(:disabled) {
+    background: #7a4a1b;
+}
+
+.hsm-btn-save:disabled,
+.hsm-btn-cancel:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}

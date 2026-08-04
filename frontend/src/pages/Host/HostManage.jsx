@@ -826,6 +826,10 @@ const HostManage = () => {
                                                         <EditIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Edit</span>
                                                     </motion.div>
+                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/schedule/${event.id}`)}>
+                                                        <CalendarIcon className="hm-matrix-btn-icon" />
+                                                        <span className="hm-matrix-btn-label">Schedule</span>
+                                                    </motion.div>
                                                     <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'link' })}>
                                                         <LinkIcon className="hm-matrix-btn-icon" />
                                                         <span className="hm-matrix-btn-label">Link</span>

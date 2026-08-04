@@ -91,11 +91,19 @@ function Home() {
           }
         }
 
-        // 3. Fetch Events (Inclusive discovery)
-        const q = query(eventsRef, limit(25));
-        const querySnapshot = await getDocs(q);
+        // 3. Fetch Events & Fests (Inclusive discovery)
+        const qEvents = query(collection(db, "events"), limit(30));
+        const qFests = query(collection(db, "fests"), limit(10)); // Fests are fewer, but important
+        
+        const [eventsSnap, festsSnap] = await Promise.all([
+          getDocs(qEvents),
+          getDocs(qFests)
+        ]);
+
         const now = new Date();
-        const allEvents = querySnapshot.docs.map(doc => ({
+        const allDocs = [...eventsSnap.docs, ...festsSnap.docs];
+        
+        const allEvents = allDocs.map(doc => ({
           id: doc.id,
           ...doc.data(),
           is_active: doc.data().is_active === true || doc.data().visibility === 'public',

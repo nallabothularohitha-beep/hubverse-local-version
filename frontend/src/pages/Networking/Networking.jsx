@@ -475,15 +475,12 @@ function Networking() {
         <div className="networking-tabs" style={{ position: 'relative', marginBottom: '32px' }}>
           <button className={`tab-btn ${activeTab === 'explore' ? 'active' : ''}`} onClick={() => setActiveTab('explore')}>
             Explore
-            {activeTab === 'explore' && <motion.div layoutId="activeTab" className="active-tab-indicator" />}
           </button>
           <button className={`tab-btn ${activeTab === 'connections' ? 'active' : ''}`} onClick={() => setActiveTab('connections')}>
             Connections
-            {activeTab === 'connections' && <motion.div layoutId="activeTab" className="active-tab-indicator" />}
           </button>
           <button className={`tab-btn ${activeTab === 'requests' ? 'active' : ''}`} onClick={() => setActiveTab('requests')}>
             Requests {requests.incoming.length > 0 && <span className="req-count">{requests.incoming.length}</span>}
-            {activeTab === 'requests' && <motion.div layoutId="activeTab" className="active-tab-indicator" />}
           </button>
         </div>
 
@@ -587,24 +584,11 @@ function Networking() {
             </div>
           </div>
         ) : (
-          <div className="requests-container">
+          <div>
 
             {/* ── INCOMING ─────────────────────────────────────── */}
-            <div className="requests-section incoming-section">
-              <div className="requests-section-header">
-                <div className="req-section-label">
-                  <span className="req-section-icon">📥</span>
-                  <h2 className="section-title">Incoming Requests</h2>
-                  {requests.incoming.length > 0 && (
-                    <span className="req-count-badge">{requests.incoming.length}</span>
-                  )}
-                </div>
-                <p className="req-section-sub">
-                  {requests.incoming.length > 0
-                    ? `${requests.incoming.length} people want to connect with you`
-                    : "You're all caught up"}
-                </p>
-              </div>
+            <div className="networking-category-section reveal-section" style={{ marginBottom: '40px' }}>
+              <h2 className="section-title">Incoming Requests {requests.incoming.length > 0 && `(${requests.incoming.length})`}</h2>
               <div className="request-list">
                 <AnimatePresence>
                   {requests.incoming.length > 0 ? (
@@ -621,32 +605,15 @@ function Networking() {
                         />
                       ))
                   ) : (
-                    <div className="empty-state">
-                      <div className="empty-icon-line"></div>
-                      <p>No incoming requests</p>
-                      <span>You're all caught up</span>
-                    </div>
+                    <div className="no-results">No incoming requests.</div>
                   )}
                 </AnimatePresence>
               </div>
             </div>
 
             {/* ── SENT INVITATIONS ────────────────────────────── */}
-            <div className="requests-section outgoing-section">
-              <div className="requests-section-header">
-                <div className="req-section-label">
-                  <span className="req-section-icon">📤</span>
-                  <h2 className="section-title">Sent Invitations</h2>
-                  {requests.outgoing.length > 0 && (
-                    <span className="req-count-badge outgoing">{requests.outgoing.length}</span>
-                  )}
-                </div>
-                <p className="req-section-sub">
-                  {requests.outgoing.length > 0
-                    ? `Waiting on ${requests.outgoing.length} response${requests.outgoing.length > 1 ? 's' : ''}`
-                    : "No pending invitations"}
-                </p>
-              </div>
+            <div className="networking-category-section reveal-section">
+              <h2 className="section-title">Sent Invitations {requests.outgoing.length > 0 && `(${requests.outgoing.length})`}</h2>
               <div className="request-list">
                 <AnimatePresence>
                   {requests.outgoing.length > 0 ? (
@@ -654,9 +621,7 @@ function Networking() {
                       <RequestCard key={user.id} user={user} isOutgoing index={i} />
                     ))
                   ) : (
-                    <div className="empty-state">
-                      <p>No pending sent requests</p>
-                    </div>
+                    <div className="no-results">No pending sent requests.</div>
                   )}
                 </AnimatePresence>
               </div>

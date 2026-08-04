@@ -115,10 +115,17 @@ const Browse = () => {
         constraints.push(startAfter(lastVisible));
       }
 
-      const q = query(collection(db, "events"), ...constraints);
-      const querySnapshot = await getDocs(q);
+      const qEvents = query(collection(db, "events"), ...constraints);
+      const qFests = query(collection(db, "fests"), ...constraints);
       
-      let processedDocs = querySnapshot.docs.map(doc => ({
+      const [eventsSnap, festsSnap] = await Promise.all([
+          getDocs(qEvents),
+          getDocs(qFests)
+      ]);
+      
+      const combinedDocs = [...eventsSnap.docs, ...festsSnap.docs];
+      
+      let processedDocs = combinedDocs.map(doc => ({
         ...doc.data(),
         id: doc.id
       })).filter(e => e.is_active || e.visibility === 'public');
@@ -147,8 +154,8 @@ const Browse = () => {
         processedDocs.sort((a, b) => new Date(b.createdAt?.seconds * 1000 || 0) - new Date(a.createdAt?.seconds * 1000 || 0));
       }
 
-      setLastVisible(querySnapshot.docs[querySnapshot.docs.length - 1]);
-      setHasMore(querySnapshot.docs.length === 24);
+      setLastVisible(combinedDocs[combinedDocs.length - 1]);
+      setHasMore(combinedDocs.length >= 24);
 
       setEvents(prev => {
         const final = isNextPage ? [...prev, ...processedDocs] : processedDocs;

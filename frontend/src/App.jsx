@@ -34,6 +34,7 @@ const HostCreate = lazy(() => import("./pages/Host/HostCreate"));
 const HostManage = lazy(() => import("./pages/Host/HostManage"));
 const SuperAdminHostManage = lazy(() => import("./pages/SuperAdminConsole/SuperAdminHostManage"));
 const HostAttendees = lazy(() => import("./pages/Host/HostAttendees"));
+const HostScheduleManage = lazy(() => import("./pages/Host/HostScheduleManage"));
 const ResourceVault = lazy(() => import("./pages/Host/ResourceVault"));
 const FinancialIntelligence = lazy(() => import("./pages/Host/FinancialIntelligence"));
 const VolunteersHub = lazy(() => import("./pages/Host/VolunteersHub"));
@@ -252,6 +253,7 @@ function Layout() {
                   <Route path="/host/manage"             element={<RoleGuard allowedRoles={['admin', 'host', 'master']}><PageTransition><HostManage /></PageTransition></RoleGuard>} />
                   <Route path="/superadmin/host/manage"  element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminHostManage /></PageTransition></RoleGuard>} />
                   <Route path="/host/attendees/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostAttendees /></PageTransition></RoleGuard>} />
+                  <Route path="/host/schedule/:eventId"  element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostScheduleManage /></PageTransition></RoleGuard>} />
                   <Route path="/host/resources/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><ResourceVault /></PageTransition></RoleGuard>} />
                   <Route path="/host/budget/:eventId"    element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><FinancialIntelligence /></PageTransition></RoleGuard>} />
                   <Route path="/host/volunteers/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><VolunteersHub /></PageTransition></RoleGuard>} />

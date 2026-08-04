@@ -126,6 +126,18 @@ service cloud.firestore {
         allow read: if isSignedIn() && (isOwner(userId) || isAdmin());
       }
     }
+    // --- SCHEDULES COLLECTION ---
+    match /schedules/{scheduleId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (
+        isMaster() || isSuperAdmin() || 
+        (request.resource.data.eventId != null && isEventHost(request.resource.data.eventId, request.auth.uid))
+      );
+      allow update, delete: if isSignedIn() && (
+        isMaster() || isSuperAdmin() || 
+        (resource.data.eventId != null && isEventHost(resource.data.eventId, request.auth.uid))
+      );
+    }
 
     // --- EVENTS & FESTS COLLECTIONS ---
     match /events/{eventId} {
@@ -144,7 +156,12 @@ service cloud.firestore {
                       ) ||
                       (
                         get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('type', 'institution') == 'admin' &&
-                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.hostUid == request.auth.uid
+                        (
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.hostUid == request.auth.uid ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '') ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '') == '' ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '').lower() == 'hubverse'
+                        )
                       )
                     ); 
       allow update: if isSignedIn() && (
@@ -182,6 +199,20 @@ service cloud.firestore {
       allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin() || isSuperAdminForEvent(festId));
     }
     
+
+    // Helper function to check if a user has a valid parent fest ticket
+    function hasValidFestTicket(parentEventId, uid) {
+      return exists(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)) &&
+             (get(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)).data.get('status', '') == 'approved' ||
+              get(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)).data.get('paid', false) == true);
+    }
+
+    // Helper function to check if an event requires a fest ticket
+    function requireFestTicketForSubEvent(eventId, uid) {
+      return !exists(/databases/$(database)/documents/events/$(eventId)) ||
+             !get(/databases/$(database)/documents/events/$(eventId)).data.get('is_sub_event', false) ||
+             hasValidFestTicket(get(/databases/$(database)/documents/events/$(eventId)).data.parentEventId, uid);
+    }
 
     // --- REGISTRATIONS COLLECTION ---
     match /registrations/{regId} {
@@ -231,7 +262,7 @@ service cloud.firestore {
           (request.resource.data.get('uid', '') == request.auth.uid || (request.auth.token != null && request.resource.data.get('uid', '') == request.auth.token.get('email', ''))) &&
           (
             request.resource.data.get('eventId', '') == '' ||
-            isRegistrationOpen(request.resource.data.get('eventId', ''))
+            (isRegistrationOpen(request.resource.data.get('eventId', '')) && requireFestTicketForSubEvent(request.resource.data.get('eventId', ''), request.auth.uid))
           ) &&
           request.resource.data.get('paid', false) == false &&
           request.resource.data.get('status', '') != 'approved'

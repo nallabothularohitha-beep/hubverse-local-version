@@ -210,7 +210,7 @@ function SuperAdminConsole() {
     setFetchingActivity(true);
     try {
       const localUser = JSON.parse(localStorage.getItem("user") || "{}");
-      const college = localUser.institute || "Unknown";
+      const college = localUser.institute || localUser.college || localUser.institute_name || localUser.university || "Unknown";
 
       const qEvents = query(collection(db, "events"), where("college", "==", college));
       const qFests = query(collection(db, "fests"), where("college", "==", college));
@@ -281,7 +281,7 @@ function SuperAdminConsole() {
 
       const localUser = JSON.parse(localStorage.getItem('user') || "{}");
       const isMasterUser = localUser.role === 'master';
-      const college = localUser.institute || "";
+      const college = localUser.institute || localUser.college || localUser.institute_name || localUser.university || "";
 
       let actQ;
       if (isMasterUser) {

@@ -86,5 +86,12 @@ service firebase.storage {
       allow write: if isSignedIn() && isSmallFile(25);
       allow delete: if isSignedIn();
     }
+    
+    // --- SCHEDULES (Event Schedule PDFs) ---
+    match /schedules/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isSmallFile(10);
+      allow delete: if isSignedIn();
+    }
   }
 }
