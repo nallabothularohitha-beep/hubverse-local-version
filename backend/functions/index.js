@@ -75,6 +75,7 @@ const users = require("./lib/admin_services/users");
 exports.listUsers = users.listUsers;
 exports.getAdminUserRegistry = users.getAdminUserRegistry;
 exports.updateUserRole = users.updateUserRole;
+exports.createUserIdentity = users.createUserIdentity;
 
 const timetable = require("./lib/admin_services/timetable");
 exports.createTimetable = timetable.createTimetable;

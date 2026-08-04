@@ -137,6 +137,7 @@ function AdminConsole() {
   const [analyticsData, setAnalyticsData] = useState({ registrationTrend: [], revenueTrend: [], categoryShare: [] });
   const [fetchingAnalytics, setFetchingAnalytics] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
   const navigate = useNavigate();
@@ -625,13 +626,10 @@ function AdminConsole() {
     }
     setLoading(true);
     try {
-      await addDoc(collection(db, "users"), {
-        ...newUserManual,
-        createdAt: serverTimestamp(),
-        is_active: true,
-        source: "manual_admin_creation"
-      });
-      setSuccess(`Identity for ${newUserManual.email} created successfully.`);
+      const createFn = httpsCallable(functions, "createUserIdentity");
+      await createFn(newUserManual);
+      
+      setSuccess(`Identity for ${newUserManual.email} created successfully. (Default password: Hubverse@123)`);
       setShowCreateModal(false);
       setNewUserManual({ name: "", email: "", phone: "", role: "student", institute: "" });
       fetchUsers();
@@ -2712,74 +2710,111 @@ function AdminConsole() {
         </div>
       )}
       {showCreateModal && createPortal(
-        <div className="admin-modal-overlay">
-          <div className="admin-modal-content" style={{maxWidth: '500px'}}>
-            <div className="modal-header">
-              <h3>Manual Identity Registration</h3>
-              <button className="close-btn" onClick={() => setShowCreateModal(false)}>×</button>
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
+          <div style={{ background: "#FFFFFF", padding: "40px", borderRadius: "24px", width: "480px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 50px rgba(44, 27, 18, 0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "32px", borderBottom: "1px solid rgba(139, 90, 43, 0.1)", paddingBottom: "24px" }}>
+              <h3 style={{ margin: 0, color: "#4E3E34", fontSize: "30px", fontWeight: "900" }}>Manual Registration</h3>
             </div>
-            <div className="modal-body">
-              <div className="detail-grid" style={{gridTemplateColumns: '1fr'}}>
-                <div className="detail-group">
-                  <label>Full Name</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="Enter user's full name"
-                    value={newUserManual.name}
-                    onChange={(e) => setNewUserManual({...newUserManual, name: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Email Address</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="user@example.com"
-                    value={newUserManual.email}
-                    onChange={(e) => setNewUserManual({...newUserManual, email: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Phone Number</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="+91..."
-                    value={newUserManual.phone}
-                    onChange={(e) => setNewUserManual({...newUserManual, phone: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Institute / College</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="e.g. JNTUH"
-                    value={newUserManual.institute}
-                    onChange={(e) => setNewUserManual({...newUserManual, institute: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Administrative Role</label>
-                  <select 
-                    className="edit-input"
-                    style={{width: '100%', background: '#0f172a', color: 'white', border: '1px solid #1e293b'}}
-                    value={newUserManual.role}
-                    onChange={(e) => setNewUserManual({...newUserManual, role: e.target.value})}
-                  >
-                    <option value="student">Student (Standard)</option>
-                    <option value="admin">Administrator</option>
-                    <option value="host">Event Host</option>
-                    <option value="master">Grand Master</option>
-                  </select>
-                </div>
+            
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Full Name</label>
+              <input
+                type="text"
+                placeholder="Enter user's full name"
+                value={newUserManual.name}
+                onChange={(e) => setNewUserManual({...newUserManual, name: e.target.value})}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+            
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Email Address</label>
+              <input
+                type="email"
+                placeholder="user@example.com"
+                value={newUserManual.email}
+                onChange={(e) => setNewUserManual({...newUserManual, email: e.target.value})}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+            
+            <div style={{ display: "flex", gap: "16px", marginBottom: "16px" }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Phone</label>
+                <input
+                  type="text"
+                  placeholder="+91..."
+                  value={newUserManual.phone}
+                  onChange={(e) => setNewUserManual({...newUserManual, phone: e.target.value})}
+                  style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Institute</label>
+                <input
+                  type="text"
+                  placeholder="e.g. JNTUH"
+                  value={newUserManual.institute}
+                  onChange={(e) => setNewUserManual({...newUserManual, institute: e.target.value})}
+                  style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+                />
               </div>
             </div>
-            <div className="modal-footer">
-              <button className="save-profile-btn" onClick={handleManualCreateUser} disabled={loading}>
-                {loading ? "Registering..." : "Confirm & Create Identity"}
+            
+            <div style={{ marginBottom: "32px", position: "relative" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Administrative Role</label>
+              
+              <div 
+                onClick={() => setShowRoleDropdown(!showRoleDropdown)}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "600", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+              >
+                {newUserManual.role === "student" ? "Student (Standard)" : 
+                 newUserManual.role === "admin" ? "Administrator" : 
+                 newUserManual.role === "host" ? "Event Host" : 
+                 "Grand Master"}
+                 
+                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8B5A2B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showRoleDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                   <polyline points="6 9 12 15 18 9"></polyline>
+                 </svg>
+              </div>
+
+              {showRoleDropdown && (
+                <div style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: "8px", background: "#FFFFFF", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxShadow: "0 10px 25px rgba(44, 27, 18, 0.1)", zIndex: 10, overflow: "hidden" }}>
+                  {[
+                    { value: "student", label: "Student (Standard)" },
+                    { value: "admin", label: "Administrator" },
+                    { value: "host", label: "Event Host" },
+                    { value: "master", label: "Grand Master" }
+                  ].map(option => (
+                    <div
+                      key={option.value}
+                      onClick={() => {
+                        setNewUserManual({...newUserManual, role: option.value});
+                        setShowRoleDropdown(false);
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = "#FAF8F5"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                      style={{ padding: "14px 16px", cursor: "pointer", fontSize: "15px", fontWeight: "500", color: newUserManual.role === option.value ? "#8B5A2B" : "#4E3E34", display: "flex", alignItems: "center", gap: "10px", transition: "all 0.2s" }}
+                    >
+                      {newUserManual.role === option.value && (
+                        <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#8B5A2B" }}></div>
+                      )}
+                      {option.label}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            
+            <div style={{ display: "flex", gap: "16px" }}>
+              <button onClick={() => setShowCreateModal(false)} style={{ flex: 1, padding: "16px", background: "#FAF8F5", color: "#8B5A2B", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px" }}>Cancel</button>
+              <button onClick={handleManualCreateUser} disabled={loading} style={{ flex: 2, padding: "16px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px", opacity: loading ? 0.7 : 1 }}>
+                {loading ? "Creating..." : "Confirm & Create"}
               </button>
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
       {/* ════════ QR SCANNER MODAL ════════ */}
       {showQRScanner && createPortal(
         <div className="ah-qr-overlay" onClick={(e) => { if (e.target === e.currentTarget) stopQRScanner(); }}>

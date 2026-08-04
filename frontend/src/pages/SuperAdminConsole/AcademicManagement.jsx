@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import "../Host/HostCreate.css";
 import { createPortal } from "react-dom";
 import { db, functions } from "../../config/firebase";
 import { httpsCallable } from "firebase/functions";
@@ -46,18 +47,91 @@ const generatePeriods = (startTime) => {
   return periods;
 };
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
+const formatDisplayTime = (str) => {
+    if (!str) return '';
+    const [hStr, mStr] = str.split(':');
+    let h = parseInt(hStr, 10);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return `${h}:${mStr} ${ampm}`;
+};
+
+const useHcClickOutside = (ref, onOutside) => {
+    useEffect(() => {
+        const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) onOutside(); };
+        document.addEventListener('mousedown', handler);
+        return () => document.removeEventListener('mousedown', handler);
+    }, [ref, onOutside]);
+};
+
+const HcTimePicker = ({ value, onChange, placeholder = 'Select time' }) => {
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef(null);
+    const hourListRef = useRef(null);
+    const minListRef = useRef(null);
+    useHcClickOutside(wrapRef, () => setOpen(false));
+
+    let h24 = 9, m = 0;
+    if (value) { const [hs, ms] = value.split(':'); h24 = parseInt(hs, 10); m = parseInt(ms, 10); }
+    const ampm = h24 >= 12 ? 'PM' : 'AM';
+    let h12 = h24 % 12; if (h12 === 0) h12 = 12;
+
+    useEffect(() => {
+        if (open) {
+            setTimeout(() => {
+                hourListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
+                minListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
+            }, 0);
+        }
+    }, [open]);
+
+    const commit = (nh12, nm, nAmpm) => {
+        let hh = nh12 % 12;
+        if (nAmpm === 'PM') hh += 12;
+        onChange(`${pad2(hh)}:${pad2(nm)}`);
+    };
+
+    const hours = Array.from({ length: 12 }, (_, i) => i + 1);
+    const minuteOptions = Array.from({ length: 12 }, (_, i) => i * 5);
+    if (!minuteOptions.includes(m)) { minuteOptions.push(m); minuteOptions.sort((a, b) => a - b); }
+
+    return (
+        <div className="hc-dt-wrap" ref={wrapRef} style={{ width: "100%" }}>
+            <button type="button" className="hc-dt-field" onClick={() => setOpen(o => !o)} style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box", background: "#FAF8F5", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className={value ? '' : 'hc-dt-placeholder'} style={{ color: value ? "#2C1B12" : "#A0A0A0" }}>{value ? formatDisplayTime(value) : placeholder}</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B5A2B" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+            </button>
+            {open && (
+                <div className="hc-dt-popover hc-dt-time-popover" style={{ zIndex: 100 }}>
+                    <div className="hc-time-cols">
+                        <div className="hc-time-col" ref={hourListRef}>
+                            {hours.map(hh => (
+                                <button type="button" key={hh} className={`hc-time-item ${hh === h12 ? 'active' : ''}`} onClick={() => commit(hh, m, ampm)}>{hh}</button>
+                            ))}
+                        </div>
+                        <div className="hc-time-col" ref={minListRef}>
+                            {minuteOptions.map(mm => (
+                                <button type="button" key={mm} className={`hc-time-item ${mm === m ? 'active' : ''}`} onClick={() => commit(h12, mm, ampm)}>{pad2(mm)}</button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="hc-time-ampm">
+                        <button type="button" className={`hc-ampm-btn ${ampm === 'AM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'AM')}>AM</button>
+                        <button type="button" className={`hc-ampm-btn ${ampm === 'PM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'PM')}>PM</button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const MapIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: '6px', verticalAlign: 'text-bottom'}}>
     <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
     <line x1="9" y1="3" x2="9" y2="18"></line>
     <line x1="15" y1="6" x2="15" y2="21"></line>
-  </svg>
-);
-
-const ClockIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#8B5A2B'}}>
-    <circle cx="12" cy="12" r="10"></circle>
-    <polyline points="12 6 12 12 16 14"></polyline>
   </svg>
 );
 
@@ -516,13 +590,7 @@ export default function AcademicManagement() {
                 YEAR 1 START TIME
               </label>
               <div style={{ position: "relative" }}>
-                <input 
-                  type="text" 
-                  value={year1Start}
-                  onChange={(e) => setYear1Start(e.target.value)}
-                  style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box" }}
-                />
-                <ClockIcon />
+                <HcTimePicker value={year1Start} onChange={setYear1Start} />
               </div>
             </div>
 
@@ -531,13 +599,7 @@ export default function AcademicManagement() {
                 YEAR 2-4 START TIME
               </label>
               <div style={{ position: "relative" }}>
-                <input 
-                  type="text" 
-                  value={year2Start}
-                  onChange={(e) => setYear2Start(e.target.value)}
-                  style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box" }}
-                />
-                <ClockIcon />
+                <HcTimePicker value={year2Start} onChange={setYear2Start} />
               </div>
             </div>
 

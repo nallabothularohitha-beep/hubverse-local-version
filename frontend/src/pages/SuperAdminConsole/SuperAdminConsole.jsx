@@ -112,15 +112,14 @@ function SuperAdminConsole() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingData, setEditingData] = useState([]); // [{code, name}, ...]
   const [activeTab, setActiveTab] = useState("pulse"); // pulse, users, institutes, rules, analytics
-  const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics, platform
+  const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics
 
   useEffect(() => {
     if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
     else if (['events', 'approvals'].includes(activeTab)) setActiveGroup('events');
     else if (['academic'].includes(activeTab)) setActiveGroup('academic');
     else if (['users', 'admins'].includes(activeTab)) setActiveGroup('users');
-    else if (['analytics'].includes(activeTab)) setActiveGroup('analytics');
-    else if (['institutes', 'audit', 'rules', 'feedback'].includes(activeTab)) setActiveGroup('platform');
+    else if (['analytics', 'audit'].includes(activeTab)) setActiveGroup('analytics');
   }, [activeTab]);
   const [users, setUsers] = useState([]);
   const [admins, setAdmins] = useState([]);
@@ -156,6 +155,7 @@ function SuperAdminConsole() {
   const [analyticsData, setAnalyticsData] = useState({ registrationTrend: [], revenueTrend: [], categoryShare: [] });
   const [fetchingAnalytics, setFetchingAnalytics] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
   const navigate = useNavigate();
@@ -684,13 +684,10 @@ function SuperAdminConsole() {
     }
     setLoading(true);
     try {
-      await addDoc(collection(db, "users"), {
-        ...newUserManual,
-        createdAt: serverTimestamp(),
-        is_active: true,
-        source: "manual_admin_creation"
-      });
-      setSuccess(`Identity for ${newUserManual.email} created successfully.`);
+      const createFn = httpsCallable(functions, "createUserIdentity");
+      await createFn(newUserManual);
+      
+      setSuccess(`Identity for ${newUserManual.email} created successfully. (Default password: Hubverse@123)`);
       setShowCreateModal(false);
       setNewUserManual({ name: "", email: "", phone: "", role: "student", institute: "" });
       fetchUsers();
@@ -1468,7 +1465,6 @@ function SuperAdminConsole() {
           <button className={`topnav-primary-item ${activeGroup === 'academic' ? 'active' : ''}`} onClick={() => { setActiveGroup('academic'); setActiveTab('academic'); }}>Academic</button>
           <button className={`topnav-primary-item ${activeGroup === 'users' ? 'active' : ''}`} onClick={() => { setActiveGroup('users'); setActiveTab('users'); }}>Users</button>
           <button className={`topnav-primary-item ${activeGroup === 'analytics' ? 'active' : ''}`} onClick={() => { setActiveGroup('analytics'); setActiveTab('analytics'); }}>Analytics</button>
-          <button className={`topnav-primary-item ${activeGroup === 'platform' ? 'active' : ''}`} onClick={() => { setActiveGroup('platform'); setActiveTab('institutes'); }}>Platform</button>
         </nav>
 
         {/* Top Right Actions */}
@@ -1605,14 +1601,6 @@ function SuperAdminConsole() {
           </>
         )}
 
-        {activeGroup === 'platform' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
-              <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
-              <button className={`topnav-sub-item ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
-              <button className={`topnav-sub-item ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
-            </>
-          )}
         </div>
       )}
 
@@ -2493,288 +2481,6 @@ function SuperAdminConsole() {
         </div>
       )})()}
 
-      {activeTab === 'institutes' && (
-        <div className="admin-institutes-section">
-          <div className="section-header">
-            <h2 className="section-title">Institute Registry</h2>
-            <div className="section-actions">
-              <input 
-                type="text" 
-                className="inst-search-input" 
-                placeholder="Search colleges..." 
-                value={instSearch}
-                onChange={(e) => setInstSearch(e.target.value)}
-              />
-              <button className="sync-btn" style={{background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', borderColor: 'rgba(34, 197, 94, 0.3)'}} onClick={() => setShowAddForm(!showAddForm)}>
-                {showAddForm ? "Cancel" : "+ Add New"}
-              </button>
-              <button className="sync-btn" onClick={syncInstitutes} disabled={fetchingInst}>
-                {fetchingInst ? "Syncing..." : "Sync Local Registry"}
-              </button>
-              <button className="refresh-btn" onClick={fetchInstitutes} disabled={fetchingInst}>
-                {fetchingInst ? "..." : "Refresh"}
-              </button>
-            </div>
-          </div>
-
-          <div className="institutes-table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Name</th>
-                  <th>Code</th>
-                  <th>Inheritance</th>
-                  <th>Join Offset</th>
-                  <th>Max Years</th>
-                </tr>
-              </thead>
-              <tbody>
-                {institutes.filter(i => 
-                  i.id !== "1" && i.id !== "2" && (
-                  i.name?.toLowerCase().includes(instSearch.toLowerCase()) || 
-                  i.id.toString().includes(instSearch) ||
-                  i.code?.toLowerCase().includes(instSearch.toLowerCase())
-                )).length > 0 ? (
-                  institutes
-                    .filter(i => 
-                      i.id !== "1" && i.id !== "2" && (
-                      i.name?.toLowerCase().includes(instSearch.toLowerCase()) || 
-                      i.id.toString().includes(instSearch) ||
-                      i.code?.toLowerCase().includes(instSearch.toLowerCase())
-                    ))
-                    .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-                    .map((inst) => (
-                      <tr key={inst.id}>
-                        <td className="inst-id">#{inst.id}</td>
-                        <td className="inst-name">{inst.name || "Unnamed Institute"}</td>
-                        <td className="inst-code" style={{color: '#ff8a00', fontWeight: 'bold'}}>{inst.code || "N/A"}</td>
-                        <td>
-                          <span style={{opacity: 0.7, fontSize: '0.9em'}}>
-                            {inst.type === "JNTUH" ? Object.keys(JNTUH_BRANCHES).length : 0} Branches (Inherited)
-                          </span>
-                        </td>
-                        <td>{inst.join_year_offset || 2000}</td>
-                        <td>{inst.max_study_years || 4} Yrs</td>
-                      </tr>
-                    ))
-                ) : (
-                  <tr>
-                    <td colSpan="5" style={{textAlign: 'center', padding: '40px', color: '#666'}}>
-                      {fetchingInst ? "Loading Master Data..." : "No institutes found in database."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'rules' && (
-        <div className="admin-institutes-section">
-          <div className="section-header">
-            <h2 className="section-title">University Master Rules</h2>
-          </div>
-
-          {/* 💰 Financial Governance Section */}
-          <div className="financial-governance-card" style={{
-            background: 'rgba(255, 255, 255, 0.5)',
-            borderRadius: '24px',
-            padding: '24px',
-            marginBottom: '30px',
-            border: '1px solid rgba(255, 138, 0, 0.1)',
-            backdropFilter: 'blur(10px)'
-          }}>
-            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
-              <div>
-                <h3 style={{fontSize: '18px', fontWeight: '800', color: '#4A2C1A', marginBottom: '4px'}}>Financial Governance</h3>
-                <p style={{fontSize: '13px', opacity: 0.6}}>Global GST % applied to all paid registrations.</p>
-              </div>
-              <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
-                <div className="gst-input-wrapper" style={{position: 'relative'}}>
-                  <input 
-                    type="number" 
-                    value={globalGst}
-                    onChange={(e) => setGlobalGst(parseFloat(e.target.value) || 0)}
-                    style={{
-                      width: '100px',
-                      padding: '12px 35px 12px 15px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(0,0,0,0.1)',
-                      fontSize: '16px',
-                      fontWeight: '800',
-                      textAlign: 'center'
-                    }}
-                  />
-                  <span style={{position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', fontWeight: '800', opacity: 0.4}}>%</span>
-                </div>
-                <button 
-                  className="save-gst-btn"
-                  onClick={saveGstConfig}
-                  disabled={savingGst}
-                  style={{
-                    background: '#ff8a00',
-                    color: 'white',
-                    border: 'none',
-                    padding: '12px 24px',
-                    borderRadius: '12px',
-                    fontWeight: '700',
-                    cursor: 'pointer',
-                    boxShadow: '0 10px 20px rgba(255, 138, 0, 0.2)'
-                  }}
-                >
-                  {savingGst ? "Updating..." : "Apply Global GST"}
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="institutes-table-wrapper master-hub">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>University / Master Rule</th>
-                  <th>Mapping Count</th>
-                  <th>Code</th>
-                  <th>Base Offset</th>
-                </tr>
-              </thead>
-              <tbody>
-                {institutes.filter(i => i.id === "1" || i.id === "2").map((inst) => (
-                  <React.Fragment key={inst.id}>
-                    <tr className={expandedRow === inst.id ? "active-row" : ""}>
-                      <td className="inst-id">#{inst.id}</td>
-                      <td className="inst-name" style={{fontWeight: '700'}}>{inst.name}</td>
-                      <td>
-                        <div style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
-                          <span style={{color: '#22c55e', fontWeight: '600'}}>
-                            {Object.keys(inst.branch_mapping || {}).length} Master Branches
-                          </span>
-                          <button 
-                            className="edit-branch-btn"
-                            onClick={() => toggleExpand(inst)}
-                          >
-                            {expandedRow === inst.id ? "Close Hub" : "Manage Mapper"}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="inst-code" style={{color: '#ff8a00', fontWeight: 'bold'}}>{inst.code}</td>
-                      <td>{inst.join_year_offset}</td>
-                    </tr>
-                    {expandedRow === inst.id && (
-                      <tr className="inline-editor-row">
-                        <td colSpan="5">
-                          <div className="inline-editor-panel master-panel">
-                            <div className="inline-header">
-                              <h4>{inst.name} - Global Branch Database</h4>
-                              <button className="add-row-btn" onClick={addBranchRow}>+ Add New Branch</button>
-                            </div>
-                            <div className="branch-table-container">
-                              <table className="branch-edit-table">
-                                <thead>
-                                  <tr>
-                                    <th>Code</th>
-                                    <th>Branch Name</th>
-                                    <th></th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {editingData.map((row, idx) => (
-                                    <tr key={idx}>
-                                      <td>
-                                        <input 
-                                          type="text" 
-                                          value={row.code} 
-                                          placeholder="Code"
-                                          onChange={(e) => updateBranchRow(idx, 'code', e.target.value)}
-                                        />
-                                      </td>
-                                      <td>
-                                        <input 
-                                          type="text" 
-                                          value={row.name} 
-                                          placeholder="Full Name"
-                                          onChange={(e) => updateBranchRow(idx, 'name', e.target.value)}
-                                        />
-                                      </td>
-                                      <td>
-                                        <button className="row-del-btn" onClick={() => removeBranchRow(idx)}>×</button>
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                            <div className="inline-footer">
-                              <button className="save-btn" onClick={() => handleUpdateBranches(inst.id)}>Update Global Registry</button>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {activeTab === 'feedback' && (
-        <div className="admin-institutes-section">
-          <div className="section-header">
-            <h2 className="section-title">Platform Experience Logs</h2>
-            <div className="section-actions">
-              <button className="refresh-btn" onClick={fetchFeedback} disabled={fetchingFeedback}>
-                {fetchingFeedback ? "..." : "Refresh Feed"}
-              </button>
-            </div>
-          </div>
-
-          <div className="institutes-table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>User / Context</th>
-                  <th>Rating</th>
-                  <th>Comment</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {feedbackList.length > 0 ? (
-                  feedbackList.map((f) => (
-                    <tr key={f.id}>
-                      <td>
-                        <div style={{fontWeight: '700'}}>{f.userName || "Anonymous"}</div>
-                        <div style={{fontSize: '11px', opacity: 0.5}}>{f.context || "general"}</div>
-                      </td>
-                      <td>
-                        <div style={{fontSize: '20px'}}>
-                          {["😠", "🙁", "😐", "🙂", "🤩"][f.rating - 1] || "—"}
-                        </div>
-                      </td>
-                      <td style={{maxWidth: '300px', fontSize: '13px', lineHeight: '1.4'}}>
-                        {f.comment || <span style={{opacity: 0.3}}>No comment provided</span>}
-                      </td>
-                      <td>
-                        {f.timestamp ? new Date(f.timestamp.seconds * 1000).toLocaleDateString() : "Just now"}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="4" style={{textAlign: 'center', padding: '40px', color: '#666'}}>
-                      {fetchingFeedback ? "Syncing experience logs..." : "No platform feedback received yet."}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
       {activeTab === 'analytics' && (
         <div className="analytics-page animate-in">
           <div className="analytics-header-premium">
@@ -2967,78 +2673,115 @@ function SuperAdminConsole() {
         document.body
       )}
       {showCreateModal && createPortal(
-        <div className="admin-modal-overlay">
-          <div className="admin-modal-content" style={{maxWidth: '500px'}}>
-            <div className="modal-header">
-              <h3>Manual Identity Registration</h3>
-              <button className="close-btn" onClick={() => setShowCreateModal(false)}>×</button>
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
+          <div style={{ background: "#FFFFFF", padding: "40px", borderRadius: "24px", width: "480px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 50px rgba(44, 27, 18, 0.15)" }}>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "32px", borderBottom: "1px solid rgba(139, 90, 43, 0.1)", paddingBottom: "24px" }}>
+              <h3 style={{ margin: 0, color: "#4E3E34", fontSize: "30px", fontWeight: "900" }}>Manual Registration</h3>
             </div>
-            <div className="modal-body">
-              <div className="detail-grid" style={{gridTemplateColumns: '1fr'}}>
-                <div className="detail-group">
-                  <label>Full Name</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="Enter user's full name"
-                    value={newUserManual.name}
-                    onChange={(e) => setNewUserManual({...newUserManual, name: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Email Address</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="user@example.com"
-                    value={newUserManual.email}
-                    onChange={(e) => setNewUserManual({...newUserManual, email: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Phone Number</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="+91..."
-                    value={newUserManual.phone}
-                    onChange={(e) => setNewUserManual({...newUserManual, phone: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Institute / College</label>
-                  <input 
-                    className="edit-input"
-                    placeholder="e.g. JNTUH"
-                    value={newUserManual.institute}
-                    onChange={(e) => setNewUserManual({...newUserManual, institute: e.target.value})}
-                  />
-                </div>
-                <div className="detail-group">
-                  <label>Administrative Role</label>
-                  <select 
-                    className="edit-input"
-                    style={{width: '100%', background: '#0f172a', color: 'white', border: '1px solid #1e293b'}}
-                    value={newUserManual.role}
-                    onChange={(e) => setNewUserManual({...newUserManual, role: e.target.value})}
-                  >
-                    <option value="student">Student (Standard)</option>
-                    <option value="admin">Administrator</option>
-                    <option value="host">Event Host</option>
-                    <option value="master">Grand Master</option>
-                  </select>
-                </div>
+            
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Full Name</label>
+              <input
+                type="text"
+                placeholder="Enter user's full name"
+                value={newUserManual.name}
+                onChange={(e) => setNewUserManual({...newUserManual, name: e.target.value})}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+            
+            <div style={{ marginBottom: "16px" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Email Address</label>
+              <input
+                type="email"
+                placeholder="user@example.com"
+                value={newUserManual.email}
+                onChange={(e) => setNewUserManual({...newUserManual, email: e.target.value})}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+            
+            <div style={{ display: "flex", gap: "16px", marginBottom: "16px" }}>
+              <div style={{ flex: 1 }}>
+                <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Phone</label>
+                <input
+                  type="text"
+                  placeholder="+91..."
+                  value={newUserManual.phone}
+                  onChange={(e) => setNewUserManual({...newUserManual, phone: e.target.value})}
+                  style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Institute</label>
+                <input
+                  type="text"
+                  placeholder="e.g. JNTUH"
+                  value={newUserManual.institute}
+                  onChange={(e) => setNewUserManual({...newUserManual, institute: e.target.value})}
+                  style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+                />
               </div>
             </div>
-            <div className="modal-footer">
-              <button className="save-profile-btn" onClick={handleManualCreateUser} disabled={loading}>
-                {loading ? "Registering..." : "Confirm & Create Identity"}
+            
+            <div style={{ marginBottom: "32px", position: "relative" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Administrative Role</label>
+              
+              <div 
+                onClick={() => setShowRoleDropdown(!showRoleDropdown)}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "600", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}
+              >
+                {newUserManual.role === "student" ? "Student (Standard)" : 
+                 newUserManual.role === "admin" ? "Administrator" : 
+                 newUserManual.role === "host" ? "Event Host" : 
+                 "Grand Master"}
+                 
+                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8B5A2B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showRoleDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>
+                   <polyline points="6 9 12 15 18 9"></polyline>
+                 </svg>
+              </div>
+
+              {showRoleDropdown && (
+                <div style={{ position: "absolute", top: "100%", left: 0, right: 0, marginTop: "8px", background: "#FFFFFF", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxShadow: "0 10px 25px rgba(44, 27, 18, 0.1)", zIndex: 10, overflow: "hidden" }}>
+                  {[
+                    { value: "student", label: "Student (Standard)" },
+                    { value: "admin", label: "Administrator" },
+                    { value: "host", label: "Event Host" },
+                    { value: "master", label: "Grand Master" }
+                  ].map(option => (
+                    <div
+                      key={option.value}
+                      onClick={() => {
+                        setNewUserManual({...newUserManual, role: option.value});
+                        setShowRoleDropdown(false);
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = "#FAF8F5"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                      style={{ padding: "14px 16px", cursor: "pointer", fontSize: "15px", fontWeight: "500", color: newUserManual.role === option.value ? "#8B5A2B" : "#4E3E34", display: "flex", alignItems: "center", gap: "10px", transition: "all 0.2s" }}
+                    >
+                      {newUserManual.role === option.value && (
+                        <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#8B5A2B" }}></div>
+                      )}
+                      {option.label}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            
+            <div style={{ display: "flex", gap: "16px" }}>
+              <button onClick={() => setShowCreateModal(false)} style={{ flex: 1, padding: "16px", background: "#FAF8F5", color: "#8B5A2B", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px" }}>Cancel</button>
+              <button onClick={handleManualCreateUser} disabled={loading} style={{ flex: 2, padding: "16px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px", opacity: loading ? 0.7 : 1 }}>
+                {loading ? "Creating..." : "Confirm & Create"}
               </button>
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+        </div>
+      , document.body)}
 
         </div>
       )}
+
       {/* ════════ QR SCANNER MODAL ════════ */}
       {showQRScanner && createPortal(
         <div className="ah-qr-overlay" onClick={(e) => { if (e.target === e.currentTarget) stopQRScanner(); }}>
