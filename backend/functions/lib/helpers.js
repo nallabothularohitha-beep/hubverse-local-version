@@ -45,6 +45,20 @@ class DataCipher {
   static decrypt(token) {
     if (!token) return null;
 
+    // 🛡️ LOCAL DECRYPT (v2-XOR): Standard Hubverse Scramble
+    if (String(token).startsWith("v2:") && !String(token).substring(3).includes(":")) {
+      try {
+        const scrambled = String(token).substring(3);
+        const decoded = Buffer.from(scrambled, 'base64').toString('binary');
+        const decrypted = Array.from(decoded)
+            .map(char => String.fromCharCode(char.charCodeAt(0) ^ 0x42))
+            .join('');
+        return decrypted;
+      } catch (e) {
+        return token;
+      }
+    }
+
     // 🔐 V2: Native AES-256-GCM (Modern)
     if (String(token).startsWith("v2:")) {
       try {

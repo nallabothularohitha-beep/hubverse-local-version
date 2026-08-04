@@ -1,65 +1,150 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { db, functions } from "../../config/firebase";
 import { httpsCallable } from "firebase/functions";
 import { collection, getDocs, query, where } from "firebase/firestore";
 
-const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const PERIODS = [
-  { num: 1, time: "09:00 - 10:00", label: "Period 1" },
-  { num: 2, time: "10:00 - 11:00", label: "Period 2" },
-  { num: 3, time: "11:00 - 12:00", label: "Period 3" },
-  { num: "lunch", time: "12:00 - 01:00", label: "Lunch Break", isLunch: true },
-  { num: 4, time: "01:00 - 02:00", label: "Period 4" },
-  { num: 5, time: "02:00 - 03:00", label: "Period 5" },
-  { num: 6, time: "03:00 - 04:00", label: "Period 6" }
-];
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Test Day"];
+
+const generatePeriods = (startTime) => {
+  let [hours, mins] = startTime.split(":").map(Number);
+  if (isNaN(hours)) hours = 9;
+  if (isNaN(mins)) mins = 0;
+  
+  const formatTime = (h, m) => {
+    const hh = String(h > 12 ? h - 12 : (h === 0 ? 12 : h)).padStart(2, '0');
+    const mm = String(m).padStart(2, '0');
+    return `${hh}:${mm}`;
+  };
+
+  const addTime = (h, m, addMins) => {
+    let newM = m + addMins;
+    let newH = h + Math.floor(newM / 60);
+    newM = newM % 60;
+    return [newH, newM];
+  };
+
+  const periods = [];
+  let currentH = hours, currentM = mins;
+
+  for (let i = 1; i <= 3; i++) {
+    let [endH, endM] = addTime(currentH, currentM, 60);
+    periods.push({ num: i, time: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)}`, label: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)}` });
+    currentH = endH; currentM = endM;
+  }
+
+  let [endH, endM] = addTime(currentH, currentM, 40); // Lunch 40 mins
+  periods.push({ num: "lunch", time: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)} (LUNCH)`, label: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)}\n(LUNCH)`, isLunch: true });
+  currentH = endH; currentM = endM;
+
+  for (let i = 4; i <= 6; i++) {
+    let [endH, endM] = addTime(currentH, currentM, 60);
+    periods.push({ num: i, time: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)}`, label: `${formatTime(currentH, currentM)} - ${formatTime(endH, endM)}` });
+    currentH = endH; currentM = endM;
+  }
+
+  return periods;
+};
+
+const MapIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: '6px', verticalAlign: 'text-bottom'}}>
+    <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
+    <line x1="9" y1="3" x2="9" y2="18"></line>
+    <line x1="15" y1="6" x2="15" y2="21"></line>
+  </svg>
+);
+
+const ClockIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#8B5A2B'}}>
+    <circle cx="12" cy="12" r="10"></circle>
+    <polyline points="12 6 12 12 16 14"></polyline>
+  </svg>
+);
 
 export default function AcademicManagement() {
-  const [subTab, setSubTab] = useState("timetables"); // departments, subjects, faculty, timetables, clash, duty
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
   // Filters
+  const [instFilter, setInstFilter] = useState("Non-Institute (Inst 4)");
   const [deptFilter, setDeptFilter] = useState("CSE");
-  const [yearFilter, setYearFilter] = useState("3");
-  const [semFilter, setSemFilter] = useState("5");
-  const [secFilter, setSecFilter] = useState("A");
+  const [yearFilter, setYearFilter] = useState("Year 2");
+  const [semFilter, setSemFilter] = useState("5"); // kept for backward logic compatibility
+  const [secFilter, setSecFilter] = useState("Section A");
   const [acadYearFilter, setAcadYearFilter] = useState("2026-2027");
+
+  // Config State
+  const [year1Start, setYear1Start] = useState("09:00");
+  const [year2Start, setYear2Start] = useState("10:00");
+  const [hodEmail, setHodEmail] = useState("events@vnrvjiet.in");
 
   // Data states
   const [timetables, setTimetables] = useState([]);
   const [selectedTT, setSelectedTT] = useState(null);
   const [scheduleGrid, setScheduleGrid] = useState({});
-  const [departments, setDepartments] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [facultyAssigns, setFacultyAssigns] = useState([]);
 
-  // Faculty-Subject Mapping Modal
+  // Modals
   const [showMappingModal, setShowMappingModal] = useState(false);
   const [mappingForm, setMappingForm] = useState({ subjectName: "", facultyName: "", facultyEmail: "" });
+  const [editingSlot, setEditingSlot] = useState(null);
+  const [slotForm, setSlotForm] = useState({ 
+    subjectId: "", 
+    customSubject: "",
+    isLab: false,
+    mergeNext: false,
+    break10m: false,
+    facultyName: "", 
+    facultyEmail: "",
+    type: "Theory", 
+    remarks: "" 
+  });
 
-  // Slot modal state
-  const [editingSlot, setEditingSlot] = useState(null); // { day, slotNumber }
-  const [slotForm, setSlotForm] = useState({ subjectId: "", facultyId: "", type: "Theory", remarks: "" });
+  const activeStartTime = yearFilter === "Year 1" ? year1Start : year2Start;
+  const PERIODS = generatePeriods(activeStartTime || "09:00");
 
   useEffect(() => {
     fetchAcademicMetaData();
+    fetchConfig();
   }, []);
 
+  const fetchConfig = async () => {
+    try {
+      const getConf = httpsCallable(functions, "getAcademicConfig");
+      const res = await getConf();
+      if (res.data) {
+        if (res.data.year1Start) setYear1Start(res.data.year1Start);
+        if (res.data.year2Start) setYear2Start(res.data.year2Start);
+        if (res.data.hodEmail) setHodEmail(res.data.hodEmail);
+      }
+    } catch (err) {
+      console.error("Failed to load config", err);
+    }
+  };
+
+  const handleSaveConfig = async () => {
+    setLoading(true);
+    try {
+      const updateConf = httpsCallable(functions, "updateAcademicConfig");
+      await updateConf({ year1Start, year2Start, hodEmail });
+      setMessage({ type: "success", text: "Settings Saved Successfully!" });
+    } catch (err) {
+      setMessage({ type: "error", text: err.message });
+    } finally {
+      setLoading(false);
+      setTimeout(() => setMessage(null), 3000);
+    }
+  };
+
   useEffect(() => {
-    if (subTab === "timetables") fetchTimetables();
-    if (subTab === "faculty") fetchFacultyAssigns();
-    if (subTab === "departments") fetchDepartments();
-    if (subTab === "subjects") fetchSubjects();
-  }, [subTab, deptFilter, yearFilter, semFilter, secFilter]);
+    fetchTimetables();
+    fetchFacultyAssigns();
+  }, [deptFilter, yearFilter, semFilter, secFilter]);
 
   const fetchAcademicMetaData = async () => {
     try {
-      const [deptSnap, subjSnap] = await Promise.all([
-        getDocs(collection(db, "departments")),
-        getDocs(collection(db, "subjects"))
-      ]);
-      setDepartments(deptSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const subjSnap = await getDocs(collection(db, "subjects"));
       setSubjects(subjSnap.docs.map(s => ({ id: s.id, ...s.data() })));
     } catch (err) {
       console.error("Failed to load metadata:", err);
@@ -72,9 +157,9 @@ export default function AcademicManagement() {
       const listFn = httpsCallable(functions, "listTimetables");
       const res = await listFn({
         department: deptFilter,
-        year: yearFilter,
+        year: yearFilter.replace("Year ", ""),
         semester: parseInt(semFilter),
-        section: secFilter
+        section: secFilter.replace("Section ", "")
       });
       const list = res.data || [];
       setTimetables(list);
@@ -85,7 +170,7 @@ export default function AcademicManagement() {
         setScheduleGrid({});
       }
     } catch (err) {
-      setMessage({ type: "error", text: err.message });
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -97,7 +182,7 @@ export default function AcademicManagement() {
       const getFn = httpsCallable(functions, "getTimetable");
       const res = await getFn({ timetableId: ttId });
       setSelectedTT(res.data.timetable);
-      
+
       const grid = {};
       (res.data.schedule || []).forEach(slot => {
         const key = `${slot.day}_${slot.slotNumber}`;
@@ -105,7 +190,7 @@ export default function AcademicManagement() {
       });
       setScheduleGrid(grid);
     } catch (err) {
-      setMessage({ type: "error", text: err.message });
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -117,42 +202,12 @@ export default function AcademicManagement() {
       const q = query(
         collection(db, "facultyAssignments"),
         where("department", "==", deptFilter),
-        where("section", "==", secFilter)
+        where("section", "==", secFilter.replace("Section ", ""))
       );
       const snap = await getDocs(q);
       setFacultyAssigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchDepartments = async () => {
-    const snap = await getDocs(collection(db, "departments"));
-    setDepartments(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  };
-
-  const fetchSubjects = async () => {
-    const snap = await getDocs(collection(db, "subjects"));
-    setSubjects(snap.docs.map(s => ({ id: s.id, ...s.data() })));
-  };
-
-  const handleCreateTimetable = async () => {
-    setLoading(true);
-    try {
-      const createFn = httpsCallable(functions, "createTimetable");
-      await createFn({
-        department: deptFilter,
-        academicYear: acadYearFilter,
-        semester: semFilter,
-        year: yearFilter,
-        section: secFilter
-      });
-      setMessage({ type: "success", text: "New Timetable created in Draft state." });
-      fetchTimetables();
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
     } finally {
       setLoading(false);
     }
@@ -167,10 +222,14 @@ export default function AcademicManagement() {
         timetableId: selectedTT.id,
         day: editingSlot.day,
         slotNumber: editingSlot.slotNumber,
-        subjectId: slotForm.subjectId,
-        facultyId: slotForm.facultyId,
-        type: slotForm.type,
-        remarks: slotForm.remarks
+        subjectId: slotForm.subjectId || slotForm.customSubject,
+        isLab: slotForm.isLab,
+        mergeNext: slotForm.mergeNext,
+        break10m: slotForm.break10m,
+        facultyName: slotForm.facultyName,
+        facultyEmail: slotForm.facultyEmail,
+        facultyId: slotForm.facultyName, // For backward compatibility
+        type: slotForm.isLab ? "Lab" : "Theory",
       });
       setMessage({ type: "success", text: "Schedule slot updated!" });
       setEditingSlot(null);
@@ -179,419 +238,346 @@ export default function AcademicManagement() {
       setMessage({ type: "error", text: err.message });
     } finally {
       setLoading(false);
+      setTimeout(() => setMessage(null), 3000);
     }
   };
 
-  const handlePublish = async () => {
-    if (!selectedTT) return;
-    try {
-      const pubFn = httpsCallable(functions, "publishTimetable");
-      await pubFn({ timetableId: selectedTT.id });
-      setMessage({ type: "success", text: "Timetable Published successfully!" });
-      loadTimetableDetails(selectedTT.id);
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    }
+  const currentTT = selectedTT || {
+    id: "demo_tt_101",
+    department: deptFilter,
+    year: yearFilter.replace("Year ", ""),
+    section: secFilter.replace("Section ", ""),
+    status: "published"
   };
 
-  const handleArchive = async () => {
-    if (!selectedTT) return;
-    try {
-      const delFn = httpsCallable(functions, "deleteTimetable");
-      await delFn({ timetableId: selectedTT.id });
-      setMessage({ type: "success", text: "Timetable Soft-Deleted (Archived)." });
-      fetchTimetables();
-    } catch (err) {
-      setMessage({ type: "error", text: err.message });
-    }
+  const activeGrid = Object.keys(scheduleGrid).length > 0 ? scheduleGrid : {};
+
+  // STYLES
+  const containerStyle = { padding: "40px", color: "#1A1A1A", fontFamily: "'Inter', sans-serif", background: "transparent", minHeight: "100vh" };
+  const titleStyle = { fontSize: "32px", fontWeight: "800", color: "#4E3E34", margin: "0 0 8px 0" };
+  const subtitleStyle = { fontSize: "16px", color: "#A0A0A0", margin: "0 0 40px 0" };
+
+  const toolbarStyle = {
+    background: "#FFFFFF",
+    padding: "24px",
+    borderRadius: "20px",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "20px",
+    alignItems: "center",
+    boxShadow: "0 4px 20px rgba(0,0,0,0.02)",
+    marginBottom: "32px"
+  };
+
+  const inputStyle = {
+    background: "#FAF8F5",
+    border: "1px solid rgba(139, 90, 43, 0.15)",
+    padding: "12px 16px",
+    borderRadius: "12px",
+    fontSize: "15px",
+    color: "#2C1B12",
+    fontWeight: "600",
+    outline: "none",
+    cursor: "pointer"
+  };
+
+  const yearPillContainer = {
+    display: "flex",
+    background: "#FAF8F5",
+    padding: "4px",
+    borderRadius: "12px",
+    border: "1px solid rgba(139, 90, 43, 0.1)"
+  };
+
+  const mapFacultyBtnStyle = {
+    background: "#F4EBE0",
+    color: "#8B5A2B",
+    border: "none",
+    padding: "12px 20px",
+    borderRadius: "12px",
+    fontWeight: "600",
+    fontSize: "15px",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center"
   };
 
   return (
-    <div className="academic-mgmt-container" style={{ padding: "28px", color: "#1A1A1A", fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <h2 style={{ fontSize: "24px", fontWeight: "700", color: "#2C1B12", margin: 0 }}>Academic Management</h2>
-        <p style={{ color: "rgba(26, 26, 26, 0.6)", fontSize: "14px", marginTop: "4px" }}>Manage branch timetables, faculty assignments, and schedules.</p>
-      </div>
-
-      {/* Alert banner */}
+    <div style={containerStyle}>
       {message && (
-        <div style={{
-          padding: "14px 20px",
-          marginBottom: "20px",
-          borderRadius: "12px",
-          backgroundColor: message.type === "error" ? "#FCE8E6" : "#E6F4EA",
-          color: message.type === "error" ? "#C5221F" : "#137333",
-          border: `1px solid ${message.type === "error" ? "rgba(197,34,31,0.2)" : "rgba(19,115,51,0.2)"}`,
-          fontSize: "14px",
-          fontWeight: "600",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center"
-        }}>
-          <span>{message.text}</span>
-          <button style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: "16px", fontWeight: "bold" }} onClick={() => setMessage(null)}>✕</button>
+        <div style={{ padding: "12px 20px", marginBottom: "20px", borderRadius: "12px", backgroundColor: message.type === "error" ? "#FCE8E6" : "#E6F4EA", color: message.type === "error" ? "#C5221F" : "#137333", fontSize: "14px", fontWeight: "600" }}>
+          {message.text}
         </div>
       )}
 
-      {/* Module Sub-Tabs (Hubverse Pill Style) */}
-      <div style={{ display: "flex", gap: "10px", marginBottom: "24px", overflowX: "auto", paddingBottom: "4px" }}>
-        {["timetables", "faculty", "departments", "subjects", "clash", "duty"].map(t => (
-          <button
-            key={t}
-            onClick={() => setSubTab(t)}
-            style={{
-              padding: "10px 20px",
-              background: subTab === t ? "#8B5A2B" : "#FFFFFF",
-              color: subTab === t ? "#FFFFFF" : "#1A1A1A",
-              border: subTab === t ? "1px solid #8B5A2B" : "1px solid rgba(139, 90, 43, 0.15)",
-              borderRadius: "24px",
-              cursor: "pointer",
-              textTransform: "capitalize",
-              fontWeight: "600",
-              fontSize: "14px",
-              boxShadow: subTab === t ? "0 4px 12px rgba(139, 90, 43, 0.2)" : "0 2px 6px rgba(0,0,0,0.03)",
-              transition: "all 0.2s ease"
-            }}
-          >
-            {t === "clash" ? "Class Clash Reports" : t === "duty" ? "Duty Leave" : t}
-          </button>
-        ))}
+      <div>
+        <h1 style={titleStyle}>Timetable Management</h1>
+        <p style={subtitleStyle}>Manage class schedules and notifications</p>
       </div>
 
-      {/* Filter Toolbar Card (Hubverse Styled) */}
-      <div style={{
-        display: "flex",
-        gap: "16px",
-        alignItems: "center",
-        flexWrap: "wrap",
-        marginBottom: "24px",
-        background: "#FFFFFF",
-        padding: "18px 24px",
-        borderRadius: "16px",
-        border: "1px solid rgba(139, 90, 43, 0.12)",
-        boxShadow: "0 8px 20px rgba(44, 27, 18, 0.04)"
-      }}>
-        <div>
-          <label style={{ fontSize: "12px", fontWeight: "700", color: "#8B5A2B", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "4px" }}>Department</label>
-          <select value={deptFilter} onChange={e => setDeptFilter(e.target.value)} style={{ padding: "8px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", fontSize: "14px", fontWeight: "600" }}>
-            <option value="CSE">CSE</option>
-            <option value="ECE">ECE</option>
-            <option value="MECH">MECH</option>
-            <option value="CIVIL">CIVIL</option>
-            <option value="EEE">EEE</option>
-            <option value="IT">IT</option>
-          </select>
-        </div>
-        <div>
-          <label style={{ fontSize: "12px", fontWeight: "700", color: "#8B5A2B", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "4px" }}>Year</label>
-          <select value={yearFilter} onChange={e => setYearFilter(e.target.value)} style={{ padding: "8px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", fontSize: "14px", fontWeight: "600" }}>
-            <option value="1">Year 1</option>
-            <option value="2">Year 2</option>
-            <option value="3">Year 3</option>
-            <option value="4">Year 4</option>
-          </select>
-        </div>
-        <div>
-          <label style={{ fontSize: "12px", fontWeight: "700", color: "#8B5A2B", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "4px" }}>Semester</label>
-          <select value={semFilter} onChange={e => setSemFilter(e.target.value)} style={{ padding: "8px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", fontSize: "14px", fontWeight: "600" }}>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(s => <option key={s} value={s}>Sem {s}</option>)}
-          </select>
-        </div>
-        <div>
-          <label style={{ fontSize: "12px", fontWeight: "700", color: "#8B5A2B", textTransform: "uppercase", letterSpacing: "0.5px", display: "block", marginBottom: "4px" }}>Section</label>
-          <select value={secFilter} onChange={e => setSecFilter(e.target.value)} style={{ padding: "8px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", fontSize: "14px", fontWeight: "600" }}>
-            <option value="A">Sec A</option>
-            <option value="B">Sec B</option>
-            <option value="C">Sec C</option>
-          </select>
-        </div>
+      {/* TOOLBAR */}
+      <div style={toolbarStyle}>
+        {/* Row 1 */}
+        <select 
+          value={instFilter} 
+          onChange={e => setInstFilter(e.target.value)} 
+          style={{ ...inputStyle, width: "350px", borderColor: "#D5B57A", backgroundColor: "#FFFFFF" }}
+        >
+          <option value="Non-Institute (Inst 4)">Non-Institute (Inst 4)</option>
+        </select>
 
-        {subTab === "timetables" && (
-          <div style={{ marginLeft: "auto", display: "flex", gap: "10px" }}>
-            <button onClick={handleCreateTimetable} style={{ padding: "10px 18px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "600", fontSize: "14px" }}>+ Create Draft</button>
-            {selectedTT && (
-              <>
-                <button onClick={handlePublish} style={{ padding: "10px 18px", background: "#2C1B12", color: "#FFFFFF", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "600", fontSize: "14px" }}>Publish</button>
-                <button onClick={handleArchive} style={{ padding: "10px 18px", background: "#C5221F", color: "#FFFFFF", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "600", fontSize: "14px" }}>Archive</button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* TIMETABLES TAB MATRIX - CARD BASED LAYOUT */}
-      {subTab === "timetables" && (
-        <div style={{ background: "#FFFFFF", padding: "28px", borderRadius: "20px", border: "1px solid rgba(139, 90, 43, 0.12)", boxShadow: "0 8px 24px rgba(44, 27, 18, 0.05)" }}>
-          {(() => {
-            const DUMMY_SCHEDULE = {
-              "Monday_1": { subjectName: "DBMS", subjectId: "CS301", facultyName: "Prof. Anita", type: "Theory" },
-              "Monday_2": { subjectName: "Web Technologies", subjectId: "CS302", facultyName: "Dr. Sharma", type: "Theory" },
-              "Monday_3": { subjectName: "Data Structures", subjectId: "CS303", facultyName: "Prof. V. Rao", type: "Theory" },
-              "Monday_4": { subjectName: "Computer Networks", subjectId: "CS304", facultyName: "Prof. Verma", type: "Theory" },
-              "Monday_5": { subjectName: "AI & ML Lab", subjectId: "CS305L", facultyName: "Prof. Rajesh", type: "Lab" },
-              "Monday_6": { subjectName: "AI & ML Lab", subjectId: "CS305L", facultyName: "Prof. Rajesh", type: "Lab" },
-              "Tuesday_1": { subjectName: "Software Engineering", subjectId: "CS306", facultyName: "Dr. Meera", type: "Theory" },
-              "Tuesday_2": { subjectName: "DBMS", subjectId: "CS301", facultyName: "Prof. Anita", type: "Theory" },
-              "Wednesday_1": { subjectName: "Computer Networks", subjectId: "CS304", facultyName: "Prof. Verma", type: "Theory" },
-              "Wednesday_2": { subjectName: "Web Tech Lab", subjectId: "CS302L", facultyName: "Dr. Sharma", type: "Lab" },
-              "Wednesday_3": { subjectName: "Web Tech Lab", subjectId: "CS302L", facultyName: "Dr. Sharma", type: "Lab" },
-              "Thursday_1": { subjectName: "Operating Systems", subjectId: "CS307", facultyName: "Prof. Suresh", type: "Theory" },
-              "Thursday_2": { subjectName: "Data Structures", subjectId: "CS303", facultyName: "Prof. V. Rao", type: "Theory" },
-              "Friday_1": { subjectName: "DBMS Lab", subjectId: "CS301L", facultyName: "Prof. Anita", type: "Lab" },
-              "Friday_2": { subjectName: "DBMS Lab", subjectId: "CS301L", facultyName: "Prof. Anita", type: "Lab" },
-              "Saturday_1": { subjectName: "Technical Seminar", subjectId: "CS308", facultyName: "Dr. Rajesh Kumar", type: "Theory" }
-            };
-
-            const currentTT = selectedTT || {
-              id: "demo_tt_101",
-              department: deptFilter,
-              year: yearFilter,
-              semester: semFilter,
-              section: secFilter,
-              academicYear: acadYearFilter,
-              status: "published"
-            };
-
-            const activeGrid = Object.keys(scheduleGrid).length > 0 ? scheduleGrid : DUMMY_SCHEDULE;
-
-            return (
-              <div>
-                <div style={{ marginBottom: "20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div>
-                    <h4 style={{ fontSize: "18px", fontWeight: "800", color: "#2C1B12", margin: 0 }}>
-                      Active Schedule: {currentTT.department} - Year {currentTT.year} Sec {currentTT.section} ({currentTT.academicYear || "2026-2027"})
-                    </h4>
-                    <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "rgba(26, 26, 26, 0.6)" }}>
-                      Interactive Card Grid • Click any period card to edit subject or faculty assignment.
-                    </p>
-                  </div>
-                  <span style={{
-                    padding: "6px 16px",
-                    borderRadius: "20px",
-                    background: currentTT.status === "published" ? "#E6F4EA" : "#FEF7E0",
-                    color: currentTT.status === "published" ? "#137333" : "#B06000",
-                    fontWeight: "800",
-                    fontSize: "12px",
-                    textTransform: "uppercase",
-                    letterSpacing: "0.5px"
-                  }}>
-                    Status: {(currentTT.status || "PUBLISHED").toUpperCase()}
-                  </span>
-                </div>
-
-                {/* Card-Based Timetable Grid */}
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "12px", background: "#FFFFFF", borderRadius: "16px", minWidth: "1100px" }}>
-                    <thead>
-                      <tr style={{ background: "#F4EBE0" }}>
-                        <th style={{ padding: "16px", borderRadius: "14px", color: "#2C1B12", fontWeight: "800", fontSize: "14px", width: "130px", textAlign: "center" }}>Day / Period</th>
-                        {PERIODS.map(p => (
-                          <th key={p.num} style={{ padding: "14px", borderRadius: "14px", textAlign: "center", color: "#2C1B12", fontWeight: "700", minWidth: "150px" }}>
-                            <div style={{ fontSize: "14px", fontWeight: "800" }}>{p.label}</div>
-                            <div style={{ fontSize: "11px", color: "rgba(44, 27, 18, 0.6)", fontWeight: "600", marginTop: "2px" }}>{p.time}</div>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {DAYS.map(day => (
-                        <tr key={day}>
-                          {/* Day Header Cell */}
-                          <td style={{ padding: "18px 16px", fontWeight: "800", background: "#FAF8F5", color: "#2C1B12", borderRadius: "16px", border: "1px solid rgba(139, 90, 43, 0.12)", textAlign: "center", fontSize: "14px" }}>
-                            {day}
-                          </td>
-                          {PERIODS.map(p => {
-                            if (p.isLunch) {
-                              return (
-                                <td key="lunch" style={{ padding: "14px", borderRadius: "16px", background: "#FEF7E0", border: "1px solid rgba(234, 179, 8, 0.3)", textAlign: "center" }}>
-                                  <div style={{ fontSize: "22px", marginBottom: "4px" }}>🍱</div>
-                                  <div style={{ fontWeight: "800", color: "#B06000", fontSize: "13px" }}>Lunch Break</div>
-                                  <div style={{ fontSize: "11px", color: "#B06000", opacity: 0.8, marginTop: "2px" }}>12:00 – 01:00</div>
-                                </td>
-                              );
-                            }
-
-                            const slotKey = `${day}_${p.num}`;
-                            const slot = activeGrid[slotKey];
-
-                            return (
-                              <td key={p.num} style={{ verticalAlign: "top" }}>
-                                {slot ? (
-                                  <div
-                                    onClick={() => {
-                                      setEditingSlot({ day, slotNumber: p.num });
-                                      setSlotForm({
-                                        subjectId: slot.subjectId || slot.subjectName || "",
-                                        facultyId: slot.facultyName || slot.facultyId || "",
-                                        type: slot.type || "Theory",
-                                        remarks: slot.remarks || ""
-                                      });
-                                    }}
-                                    style={{
-                                      background: "#FFFFFF",
-                                      border: "1px solid rgba(139, 90, 43, 0.18)",
-                                      borderRadius: "16px",
-                                      padding: "14px 16px",
-                                      boxShadow: "0 4px 14px rgba(44, 27, 18, 0.05)",
-                                      cursor: "pointer",
-                                      transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-                                      minHeight: "105px",
-                                      display: "flex",
-                                      flexDirection: "column",
-                                      justifyContent: "space-between"
-                                    }}
-                                    onMouseEnter={e => {
-                                      e.currentTarget.style.transform = "translateY(-3px)";
-                                      e.currentTarget.style.borderColor = "#8B5A2B";
-                                      e.currentTarget.style.boxShadow = "0 8px 20px rgba(139, 90, 43, 0.12)";
-                                    }}
-                                    onMouseLeave={e => {
-                                      e.currentTarget.style.transform = "translateY(0)";
-                                      e.currentTarget.style.borderColor = "rgba(139, 90, 43, 0.18)";
-                                      e.currentTarget.style.boxShadow = "0 4px 14px rgba(44, 27, 18, 0.05)";
-                                    }}
-                                  >
-                                    <div>
-                                      <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "4px" }}>
-                                        <span style={{ fontSize: "14px" }}>{slot.type === "Lab" ? "💻" : "📘"}</span>
-                                        <span style={{ fontWeight: "800", color: "#2C1B12", fontSize: "14px", lineHeight: "1.2" }}>
-                                          {slot.subjectName || slot.subjectId}
-                                        </span>
-                                      </div>
-                                      <div style={{ fontSize: "12px", color: "rgba(26, 26, 26, 0.65)", fontWeight: "500", marginTop: "2px" }}>
-                                        {slot.facultyName || slot.facultyId || "Prof. Assigned"}
-                                      </div>
-                                    </div>
-
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "12px", paddingTop: "8px", borderTop: "1px dashed rgba(139, 90, 43, 0.12)" }}>
-                                      <span style={{
-                                        fontSize: "10px",
-                                        fontWeight: "800",
-                                        padding: "3px 8px",
-                                        borderRadius: "10px",
-                                        background: slot.type === "Lab" ? "#E6F4EA" : "#F4EBE0",
-                                        color: slot.type === "Lab" ? "#137333" : "#8B5A2B",
-                                        textTransform: "uppercase",
-                                        letterSpacing: "0.5px"
-                                      }}>
-                                        {slot.type || "Theory"}
-                                      </span>
-                                      <span style={{ fontSize: "11px", color: "rgba(26, 26, 26, 0.5)", fontWeight: "600" }}>
-                                        {p.time}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div
-                                    onClick={() => {
-                                      setEditingSlot({ day, slotNumber: p.num });
-                                      setSlotForm({ subjectId: "", facultyId: "", type: "Theory", remarks: "" });
-                                    }}
-                                    style={{
-                                      background: "#FAF8F5",
-                                      border: "2px dashed rgba(139, 90, 43, 0.22)",
-                                      borderRadius: "16px",
-                                      padding: "14px 16px",
-                                      cursor: "pointer",
-                                      transition: "all 0.2s ease",
-                                      minHeight: "105px",
-                                      display: "flex",
-                                      flexDirection: "column",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      gap: "6px"
-                                    }}
-                                    onMouseEnter={e => {
-                                      e.currentTarget.style.background = "#FFFFFF";
-                                      e.currentTarget.style.borderColor = "#8B5A2B";
-                                    }}
-                                    onMouseLeave={e => {
-                                      e.currentTarget.style.background = "#FAF8F5";
-                                      e.currentTarget.style.borderColor = "rgba(139, 90, 43, 0.22)";
-                                    }}
-                                  >
-                                    <div style={{ width: "26px", height: "26px", borderRadius: "50%", background: "rgba(139, 90, 43, 0.08)", color: "#8B5A2B", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "800", fontSize: "15px" }}>+</div>
-                                    <span style={{ color: "#8B5A2B", fontSize: "12px", fontWeight: "700" }}>Add Subject</span>
-                                  </div>
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* FACULTY ASSIGNMENTS TAB */}
-      {subTab === "faculty" && (
-        <div style={{ background: "#FFFFFF", padding: "24px", borderRadius: "16px", border: "1px solid rgba(139, 90, 43, 0.12)", boxShadow: "0 8px 24px rgba(44, 27, 18, 0.05)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
-            <h3 style={{ fontSize: "18px", fontWeight: "700", color: "#2C1B12", margin: 0 }}>Faculty Assignments & Mapping</h3>
+        <div style={yearPillContainer}>
+          {["Year 1", "Year 2", "Year 3", "Year 4"].map(y => (
             <button
-              onClick={() => setShowMappingModal(true)}
-              style={{ padding: "10px 18px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "600", fontSize: "14px" }}
+              key={y}
+              onClick={() => setYearFilter(y)}
+              style={{
+                background: yearFilter === y ? "#8B5A2B" : "transparent",
+                color: yearFilter === y ? "#FFFFFF" : "#A0A0A0",
+                border: "none",
+                padding: "8px 24px",
+                borderRadius: "10px",
+                fontWeight: "600",
+                fontSize: "14px",
+                cursor: "pointer",
+                transition: "all 0.2s"
+              }}
             >
-              + Faculty–Subject Mapping
+              {y}
+            </button>
+          ))}
+        </div>
+
+        <select 
+          value={deptFilter} 
+          onChange={e => setDeptFilter(e.target.value)} 
+          style={{ ...inputStyle, minWidth: "140px" }}
+        >
+          <option value="CSE">CSE</option>
+          <option value="ECE">ECE</option>
+          <option value="MECH">MECH</option>
+        </select>
+
+        <div style={{ width: "100%", height: "0" }}></div>
+
+        {/* Row 2 */}
+        <select 
+          value={secFilter} 
+          onChange={e => setSecFilter(e.target.value)} 
+          style={{ ...inputStyle, minWidth: "160px" }}
+        >
+          <option value="Section A">Section A</option>
+          <option value="Section B">Section B</option>
+          <option value="Section C">Section C</option>
+        </select>
+
+        <button onClick={() => setShowMappingModal(true)} style={mapFacultyBtnStyle}>
+          <MapIcon /> Map Faculty
+        </button>
+      </div>
+
+      {/* TIMETABLE GRID */}
+      <div style={{ background: "#FFFFFF", borderRadius: "24px", padding: "32px", boxShadow: "0 8px 30px rgba(0,0,0,0.03)", marginBottom: "32px", overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "12px", minWidth: "1100px" }}>
+          <thead>
+            <tr>
+              <th style={{ padding: "0 16px 20px 16px", textAlign: "left", color: "#666", fontSize: "12px", fontWeight: "700", letterSpacing: "1px", textTransform: "uppercase", width: "120px" }}>
+                DAY / TIME
+              </th>
+              {PERIODS.map(p => (
+                <th key={p.num} style={{ padding: "0 10px 20px 10px", textAlign: "center", color: p.isLunch ? "#8B5A2B" : "#8B5A2B", fontSize: "14px", fontWeight: "700", width: p.isLunch ? "100px" : "150px" }}>
+                  {p.label.split('\n').map((line, i) => (
+                    <div key={i} style={{ marginTop: i > 0 ? "4px" : "0" }}>{line}</div>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {DAYS.map(day => (
+              <tr key={day}>
+                <td style={{ padding: "16px", fontWeight: "700", color: "#4E3E34", fontSize: "15px", position: "relative" }}>
+                  {day === "Tuesday" && <div style={{ position: "absolute", left: "-4px", top: "50%", transform: "translateY(-50%)", height: "20px", width: "3px", background: "#8B5A2B", borderRadius: "2px" }}></div>}
+                  <span style={{ marginLeft: day === "Tuesday" ? "12px" : "0" }}>{day}</span>
+                </td>
+                
+                {PERIODS.map(p => {
+                  if (p.isLunch) {
+                    return (
+                      <td key="lunch" style={{ padding: "0" }}>
+                        <div style={{
+                          background: "#FFF9F2",
+                          border: "1px solid #FADCB3",
+                          borderRadius: "16px",
+                          height: "90px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "#E58B3C",
+                          fontWeight: "800",
+                          fontSize: "14px",
+                          letterSpacing: "2px"
+                        }}>
+                          LUNCH
+                        </div>
+                      </td>
+                    );
+                  }
+
+                  const slotKey = `${day}_${p.num}`;
+                  const slot = activeGrid[slotKey];
+                  const isActive = editingSlot?.day === day && editingSlot?.slotNumber === p.num;
+
+                  return (
+                    <td key={p.num} style={{ padding: "0" }}>
+                      {slot ? (
+                        <div
+                          onClick={() => {
+                            setEditingSlot({ day, slotNumber: p.num });
+                            setSlotForm({
+                              subjectId: slot.subjectId || "",
+                              customSubject: "",
+                              isLab: slot.isLab || false,
+                              mergeNext: slot.mergeNext || false,
+                              break10m: slot.break10m || false,
+                              facultyName: slot.facultyName || "",
+                              facultyEmail: slot.facultyEmail || "",
+                              type: slot.type || "Theory",
+                              remarks: slot.remarks || ""
+                            });
+                          }}
+                          style={{
+                            background: isActive ? "#FAF8F5" : "#FFFFFF",
+                            border: `1px solid ${isActive ? "#8B5A2B" : "rgba(139, 90, 43, 0.2)"}`,
+                            borderRadius: "16px",
+                            height: "90px",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            cursor: "pointer",
+                            transition: "all 0.2s"
+                          }}
+                        >
+                          <div style={{ color: "#4E3E34", fontWeight: "700", fontSize: "14px" }}>{slot.subjectId}</div>
+                          <div style={{ color: "#8B5A2B", fontSize: "12px", marginTop: "4px" }}>{slot.facultyName || "Assigned"}</div>
+                        </div>
+                      ) : (
+                        <div
+                          onClick={() => {
+                            setEditingSlot({ day, slotNumber: p.num });
+                            setSlotForm({ 
+                              subjectId: "", 
+                              customSubject: "",
+                              isLab: false,
+                              mergeNext: false,
+                              break10m: false,
+                              facultyName: "", 
+                              facultyEmail: "",
+                              type: "Theory", 
+                              remarks: "" 
+                            });
+                          }}
+                          style={{
+                            background: isActive ? "#FFFFFF" : "#FAF8F5",
+                            border: `2px ${isActive ? "dashed" : "dashed"} ${isActive ? "#8B5A2B" : "rgba(139, 90, 43, 0.15)"}`,
+                            borderRadius: "16px",
+                            height: "90px",
+                            display: "flex",
+                            flexDirection: "column",
+                            justifyContent: "center",
+                            alignItems: "center",
+                            cursor: "pointer",
+                            transition: "all 0.2s"
+                          }}
+                        >
+                          <div style={{ color: "#8B5A2B", fontSize: "12px", fontWeight: "700" }}>{p.time.split(' - ')[0]} - {p.time.split(' - ')[1]}</div>
+                          <div style={{ color: "#A0A0A0", fontSize: "12px", marginTop: "6px", fontWeight: "600" }}>+ Add</div>
+                        </div>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* CONFIGURATION SECTIONS */}
+      <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+        
+        <div style={{ background: "#FFFFFF", borderRadius: "24px", padding: "32px", boxShadow: "0 8px 30px rgba(0,0,0,0.02)" }}>
+          <h3 style={{ margin: "0 0 24px 0", fontSize: "18px", fontWeight: "800", color: "#4E3E34" }}>Time Configuration (Head Admin Only)</h3>
+          <div style={{ display: "flex", gap: "32px", flexWrap: "wrap", alignItems: "flex-end" }}>
+            
+            <div style={{ flex: "1", minWidth: "250px" }}>
+              <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#A0A0A0", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px" }}>
+                YEAR 1 START TIME
+              </label>
+              <div style={{ position: "relative" }}>
+                <input 
+                  type="text" 
+                  value={year1Start}
+                  onChange={(e) => setYear1Start(e.target.value)}
+                  style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box" }}
+                />
+                <ClockIcon />
+              </div>
+            </div>
+
+            <div style={{ flex: "1", minWidth: "250px" }}>
+              <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#A0A0A0", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px" }}>
+                YEAR 2-4 START TIME
+              </label>
+              <div style={{ position: "relative" }}>
+                <input 
+                  type="text" 
+                  value={year2Start}
+                  onChange={(e) => setYear2Start(e.target.value)}
+                  style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box" }}
+                />
+                <ClockIcon />
+              </div>
+            </div>
+
+            <button 
+              onClick={handleSaveConfig}
+              style={{ background: "#8B5A2B", color: "#FFFFFF", border: "none", padding: "16px 32px", borderRadius: "30px", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}
+            >
+              Update Times
             </button>
           </div>
-          <table style={{ width: "100%", borderCollapse: "collapse", background: "#FFFFFF", borderRadius: "12px", overflow: "hidden", border: "1px solid rgba(139, 90, 43, 0.12)" }}>
-            <thead>
-              <tr style={{ background: "#F4EBE0", textAlign: "left" }}>
-                <th style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "#2C1B12", fontWeight: "700" }}>Subject Name</th>
-                <th style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "#2C1B12", fontWeight: "700" }}>Faculty Name</th>
-                <th style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "#2C1B12", fontWeight: "700" }}>Designation / Email</th>
-                <th style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "#2C1B12", fontWeight: "700" }}>Class</th>
-                <th style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", textAlign: "center", color: "#2C1B12", fontWeight: "700" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {facultyAssigns.length === 0 ? (
-                <tr>
-                  <td colSpan="5" style={{ padding: "24px", textAlign: "center", color: "rgba(26, 26, 26, 0.5)" }}>No faculty mappings found for current filters.</td>
-                </tr>
-              ) : (
-                facultyAssigns.map(f => (
-                  <tr key={f.id}>
-                    <td style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "#8B5A2B", fontWeight: "700" }}>{f.subjectName || f.subjectId || "CS301 Software Eng"}</td>
-                    <td style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", fontWeight: "600", color: "#2C1B12" }}>{f.facultyName || "Dr. Rajesh Kumar"}</td>
-                    <td style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", color: "rgba(26, 26, 26, 0.7)" }}>{f.designation || "Assoc. Professor"} ({f.facultyEmail || f.facultyId})</td>
-                    <td style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)" }}>{f.department || deptFilter} Yr {f.year || yearFilter} Sec {f.section || secFilter}</td>
-                    <td style={{ padding: "14px", border: "1px solid rgba(139, 90, 43, 0.12)", textAlign: "center" }}>
-                      <button
-                        onClick={async () => {
-                          if (window.confirm(`Delete faculty mapping for ${f.facultyName}?`)) {
-                            setFacultyAssigns(prev => prev.filter(item => item.id !== f.id));
-                          }
-                        }}
-                        style={{ padding: "6px 12px", background: "#C5221F", color: "#FFFFFF", border: "none", borderRadius: "6px", cursor: "pointer", fontSize: "12px", fontWeight: "600" }}
-                        title="Delete Mapping"
-                      >
-                        🗑️ Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
         </div>
-      )}
 
-      {/* FACULTY-SUBJECT MAPPING POPUP MODAL */}
-      {showMappingModal && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
+        <div style={{ background: "#FFFFFF", borderRadius: "24px", padding: "32px", boxShadow: "0 8px 30px rgba(0,0,0,0.02)" }}>
+          <h3 style={{ margin: "0 0 24px 0", fontSize: "18px", fontWeight: "800", color: "#4E3E34" }}>HOD Emails (For Auto-Alerts)</h3>
+          <div style={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
+            <input 
+              type="email" 
+              value={hodEmail}
+              onChange={(e) => setHodEmail(e.target.value)}
+              style={{ flex: "1", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#A0A0A0", fontWeight: "500", boxSizing: "border-box", background: "#FAF8F5" }}
+            />
+            <button 
+              onClick={handleSaveConfig}
+              style={{ background: "#8B5A2B", color: "#FFFFFF", border: "none", padding: "16px 40px", borderRadius: "12px", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}
+            >
+              Save
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      {showMappingModal && createPortal(
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
           <div style={{ background: "#FFFFFF", padding: "28px", borderRadius: "16px", width: "450px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 40px rgba(44, 27, 18, 0.15)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid rgba(139, 90, 43, 0.12)", paddingBottom: "12px", marginBottom: "18px" }}>
               <h3 style={{ margin: 0, color: "#2C1B12", fontSize: "18px", fontWeight: "700" }}>Faculty–Subject Mapping</h3>
               <button onClick={() => setShowMappingModal(false)} style={{ background: "none", border: "none", color: "rgba(26, 26, 26, 0.6)", fontSize: "20px", cursor: "pointer" }}>✕</button>
             </div>
-            
+
             <div style={{ marginBottom: "16px" }}>
               <label style={{ display: "block", marginBottom: "6px", color: "#8B5A2B", fontSize: "13px", fontWeight: "700" }}>Subject Name:</label>
               <input
@@ -614,17 +600,6 @@ export default function AcademicManagement() {
               />
             </div>
 
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "6px", color: "#8B5A2B", fontSize: "13px", fontWeight: "700" }}>Faculty Email / ID:</label>
-              <input
-                type="email"
-                placeholder="faculty@institute.edu"
-                value={mappingForm.facultyEmail}
-                onChange={e => setMappingForm({ ...mappingForm, facultyEmail: e.target.value })}
-                style={{ width: "100%", padding: "10px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", boxSizing: "border-box" }}
-              />
-            </div>
-
             <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", marginTop: "24px" }}>
               <button onClick={() => setShowMappingModal(false)} style={{ padding: "10px 18px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", cursor: "pointer", fontWeight: "600" }}>Cancel</button>
               <button
@@ -634,10 +609,9 @@ export default function AcademicManagement() {
                     id: `map_${Date.now()}`,
                     subjectName: mappingForm.subjectName,
                     facultyName: mappingForm.facultyName,
-                    facultyEmail: mappingForm.facultyEmail || "faculty@inst.edu",
                     department: deptFilter,
-                    year: yearFilter,
-                    section: secFilter
+                    year: yearFilter.replace("Year ", ""),
+                    section: secFilter.replace("Section ", "")
                   };
                   setFacultyAssigns(prev => [newEntry, ...prev]);
                   setShowMappingModal(false);
@@ -650,56 +624,100 @@ export default function AcademicManagement() {
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
-      {/* EDIT SLOT MODAL */}
-      {editingSlot && (
-        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 1000 }}>
-          <div style={{ background: "#FFFFFF", padding: "28px", borderRadius: "16px", width: "420px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 40px rgba(44, 27, 18, 0.15)" }}>
-            <h3 style={{ margin: 0, color: "#2C1B12", fontSize: "18px", fontWeight: "700" }}>Edit Slot: {editingSlot.day} Period {editingSlot.slotNumber}</h3>
+      {editingSlot && createPortal(
+        <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
+          <div style={{ background: "#FFFFFF", padding: "40px", borderRadius: "24px", width: "480px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 50px rgba(44, 27, 18, 0.15)" }}>
             
-            <div style={{ marginBottom: "16px", marginTop: "18px" }}>
-              <label style={{ display: "block", marginBottom: "6px", color: "#8B5A2B", fontSize: "13px", fontWeight: "700" }}>Subject:</label>
+            <div style={{ display: "flex", alignItems: "center", marginBottom: "32px", borderBottom: "1px solid rgba(139, 90, 43, 0.1)", paddingBottom: "24px" }}>
+              <h3 style={{ margin: 0, color: "#4E3E34", fontSize: "32px", fontWeight: "900" }}>Edit Slot</h3>
+              <span style={{ color: "#A06B3E", fontSize: "14px", fontWeight: "700", textTransform: "uppercase", marginLeft: "16px", marginTop: "8px" }}>
+                {editingSlot.day} • {PERIODS.find(p => p.num === editingSlot.slotNumber)?.time.split(' (')[0]}
+              </span>
+            </div>
+
+            <div style={{ marginBottom: "24px" }}>
+              <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Subject</label>
               <select
                 value={slotForm.subjectId}
                 onChange={e => setSlotForm({ ...slotForm, subjectId: e.target.value })}
-                style={{ width: "100%", padding: "10px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "600", outline: "none", marginBottom: "12px", cursor: "pointer", appearance: "none" }}
               >
-                <option value="">-- Select Subject --</option>
-                {subjects.map(s => <option key={s.id} value={s.subjectCode}>{s.subjectCode} - {s.subjectName}</option>)}
+                <option value="">-- Custom Subject --</option>
+                {subjects.map(s => <option key={s.id} value={s.id}>{s.subjectName}</option>)}
               </select>
-            </div>
-
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "6px", color: "#8B5A2B", fontSize: "13px", fontWeight: "700" }}>Faculty ID / Email:</label>
+              
               <input
                 type="text"
-                placeholder="e.g. fac_101"
-                value={slotForm.facultyId}
-                onChange={e => setSlotForm({ ...slotForm, facultyId: e.target.value })}
-                style={{ width: "100%", padding: "10px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", boxSizing: "border-box" }}
+                placeholder="Enter subject name..."
+                value={slotForm.customSubject}
+                onChange={e => setSlotForm({ ...slotForm, customSubject: e.target.value })}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
               />
             </div>
 
-            <div style={{ marginBottom: "16px" }}>
-              <label style={{ display: "block", marginBottom: "6px", color: "#8B5A2B", fontSize: "13px", fontWeight: "700" }}>Type:</label>
-              <select
-                value={slotForm.type}
-                onChange={e => setSlotForm({ ...slotForm, type: e.target.value })}
-                style={{ width: "100%", padding: "10px 14px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", boxSizing: "border-box" }}
-              >
-                <option value="Theory">Theory</option>
-                <option value="Lab">Lab</option>
-              </select>
+            <div style={{ marginBottom: "24px" }}>
+              <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer" }}>
+                <input 
+                  type="checkbox" 
+                  checked={slotForm.isLab} 
+                  onChange={e => setSlotForm({ ...slotForm, isLab: e.target.checked })}
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                />
+                <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>Is Lab Session</span>
+              </label>
             </div>
 
-            <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end", marginTop: "24px" }}>
-              <button onClick={() => setEditingSlot(null)} style={{ padding: "10px 18px", background: "#FAF8F5", color: "#1A1A1A", border: "1px solid rgba(139, 90, 43, 0.2)", borderRadius: "10px", cursor: "pointer", fontWeight: "600" }}>Cancel</button>
-              <button onClick={handleSaveSlot} style={{ padding: "10px 18px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "10px", cursor: "pointer", fontWeight: "700" }}>Save Slot</button>
+            <div style={{ display: "flex", gap: "16px", marginBottom: "24px" }}>
+              <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", flex: 1 }}>
+                <input 
+                  type="checkbox" 
+                  checked={slotForm.mergeNext} 
+                  onChange={e => setSlotForm({ ...slotForm, mergeNext: e.target.checked })}
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                />
+                <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>Merge Next Hour</span>
+              </label>
+
+              <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", flex: 1 }}>
+                <input 
+                  type="checkbox" 
+                  checked={slotForm.break10m} 
+                  onChange={e => setSlotForm({ ...slotForm, break10m: e.target.checked })}
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                />
+                <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>10m Break</span>
+              </label>
+            </div>
+
+            <div style={{ marginBottom: "16px" }}>
+              <input
+                type="text"
+                placeholder="Faculty Name"
+                value={slotForm.facultyName}
+                onChange={e => setSlotForm({ ...slotForm, facultyName: e.target.value })}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+            
+            <div style={{ marginBottom: "32px" }}>
+              <input
+                type="email"
+                placeholder="Faculty Email"
+                value={slotForm.facultyEmail}
+                onChange={e => setSlotForm({ ...slotForm, facultyEmail: e.target.value })}
+                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+              />
+            </div>
+
+            <div style={{ display: "flex", gap: "16px" }}>
+              <button onClick={() => setEditingSlot(null)} style={{ flex: 1, padding: "16px", background: "#FAF8F5", color: "#8B5A2B", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px" }}>Cancel</button>
+              <button onClick={handleSaveSlot} style={{ flex: 2, padding: "16px", background: "#8B5A2B", color: "#FFFFFF", border: "none", borderRadius: "12px", cursor: "pointer", fontWeight: "700", fontSize: "15px" }}>Save Changes</button>
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
     </div>
   );
 }

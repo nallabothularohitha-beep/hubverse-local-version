@@ -379,3 +379,53 @@ exports.getFacultyByClass = onCall({ cors: true }, async (request) => {
     }
   };
 });
+
+/**
+ * 10. Get Academic Config (Time Configuration, HOD Emails)
+ */
+exports.getAcademicConfig = onCall({ cors: true }, async (request) => {
+  const ctx = await getCallerContext(request.auth);
+  
+  const docRef = db.collection("academicConfigs").doc(ctx.instituteId);
+  const doc = await docRef.get();
+  
+  if (!doc.exists) {
+    return {
+      year1Start: "09:00",
+      year2Start: "10:00",
+      hodEmail: "events@vnrvjiet.in"
+    };
+  }
+  
+  return doc.data();
+});
+
+/**
+ * 11. Update Academic Config
+ */
+exports.updateAcademicConfig = onCall({ cors: true }, async (request) => {
+  const ctx = await getCallerContext(request.auth);
+  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+    throw new HttpsError("permission-denied", "Only Head Admin can update academic config.");
+  }
+
+  const { year1Start, year2Start, hodEmail } = request.data;
+  
+  const payload = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
+  if (year1Start) payload.year1Start = year1Start;
+  if (year2Start) payload.year2Start = year2Start;
+  if (hodEmail) payload.hodEmail = hodEmail;
+
+  await db.collection("academicConfigs").doc(ctx.instituteId).set(payload, { merge: true });
+
+  await logAuditEvent(
+    "ACADEMIC_CONFIG_UPDATED",
+    "Settings",
+    { uid: ctx.uid, role: ctx.role },
+    { id: ctx.instituteId, type: "academicConfig" },
+    null,
+    payload
+  );
+
+  return { success: true };
+});

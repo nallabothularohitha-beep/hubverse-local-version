@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { db, auth } from "../../config/firebase";
+import { db, auth, functions } from "../../config/firebase";
 import { signOut } from "firebase/auth";
+import { httpsCallable } from "firebase/functions";
 import { collection, query, where, getDocs, doc, updateDoc, getDoc, setDoc, writeBatch, serverTimestamp, limit, getCountFromServer, orderBy, onSnapshot, deleteDoc, addDoc, getDocsFromServer, startAfter } from "firebase/firestore";
 import { COLLEGES, PATTERNS, JNTUH_BRANCHES } from "../../data/colleges";
 import DataCipher from "../../utils/DataCipher";
@@ -10,7 +11,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import "./SuperAdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import AcademicManagement from "./AcademicManagement";
-
+import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield } from 'lucide-react';
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -117,11 +118,12 @@ function SuperAdminConsole() {
     if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
     else if (['events', 'approvals'].includes(activeTab)) setActiveGroup('events');
     else if (['academic'].includes(activeTab)) setActiveGroup('academic');
-    else if (['users'].includes(activeTab)) setActiveGroup('users');
+    else if (['users', 'admins'].includes(activeTab)) setActiveGroup('users');
     else if (['analytics'].includes(activeTab)) setActiveGroup('analytics');
     else if (['institutes', 'audit', 'rules', 'feedback'].includes(activeTab)) setActiveGroup('platform');
   }, [activeTab]);
   const [users, setUsers] = useState([]);
+  const [admins, setAdmins] = useState([]);
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [expandedUserId, setExpandedUserId] = useState(null);
   const [decryptedProfiles, setDecryptedProfiles] = useState({}); // {userId: {data}}
@@ -199,9 +201,8 @@ function SuperAdminConsole() {
 
   // New Filter States
   const [userSearchTerm, setUserSearchTerm] = useState("");
-  const [selectedRoleFilter, setSelectedRoleFilter] = useState("ALL");
   const [selectedInstFilter, setSelectedInstFilter] = useState("ALL");
-  const [userViewMode, setUserViewMode] = useState("list");
+  const [userViewMode, setUserViewMode] = useState("grid");
 
 
   const fetchPulse = async () => {
@@ -327,9 +328,38 @@ function SuperAdminConsole() {
   // 🕒 Lazy Loading: Fetch heavy lists only when the corresponding tab is active
   useEffect(() => {
     if (activeTab === 'users' && users.length === 0) fetchUsers();
+    if (activeTab === 'admins' && admins.length === 0) fetchUsers();
     if (activeTab === 'institutes' && institutes.length === 0) fetchInstitutes();
     if (activeTab === 'analytics' && analyticsData.registrationTrend.length === 0) fetchAnalytics();
-    if (activeTab === 'events' && allEvents.length === 0) fetchAllEvents();
+  }, [activeTab]);
+
+  useEffect(() => {
+    let unsubE = () => {};
+    let unsubF = () => {};
+
+    if (activeTab === 'events' || activeTab === 'approvals') {
+      setFetchingEvents(true);
+      let eList = [];
+      let fList = [];
+      let eLoaded = false;
+      let fLoaded = false;
+
+      unsubE = onSnapshot(collection(db, "events"), (snapE) => {
+        eList = snapE.docs.map(d => ({ id: d.id, ...d.data(), type: 'event' }));
+        eLoaded = true;
+        if (fLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
+      });
+      unsubF = onSnapshot(collection(db, "fests"), (snapF) => {
+        fList = snapF.docs.map(d => ({ id: d.id, ...d.data(), type: 'fest' }));
+        fLoaded = true;
+        if (eLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
+      });
+    }
+
+    return () => {
+      unsubE();
+      unsubF();
+    };
   }, [activeTab]);
 
   useEffect(() => {
@@ -425,27 +455,17 @@ function SuperAdminConsole() {
     return val || "N/A";
   };
 
-  useEffect(() => {
-    if (activeTab === 'analytics') fetchAnalytics();
-    if (activeTab === 'users' && users.length === 0) fetchUsers();
-  }, [activeTab]);
-
   const fetchUsers = async () => {
     setFetchingUsers(true);
     setError(""); 
     try {
-      // 🚀 Aggressive Sync: Bypass cache to resolve "9 users but 0 showing" issue
-      let snap;
-      try {
-        const q = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(200));
-        snap = await getDocsFromServer(q);
-      } catch (e) {
-        console.warn("Server-side ordered fetch failed, trying simple server fetch:", e);
-        const qSimple = query(collection(db, "users"), limit(200));
-        snap = await getDocsFromServer(qSimple);
-      }
+      const getAdminRegistry = httpsCallable(functions, "getAdminUserRegistry");
       
-      const rawList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // Determine which role to fetch based on active tab
+      const targetRole = activeTab === 'admins' ? 'admin' : 'student';
+      
+      const response = await getAdminRegistry({ targetRole });
+      const rawList = response.data || [];
       
       // 🔐 Batch Decrypt via Secure Cloud Tunnel
       const allTokens = [];
@@ -463,33 +483,16 @@ function SuperAdminConsole() {
         phone: DataCipher._cache.get(u.phone) || u.phone,
         institute: DataCipher._cache.get(u.institute) || u.institute
       }));
-
-      setUsers(decryptedList);
       
-      if (decryptedList.length === 0) {
-        // Final fallback
-        const snapFinal = await getDocs(query(collection(db, "users"), limit(100)));
-        const finalRaw = snapFinal.docs.map(d => ({ id: d.id, ...d.data() }));
-        
-        const finalTokens = [];
-        finalRaw.forEach(u => {
-            if (u.name) finalTokens.push(u.name);
-            if (u.phone) finalTokens.push(u.phone);
-            if (u.institute) finalTokens.push(u.institute);
-        });
-        await DataCipher.decryptBatch(finalTokens);
-
-        const finalDecrypted = finalRaw.map(u => ({
-          ...u,
-          name: DataCipher._cache.get(u.name) || u.name,
-          phone: DataCipher._cache.get(u.phone) || u.phone,
-          institute: DataCipher._cache.get(u.institute) || u.institute
-        }));
-        setUsers(finalDecrypted);
+      if (activeTab === 'admins') {
+        setAdmins(decryptedList);
+      } else {
+        setUsers(decryptedList);
       }
+      
     } catch (err) {
       console.error("User Fetch Error:", err);
-      setError(`Identity Sync Failure: ${err.message || 'Unknown Error'}`);
+      setError("Failed to fetch users securely: " + err.message);
     } finally {
       setFetchingUsers(false);
     }
@@ -1043,31 +1046,50 @@ function SuperAdminConsole() {
   const toggleRole = async (u) => {
     if (!u) return;
     
-    setLoading(true);
-    setError("");
-    setSuccess("");
-
-    if (u.role === 'master') {
-      setError("Cannot modify a Grand Master account.");
-      setLoading(false);
+    // UI Validation overrides
+    if (u.role === 'master' || u.role === 'superadmin') {
+      setError("Cannot modify Master or Super Admin accounts.");
+      return;
+    }
+    
+    if (currentUser?.uid === u.id || localUser?.uid === u.id) {
+      setError("You cannot modify your own role.");
       return;
     }
 
     const newRole = u.role === 'admin' ? 'USER' : 'admin';
-    const userRef = doc(db, "users", u.id);
+    const actionText = newRole === 'admin' ? "promote this user to Admin" : "demote this Admin to User";
+    
+    if (!window.confirm(`Are you sure you want to ${actionText}?`)) {
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    setSuccess("");
 
     try {
-      await updateDoc(userRef, { role: newRole });
+      const updateUserRoleFn = httpsCallable(functions, "updateUserRole");
+      await updateUserRoleFn({ uid: u.id, newRole });
       
       if (foundUser && foundUser.id === u.id) {
         setFoundUser(prev => ({ ...prev, role: newRole }));
       }
-      setUsers(prev => prev.map(user => user.id === u.id ? { ...user, role: newRole } : user));
       
-      setSuccess(`${u.name || 'User'} successfully ${newRole === 'admin' ? 'promoted' : 'demoted'}.`);
+      if (newRole === 'admin') {
+        // Move from users to admins
+        setUsers(prev => prev.filter(user => user.id !== u.id));
+        setAdmins(prev => [{ ...u, role: newRole }, ...prev]);
+      } else {
+        // Move from admins to users
+        setAdmins(prev => prev.filter(user => user.id !== u.id));
+        setUsers(prev => [{ ...u, role: newRole }, ...prev]);
+      }
+      
+      setSuccess(`${u.name || 'User'} successfully ${newRole === 'admin' ? 'promoted to Admin' : 'demoted to User'}.`);
     } catch (err) {
       console.error(err);
-      setError("You do not have authorization to modify roles.");
+      setError(err.message || "Failed to update role. You may not have authorization.");
     } finally {
       setLoading(false);
     }
@@ -1455,30 +1477,38 @@ function SuperAdminConsole() {
           <div className="ah-nav-action-wrap">
             <button
               type="button"
-              className="ah-nav-icon-btn"
-              style={{ background: "#8B5A2B", color: "#fff", padding: "8px 16px", borderRadius: "20px", fontWeight: "700", fontSize: "13px" }}
+              className={`ah-quick-create-btn ${openMenu === 'create' ? 'active' : ''}`}
               aria-label="Create Menu"
               aria-expanded={openMenu === 'create'}
               onClick={() => setOpenMenu(openMenu === 'create' ? null : 'create')}
             >
-              + Quick Create ▾
+              <div className="ah-qc-left">
+                <Shield size={18} strokeWidth={2.5} className="ah-qc-icon" />
+                <span>Actions</span>
+              </div>
+              <ChevronDown size={16} strokeWidth={2.5} className={`ah-qc-chevron ${openMenu === 'create' ? 'open' : ''}`} />
             </button>
             {openMenu === 'create' && (
-              <div className="ah-nav-dropdown" style={{ width: "190px", padding: "8px 0" }}>
-                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/host/create'); }}>
-                  ✨ <span>Create Event</span>
+              <div className="ah-quick-create-dropdown">
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/host/create'); }}>
+                  <Plus size={18} strokeWidth={2} />
+                  <span>Create Event</span>
                 </div>
-                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/host/manage'); }}>
-                  📷 <span>Scan QR Checkin</span>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/host/manage'); }}>
+                  <QrCode size={18} strokeWidth={2} />
+                  <span>Scan QR Checkin</span>
                 </div>
-                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); setActiveGroup('users'); setActiveTab('users'); }}>
-                  👥 <span>Manage Users</span>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('users'); setActiveTab('users'); }}>
+                  <Users size={18} strokeWidth={2} />
+                  <span>Manage Users</span>
                 </div>
-                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); navigate('/transactions'); }}>
-                  💳 <span>Transactions</span>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/transactions'); }}>
+                  <Receipt size={18} strokeWidth={2} />
+                  <span>Transactions</span>
                 </div>
-                <div className="ah-nav-dropdown-item" style={{ padding: "10px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px" }} onClick={() => { setOpenMenu(null); setActiveGroup('academic'); setActiveTab('academic'); }}>
-                  📅 <span>Time Table</span>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('academic'); setActiveTab('academic'); }}>
+                  <CalendarClock size={18} strokeWidth={2} />
+                  <span>Time Table</span>
                 </div>
               </div>
             )}
@@ -1548,13 +1578,8 @@ function SuperAdminConsole() {
       </header>
 
       {/* ════════ LEVEL 2 SECONDARY SUB-NAVIGATION BAR ════════ */}
-      <div className="topnav-level2">
-        {activeGroup === 'dashboard' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'pulse' ? 'active' : ''}`} onClick={() => setActiveTab('pulse')}>Overview & KPIs</button>
-          </>
-        )}
-
+      {activeGroup !== 'dashboard' && activeGroup !== 'academic' && (
+        <div className="topnav-level2">
         {activeGroup === 'events' && (
           <>
             <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
@@ -1564,16 +1589,12 @@ function SuperAdminConsole() {
           </>
         )}
 
-        {activeGroup === 'academic' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'academic' ? 'active' : ''}`} onClick={() => setActiveTab('academic')}>Timetables & Classes</button>
-          </>
-        )}
+
 
         {activeGroup === 'users' && (
           <>
             <button className={`topnav-sub-item ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
-            <button className="topnav-sub-item" onClick={() => navigate('/superadmin/host/manage')}>Host Accounts</button>
+            <button className={`topnav-sub-item ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => setActiveTab('admins')}>Host Accounts</button>
           </>
         )}
 
@@ -1587,26 +1608,15 @@ function SuperAdminConsole() {
         {activeGroup === 'platform' && (
           <>
             <button className={`topnav-sub-item ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
-            <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
-            <button className={`topnav-sub-item ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
-            <button className={`topnav-sub-item ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
-          </>
-        )}
-      </div>
-
-      {/* MAIN CONTENT AREA */}
-      <div className="topnav-content-container">
-
-      {activeTab === 'feedback' && (
-        <div style={{ padding: '24px' }}>
-          {/* Feedback UI */}
+              <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
+              <button className={`topnav-sub-item ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
+              <button className={`topnav-sub-item ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
+            </>
+          )}
         </div>
       )}
 
-      {activeTab === 'academic' && (
-        <AcademicManagement />
-      )}
-
+      {/* ════════ DASHBOARD FULL WIDTH PAGE ════════ */}
       {activeTab === 'pulse' && (
         <div className="ah-page">
           {/* Ambient blobs */}
@@ -1723,22 +1733,22 @@ function SuperAdminConsole() {
                   <h3 className="ah-sidebar-title">Transaction Overview</h3>
                   <div className="ah-tx-list">
                     <div className="ah-tx-item">
-                      <div className="ah-tx-label-row">
-                        <div className="ah-tx-dot" style={{background:'#8B5A2B'}} />
+                      <div className="ah-tx-left">
+                        <div className="ah-tx-dot ah-tx-dot--rev" />
                         <span className="ah-tx-label">REVENUE</span>
                       </div>
                       <span className="ah-tx-value">{txOverview.revenue}</span>
                     </div>
                     <div className="ah-tx-item">
-                      <div className="ah-tx-label-row">
-                        <div className="ah-tx-dot" style={{background:'rgba(26,26,26,0.2)'}} />
+                      <div className="ah-tx-left">
+                        <div className="ah-tx-dot ah-tx-dot--exp" />
                         <span className="ah-tx-label">EXPENSES</span>
                       </div>
                       <span className="ah-tx-value">{txOverview.expenses}</span>
                     </div>
                     <div className="ah-tx-item">
-                      <div className="ah-tx-label-row">
-                        <div className="ah-tx-dot" style={{background:'rgba(26,26,26,0.1)'}} />
+                      <div className="ah-tx-left">
+                        <div className="ah-tx-dot ah-tx-dot--net" />
                         <span className="ah-tx-label ah-tx-label--profit">NET PROFIT</span>
                       </div>
                       <span className="ah-tx-value">{txOverview.profit}</span>
@@ -1767,6 +1777,19 @@ function SuperAdminConsole() {
             </div>
           </div>
         </div>
+      )}
+      {/* ════════ PAGE CONTENT ════════ */}
+      {activeTab !== 'pulse' && (
+      <div className="topnav-content-container">
+
+      {activeTab === 'feedback' && (
+        <div style={{ padding: '24px' }}>
+          {/* Feedback UI */}
+        </div>
+      )}
+
+      {activeTab === 'academic' && (
+        <AcademicManagement />
       )}
 
       {activeTab === 'approvals' && (
@@ -1977,10 +2000,11 @@ function SuperAdminConsole() {
         </div>
       )}
 
-      {activeTab === 'users' && (() => {
+      {['users', 'admins'].includes(activeTab) && (() => {
+        const baseList = activeTab === 'admins' ? admins : users;
         // Derive Institute counts dynamically
         const instSummary = {}; // key -> { name, count }
-        users.forEach(u => {
+        baseList.forEach(u => {
           const raw = (u.institute || "Unknown").trim();
           const key = raw.toUpperCase();
           if (!instSummary[key]) {
@@ -1990,7 +2014,7 @@ function SuperAdminConsole() {
         });
 
         // Compute filtered list
-        let filteredUsers = users;
+        let filteredUsers = baseList;
         
         if (userSearchTerm.trim()) {
           const lowerTerm = userSearchTerm.toLowerCase();
@@ -1998,12 +2022,9 @@ function SuperAdminConsole() {
             (u.name && u.name.toLowerCase().includes(lowerTerm)) ||
             (u.email && u.email.toLowerCase().includes(lowerTerm)) ||
             (u.roll_no && u.roll_no.toLowerCase().includes(lowerTerm)) ||
+            (u.phone && u.phone.toLowerCase().includes(lowerTerm)) ||
             (decryptedProfiles[u.id]?.roll_no && decryptedProfiles[u.id].roll_no.toLowerCase().includes(lowerTerm))
           );
-        }
-
-        if (selectedRoleFilter !== "ALL") {
-          filteredUsers = filteredUsers.filter(u => (u.role || "student").toLowerCase() === selectedRoleFilter.toLowerCase());
         }
 
         if (selectedInstFilter !== "ALL") {
@@ -2015,12 +2036,12 @@ function SuperAdminConsole() {
 
         return (
         <div className="admin-users-section">
-          <div className="users-toolbar-glass">
+          <div className="users-toolbar-glass light-pill">
             <div className="users-search-box">
-              <span className="search-icon" style={{ cursor: 'pointer' }} onClick={triggerServerSearch} title="Click to search server">🔍</span>
+              <Search size={18} color="#8a5a44" className="search-icon" style={{ cursor: 'pointer', position: 'absolute', left: '15px' }} onClick={triggerServerSearch} title="Click to search server" />
               <input 
                 type="text" 
-                placeholder="Search... (Press Enter to search server by email/UID)" 
+                placeholder="Search by name, email, or roll" 
                 value={userSearchTerm}
                 onChange={(e) => setUserSearchTerm(e.target.value)}
                 onKeyDown={handleUserSearchKeyPress}
@@ -2029,30 +2050,19 @@ function SuperAdminConsole() {
             
             <select 
               className="users-filter-dropdown" 
-              value={selectedRoleFilter} 
-              onChange={(e) => setSelectedRoleFilter(e.target.value)}
-            >
-              <option value="ALL">All Roles</option>
-              <option value="master">Grand Master</option>
-              <option value="admin">Admin</option>
-              <option value="student">Student</option>
-            </select>
-
-            <select 
-              className="users-filter-dropdown" 
               value={selectedInstFilter} 
               onChange={(e) => setSelectedInstFilter(e.target.value)}
             >
               <option value="ALL">All Institutes</option>
               {Object.entries(instSummary)
-                .sort((a,b) => b[1].count - a[1].count) // sort by count descending
+                .sort((a,b) => b[1].count - a[1].count)
                 .map(([key, data]) => (
                 <option key={key} value={key}>{data.name} ({data.count})</option>
               ))}
             </select>
 
             <button type="button" className="refresh-btn-icon" onClick={fetchUsers} disabled={fetchingUsers} title="Refresh Users">
-              {fetchingUsers ? "..." : "↺"}
+              {fetchingUsers ? "..." : <RotateCw size={18} color="#8a5a44" />}
             </button>
 
             <div className="view-mode-toggles">
@@ -2060,21 +2070,18 @@ function SuperAdminConsole() {
                  className={`view-toggle-btn ${userViewMode === 'grid' ? 'active' : ''}`} 
                  onClick={() => setUserViewMode('grid')}
                >
-                 🔲
+                 <LayoutGrid size={18} />
                </button>
                <button 
                  className={`view-toggle-btn ${userViewMode === 'list' ? 'active' : ''}`} 
                  onClick={() => setUserViewMode('list')}
                >
-                 📄
+                 <List size={18} />
                </button>
             </div>
 
             <button type="button" className="add-user-btn" onClick={() => setShowCreateModal(true)}>
-              <span className="icon">👤</span> Add User
-            </button>
-            <button type="button" className="add-user-btn" onClick={handleExportCounts} style={{ background: 'rgba(34, 197, 94, 0.2)', border: '1px solid rgba(34, 197, 94, 0.5)' }}>
-              <span className="icon">📊</span> Export CSV
+              <UserPlus size={18} /> Add User
             </button>
           </div>
 
@@ -2118,6 +2125,7 @@ function SuperAdminConsole() {
                         <td>
                           <span className={`role-badge ${u.role?.toLowerCase()}`}>
                             {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
+                             u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
                              u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
                           </span>
                         </td>
@@ -2339,9 +2347,9 @@ function SuperAdminConsole() {
                                     <button 
                                       className={`admin-action-btn ${u.role === 'admin' ? 'demote' : 'promote'}`}
                                       onClick={() => toggleRole(u)}
-                                      disabled={loading || u.role === 'master'}
+                                      disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid}
                                     >
-                                      {u.role === 'master' ? 'Locked' : u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
+                                      {u.role === 'master' || u.role === 'superadmin' ? 'Locked' : u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
                                     </button>
                                     <button 
                                       className={`admin-action-btn ban ${u.banned ? 'unban' : ''}`}
@@ -2400,6 +2408,7 @@ function SuperAdminConsole() {
                           <span className="ugc-email">{u.email}</span>
                           <span className={`role-badge ${u.role?.toLowerCase()}`} style={{marginTop: '4px'}}>
                             {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
+                             u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
                              u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
                           </span>
                         </div>
@@ -2425,29 +2434,51 @@ function SuperAdminConsole() {
                       </div>
 
                       <div className="ugc-actions">
-                        <button className="ugc-btn view" onClick={() => handleViewProfile(u)} title="Fetch Secure Data">
-                          👁️
-                        </button>
-                        <button className="ugc-btn edit" onClick={() => {
-                          handleViewProfile(u);
-                          setUserViewMode('list');
-                        }} title="Edit Profile">
-                          ✏️
-                        </button>
-                        <button 
-                          className="ugc-btn promote" 
-                          onClick={() => toggleRole(u)} 
-                          disabled={loading || u.role === 'master'} 
-                          title="Toggle Admin"
-                        >
-                          {u.role === 'admin' ? '🔽' : '⬆️'}
-                        </button>
-                        <button className="ugc-btn ban" title="Suspend/Flag">
-                          🚩
-                        </button>
-                        <button className="ugc-btn delete" title="Delete User">
-                          🗑️
-                        </button>
+                        {u.role === 'master' ? (
+                          <>
+                            <button className="ugc-btn view" onClick={() => handleViewProfile(u)} title="View Activity">
+                              <Eye size={18} color="#55443d" />
+                            </button>
+                            <button className="ugc-btn edit" onClick={() => {
+                              handleViewProfile(u);
+                              setUserViewMode('list');
+                            }} title="Edit Profile">
+                              <Pencil size={18} color="#8a5a44" />
+                            </button>
+                            <button className="ugc-btn master-badge" disabled title="Master Admin">
+                              <ShieldOff size={18} color="#8a5a44" strokeWidth={2} style={{marginRight: '6px'}}/> -Master
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button className="ugc-btn view" onClick={() => handleViewProfile(u)} title="View Activity">
+                              <Eye size={18} color="#55443d" />
+                            </button>
+                            <button className="ugc-btn edit" onClick={() => {
+                              handleViewProfile(u);
+                              setUserViewMode('list');
+                            }} title="Edit Profile">
+                              <Pencil size={18} color="#8a5a44" />
+                            </button>
+                            <button 
+                              className="ugc-btn promote" 
+                              onClick={() => toggleRole(u)} 
+                              disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
+                              title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
+                            >
+                              {u.role === 'admin' ? <ArrowDown size={18} color="#ef4444" /> : <ArrowUp size={18} color="#22c55e" />}
+                            </button>
+                            <button className="ugc-btn warn" title="Send Warning">
+                              <Flag size={18} color="#f97316" />
+                            </button>
+                            <button className="ugc-btn ban" onClick={() => handleBanUser(u)} title={u.banned ? "Unblock User" : "Block User"}>
+                              <Ban size={18} color="#ef4444" />
+                            </button>
+                            <button className="ugc-btn delete" onClick={() => handleDeleteUser(u)} title="Delete User">
+                              <Trash2 size={18} color="#ef4444" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))
@@ -3006,7 +3037,8 @@ function SuperAdminConsole() {
         document.body
       )}
 
-        </div> {/* End topnav-content-container */}
+        </div>
+      )}
       {/* ════════ QR SCANNER MODAL ════════ */}
       {showQRScanner && createPortal(
         <div className="ah-qr-overlay" onClick={(e) => { if (e.target === e.currentTarget) stopQRScanner(); }}>

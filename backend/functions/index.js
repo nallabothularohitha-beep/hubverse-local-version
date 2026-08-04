@@ -73,6 +73,7 @@ exports.createInstitute = institutes.createInstitute;
 
 const users = require("./lib/admin_services/users");
 exports.listUsers = users.listUsers;
+exports.getAdminUserRegistry = users.getAdminUserRegistry;
 exports.updateUserRole = users.updateUserRole;
 
 const timetable = require("./lib/admin_services/timetable");
@@ -86,6 +87,8 @@ exports.archiveTimetable = timetable.archiveTimetable;
 exports.listTimetables = timetable.listTimetables;
 exports.getTimetable = timetable.getTimetable;
 exports.getFacultyByClass = timetable.getFacultyByClass;
+exports.getAcademicConfig = timetable.getAcademicConfig;
+exports.updateAcademicConfig = timetable.updateAcademicConfig;
 
 const eventsApproval = require("./lib/admin_services/events_approval");
 exports.notifyOnEventRequest = eventsApproval.notifyOnEventRequest;

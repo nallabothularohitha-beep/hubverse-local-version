@@ -1,5 +1,5 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { db, checkIsAdmin, enrichUserProfile } = require("../helpers");
+const { db, checkIsAdmin, enrichUserProfile, DataCipher } = require("../helpers");
 const { logAuditEvent } = require("./audit");
 
 /**
@@ -15,8 +15,28 @@ exports.listUsers = onCall({ cors: true }, async (request) => {
   let query = db.collection("users").orderBy("created_at", "desc");
   
   if (role && role !== "ALL") {
-    // Requires composite index: role ASC, created_at DESC
     query = db.collection("users").where("role", "==", role).orderBy("created_at", "desc");
+  }
+
+  // College isolation for SUPERADMIN
+  const callerDoc = await db.collection("users").doc(request.auth.uid).get();
+  const callerData = callerDoc.data() || {};
+  const callerRole = (callerData.role || "").toUpperCase();
+  
+  if (callerRole === "SUPERADMIN") {
+    const getInstitute = (u) => {
+      const val = u.institute || u.institute_name || u.university || u.college || "";
+      const dec = DataCipher.decrypt(val) || val;
+      return dec.trim().toUpperCase();
+    };
+    const callerInst = getInstitute(callerData);
+    if (!callerInst) {
+      // If superadmin has no institute, they see no users
+      return [];
+    }
+    // We can filter in memory or via query if we had an index, but assuming no composite index for institute + created_at
+    // we'll fetch more and filter in memory if needed, or better just use the query if index exists.
+    // For now, let's filter after fetching to avoid requiring a new composite index right this moment.
   }
 
   if (startAfter) {
@@ -26,14 +46,90 @@ exports.listUsers = onCall({ cors: true }, async (request) => {
     }
   }
 
-  query = query.limit(limit);
+  query = query.limit(limit * (callerRole === "SUPERADMIN" ? 5 : 1)); // Fetch more if filtering locally
   const snapshot = await query.get();
 
-  const users = await Promise.all(
+  let users = await Promise.all(
     snapshot.docs.map(doc => enrichUserProfile(doc.id, doc.data()))
   );
 
+  // Apply college isolation filter locally for SUPERADMIN
+  if (callerRole === "SUPERADMIN") {
+    const getInstitute = (u) => {
+      const val = u.institute || u.institute_name || u.university || u.college || "";
+      const dec = DataCipher.decrypt(val) || val;
+      return dec.trim().toUpperCase();
+    };
+    const callerInst = getInstitute(callerData);
+    users = users.filter(u => getInstitute(u) === callerInst);
+    users = users.slice(0, limit);
+  }
+
   return users;
+});
+
+/**
+ * Strict Backend Authorization for Super Admin Console Tabs
+ */
+exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Auth required.");
+  
+  const callerDoc = await db.collection("users").doc(request.auth.uid).get();
+  const callerData = callerDoc.data() || {};
+  const callerRole = (callerData.role || "").toUpperCase();
+  
+  // Only SUPERADMIN or MASTER can use this admin endpoint
+  if (callerRole !== "SUPERADMIN" && callerRole !== "MASTER") {
+    throw new HttpsError("permission-denied", "Unauthorized access.");
+  }
+  
+  const { targetRole } = request.data; // Expected: "student" or "admin"
+  if (!targetRole) {
+    throw new HttpsError("invalid-argument", "targetRole is required.");
+  }
+
+  const getInstitute = (u) => {
+    const val = u.institute || u.institute_name || u.university || u.college || "";
+    const dec = DataCipher.decrypt(val) || val;
+    return dec.trim().toUpperCase();
+  };
+  const callerInst = getInstitute(callerData);
+
+  if (callerRole === "SUPERADMIN" && !callerInst) {
+    return []; // Cannot filter if we don't know their institute
+  }
+
+  let rolesToQuery = [targetRole.toLowerCase(), targetRole.toUpperCase()];
+  if (targetRole.toLowerCase() === 'student' || targetRole.toLowerCase() === 'user') {
+    rolesToQuery = ["student", "user", "USER", "Student"];
+  } else if (targetRole.toLowerCase() === 'admin' || targetRole.toLowerCase() === 'host') {
+    rolesToQuery = ["admin", "ADMIN", "host", "HOST", "Admin"];
+  }
+
+  // Fetch ordered by created_at and filter in memory to avoid composite index errors
+  let query = db.collection("users").orderBy("created_at", "desc").limit(1000);
+  const snapshot = await query.get();
+  
+  let results = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+  // Filter by role
+  results = results.filter(u => {
+    const r = u.role || "user";
+    return rolesToQuery.includes(r);
+  });
+
+  // Enforce college isolation for SUPERADMIN
+  if (callerRole === "SUPERADMIN") {
+    results = results.filter(u => getInstitute(u) === callerInst);
+  }
+
+  // Double check strict filtering out of Masters/SuperAdmins
+  results = results.filter(u => {
+    const r = (u.role || "").toUpperCase();
+    return r !== "SUPERADMIN" && r !== "MASTER";
+  });
+
+  return results;
 });
 
 /**
@@ -58,20 +154,38 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
 
   const targetData = targetDoc.data() || {};
   
-  // Organization enforcement for SUPERADMIN
+  const oldRole = (targetData.role || "USER").toUpperCase();
+  const requestedRole = newRole.toLowerCase() === "admin" ? "admin" : "USER";
+
+  if (uid === request.auth.uid) {
+    throw new HttpsError("permission-denied", "You cannot modify your own role.");
+  }
+  
+  // Organization and Rank enforcement for SUPERADMIN
   if (callerRole === "SUPERADMIN") {
-    const getInstitute = (u) => (u.institute || u.institute_name || u.university || u.college || "").trim().toUpperCase();
+    const getInstitute = (u) => {
+      const val = u.institute || u.institute_name || u.university || u.college || "";
+      const dec = DataCipher.decrypt(val) || val;
+      return dec.trim().toUpperCase();
+    };
     const callerInst = getInstitute(callerData);
     const targetInst = getInstitute(targetData);
     
     if (!callerInst || callerInst !== targetInst) {
       throw new HttpsError("permission-denied", "Super Admins can only change roles of users within their own organization.");
     }
+
+    if (oldRole === "MASTER" || oldRole === "SUPERADMIN") {
+      throw new HttpsError("permission-denied", "Super Admins cannot modify MASTER or SUPERADMIN accounts.");
+    }
   }
 
-  const oldRole = targetData.role || "USER";
+  // Prevent duplicate roles
+  if ((targetData.role || "USER").toLowerCase() === requestedRole.toLowerCase()) {
+    throw new HttpsError("already-exists", "User already has this role.");
+  }
 
-  await db.collection("users").doc(uid).update({ role: newRole });
+  await db.collection("users").doc(uid).update({ role: requestedRole });
 
   await logAuditEvent(
     "ROLE_UPDATED",

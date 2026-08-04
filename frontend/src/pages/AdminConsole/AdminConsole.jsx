@@ -246,7 +246,35 @@ function AdminConsole() {
     if (activeTab === 'users' && users.length === 0) fetchUsers();
     if (activeTab === 'institutes' && institutes.length === 0) fetchInstitutes();
     if (activeTab === 'analytics' && analyticsData.registrationTrend.length === 0) fetchAnalytics();
-    if (activeTab === 'events' && allEvents.length === 0) fetchAllEvents();
+  }, [activeTab]);
+
+  useEffect(() => {
+    let unsubE = () => {};
+    let unsubF = () => {};
+
+    if (activeTab === 'events') {
+      setFetchingEvents(true);
+      let eList = [];
+      let fList = [];
+      let eLoaded = false;
+      let fLoaded = false;
+
+      unsubE = onSnapshot(collection(db, "events"), (snapE) => {
+        eList = snapE.docs.map(d => ({ id: d.id, ...d.data(), type: 'event' }));
+        eLoaded = true;
+        if (fLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
+      });
+      unsubF = onSnapshot(collection(db, "fests"), (snapF) => {
+        fList = snapF.docs.map(d => ({ id: d.id, ...d.data(), type: 'fest' }));
+        fLoaded = true;
+        if (eLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
+      });
+    }
+
+    return () => {
+      unsubE();
+      unsubF();
+    };
   }, [activeTab]);
 
   useEffect(() => {
