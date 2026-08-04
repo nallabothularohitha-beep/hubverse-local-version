@@ -8,8 +8,7 @@ import CampusPulseSection from "../../components/CampusPulseSection/CampusPulseS
 import StatsSection from "../../components/StatsSection/StatsSection";
 import { HeroCarouselSkeleton, EventCardSkeleton } from "../../components/Skeletons/HighFidelitySkeletons";
 import Footer from "../../components/Footer/Footer";
-import { db } from "../../config/firebase";
-import { collection, query, getDocs, limit, doc, getDoc, updateDoc } from "firebase/firestore";
+import api from "../../services/api";
 import "./Home.css";
 
 import { useAuth } from "../../context/AuthContext";
@@ -23,29 +22,10 @@ function Home() {
   const { user, userData } = useAuth();
   const [showIdentity, setShowIdentity] = useState(false);
   
-  // 💓 EXPLORER HEARTBEAT: Track last seen (Smart Frequency: Max 1 write per hour)
+  // Heartbeat tracker for session
   useEffect(() => {
     if (user && user.uid) {
-      const updateHeartbeat = async () => {
-        try {
-          const LAST_HEARTBEAT_KEY = `hubverse_heartbeat_${user.uid}`;
-          const lastUpdate = sessionStorage.getItem(LAST_HEARTBEAT_KEY);
-          const now = Date.now();
-
-          // Only update if no heartbeat this session OR more than 1 hour ago
-          if (!lastUpdate || (now - parseInt(lastUpdate)) > 3600000) {
-            const userRef = doc(db, "users", user.uid);
-            await updateDoc(userRef, {
-              last_seen: new Date()
-            });
-            sessionStorage.setItem(LAST_HEARTBEAT_KEY, now.toString());
-            console.log("💓 Heartbeat Synced to Cloud.");
-          }
-        } catch (e) {
-          console.warn("Heartbeat failed:", e);
-        }
-      };
-      updateHeartbeat();
+      sessionStorage.setItem(`hubverse_heartbeat_${user.uid}`, Date.now().toString());
     }
   }, [user]);
 
@@ -66,46 +46,18 @@ function Home() {
           return;
         }
 
-        console.log("DEBUG: Fetching Home Data from network...");
-        const eventsRef = collection(db, "events");
-
-        // 2. Fetch User Profile for Vibe Matching & Audience Filtering
-        let userVibe = "";
-        let userProfileForCheck = null;
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
-          try {
-            const user = JSON.parse(storedUser);
-            userProfileForCheck = user;
-            const uid = user.uid || user.id;
-            if (uid) {
-              const userDoc = await getDoc(doc(db, "users", uid));
-              if (userDoc.exists()) {
-                const data = userDoc.data();
-                userProfileForCheck = { ...userProfileForCheck, ...data };
-                userVibe = `${data.designation || ""} ${data.bio || ""} ${data.interests?.join(" ") || ""}`.toLowerCase();
-              }
-            }
-          } catch (e) {
-            console.warn("User vibe fetch failed:", e);
-          }
-        }
-
-        // 3. Fetch Events (Inclusive discovery)
-        const q = query(eventsRef, limit(25));
-        const querySnapshot = await getDocs(q);
-        const now = new Date();
-        const allEvents = querySnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-          is_active: doc.data().is_active === true || doc.data().visibility === 'public',
-          start_time: doc.data().start_time || (doc.data().startDate && doc.data().startTime ? `${doc.data().startDate} ${doc.data().startTime}` : null),
-          title: doc.data().title || doc.data().name || "Untitled Event"
+        console.log("DEBUG: Fetching Home Data from Express SQLite backend...");
+        const apiEvents = await api.get('/events');
+        const visibleEvents = apiEvents.map(e => ({
+          id: e.id,
+          ...e,
+          is_active: e.status === 'published',
+          start_time: e.date ? `${e.date} 09:00` : null,
+          title: e.title || "Untitled Event"
         }));
 
-        const visibleEvents = allEvents.filter(e => isEventVisibleToUser(e, userProfileForCheck));
-
         // 4. Ranking and Curating...
+        const now = new Date();
         const upcoming = visibleEvents.filter(e => {
           if (!e.is_active) return false;
           const start = e.start_time ? new Date(e.start_time) : null;
@@ -159,7 +111,7 @@ function Home() {
           featuredEvents: finalFeaturedEvents,
           buzzingEvents,
           curatedEvents,
-          stats: { totalEvents: allEvents.length + 50, totalRegistrations: "2.5K+", activeUsers: "1.2K+" }
+          stats: { totalEvents: visibleEvents.length + 50, totalRegistrations: "2.5K+", activeUsers: "1.2K+" }
         };
 
         setHomeData(newHomeData);

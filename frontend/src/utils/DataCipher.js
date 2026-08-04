@@ -16,8 +16,7 @@ class DataCipher {
         if (this._cache.has(tokenStr)) return this._cache.get(tokenStr);
 
         // 🛡️ LOCAL DECRYPT (v2-XOR): Standard Hubverse Scramble
-        // If it doesn't contain colons after the prefix, it's a local XOR
-        if (tokenStr.startsWith("v2:") && !tokenStr.substring(3).includes(":")) {
+        if (tokenStr.startsWith("v2:")) {
             const decrypted = this.localDecrypt(tokenStr);
             this._cache.set(tokenStr, decrypted);
             return decrypted;

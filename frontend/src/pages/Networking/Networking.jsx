@@ -5,11 +5,9 @@ import SpeakerCard from "../../components/Networking/SpeakerCard.jsx";
 import OtherMemberCard from "../../components/Networking/OtherMemberCard.jsx";
 import RequestCard from "../../components/Networking/RequestCard.jsx";
 import { SpeakerCardSkeleton, MemberCardSkeleton } from "../../components/Skeletons/HighFidelitySkeletons";
-import { db, auth } from "../../config/firebase";
-import { collection, query, where, getDocs, getDoc, doc, updateDoc, setDoc, serverTimestamp, or, onSnapshot } from "firebase/firestore";
+import api from "../../services/api";
 import DataCipher from "../../utils/DataCipher";
 import IdentityService from "../../services/IdentityService";
-import { limit, startAfter, orderBy } from "firebase/firestore";
 import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -35,17 +33,13 @@ function Networking() {
   const baseUrl = import.meta.env.VITE_API_URL || "";
   
   const containerRef = useRef(null);
-  const prevCountRef = useRef(0); // tracks user count before load-more
+  const prevCountRef = useRef(0);
 
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  // ─── CINEMATIC SCROLL LAYER ──────────────────────────────────────────────
-  // ready = data has loaded and cards are in the DOM
   const scrollReady = !loading && networkUsers.length > 0;
   useNetworkingScrollFX(containerRef, scrollReady, activeTab);
-  // ─────────────────────────────────────────────────────────────────────────
 
-  // Search Debouncing (Turbo Economy Mode)
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
@@ -53,13 +47,10 @@ function Networking() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // 🧠 INTELLIGENT MATCH SYSTEM (Backend Logic)
   const calculateMatchScore = (me, other) => {
     let score = 0;
-    // --- QUALITY FIRST BOOSTS ---
-    if (other?.email && other.email.includes("@")) score += 50; // Reachable Profile
-    if (other?.last_platform === "Web") score += 30;           // Active User
-    
+    if (other?.email && other.email.includes("@")) score += 50;
+    if (other?.last_platform === "Web") score += 30;
     if (me?.branch === other?.branch) score += 30;
     if (me?.year === other?.year) score += 20;
     
@@ -67,177 +58,35 @@ function Networking() {
       (other?.skills || []).includes(s)
     );
     score += commonSkills.length * 15;
-    
     return score;
   };
 
-  // Fetch Explore Users
-  const fetchExplore = useCallback(async (isLoadMore = false) => {
+  const fetchExplore = useCallback(async () => {
     if (activeTab !== 'explore') return;
-    const cacheKey = "discovery_cache_v5";
-    const cacheTimeKey = "discovery_cache_time_v5";
-
-    if (isLoadMore) {
-      setLoadingMore(true);
-    } else {
-      setLoading(true);
-      // ANTI-FLICKER: Don't clear users if searching, only if changing category
-      if (!debouncedSearch) {
-        setNetworkUsers([]);
-      }
-      setLastVisible(null);
-      setHasMore(true);
-
-      // Check Cache for Initial Load
-      if (!debouncedSearch && activeFilter === 'all') {
-        console.log("📡 DISCOVERY: Initializing Fresh Pulse (Cache v5)...");
-        const cache = localStorage.getItem(cacheKey);
-        const cacheTime = localStorage.getItem(cacheTimeKey);
-        if (cache && cacheTime && (Date.now() - parseInt(cacheTime) < 30 * 60 * 1000)) {
-          setNetworkUsers(JSON.parse(cache));
-          setLoading(false);
-          return;
-        }
-      }
-    }
-
-    const fetchUsers = async () => {
-      // Economy Batching: 20 for discovery (requested), 100 for deep-scan search
-      const batchSize = debouncedSearch ? 100 : 20;
-      let constraints = [limit(batchSize)];
-      
-      // Removed orderBy("roll_no") because encrypted strings cannot be sorted meaningfully 
-      // and it excludes users who haven't set a roll number yet.
-
-      if (isLoadMore && lastVisible) constraints.push(startAfter(lastVisible));
-      
-      let q = query(collection(db, "users"), ...constraints);
-      return getDocs(q);
-    };
-
+    setLoading(true);
     try {
-      const snapshot = await fetchUsers();
-      const allDocs = snapshot.docs;
+      const data = await api.get('/users');
+      const usersList = Array.isArray(data) ? data : [];
+      let filtered = usersList;
 
-      const currentBatchSize = debouncedSearch ? 100 : 20;
-      if (allDocs.length > 0) {
-        setLastVisible(allDocs[allDocs.length - 1]);
-        setHasMore(allDocs.length >= currentBatchSize);
-      } else {
-        setHasMore(false);
-      }
-
-      const decryptedRawUsers = await Promise.all(allDocs.map(async doc => {
-        const data = doc.data();
-        let rawName = await DataCipher.decrypt(data.name);
-        if (!rawName) rawName = data.name || "";
-        
-        const cleanName = (typeof rawName === 'string') 
-          ? rawName.replace(/^[a-z0-9]{10}\s+/i, "").trim()
-          : String(rawName || "");
-
-        const rawRole = (data.role || "student").toLowerCase();
-
-        const [decryptedPic, decryptedGPic, decryptedRoll, decryptedBranch, decryptedYear] = await Promise.all([
-          DataCipher.decrypt(data.picture),
-          DataCipher.decrypt(data.google_picture),
-          DataCipher.decrypt(data.roll_no),
-          DataCipher.decrypt(data.branch),
-          DataCipher.decrypt(data.year)
-        ]);
-
-        return { 
-          id: doc.id, 
-          ...data,
-          role: rawRole,
-          picture: decryptedPic,
-          google_picture: decryptedGPic,
-          roll_no: decryptedRoll,
-          name: cleanName,
-          branch: decryptedBranch || data.branch,
-          year: decryptedYear || data.year
-        };
-      }));
-
-      const filteredUsers = decryptedRawUsers.filter(u => u.name && u.name.trim() !== "" && u.email); // 🧹 GHOST FILTER
-
-      // 🧠 SEARCH OPTIMIZATION: Filter first, enrich later
-      let usersToEnrich = filteredUsers;
       if (debouncedSearch) {
-        const s = debouncedSearch.toLowerCase();
-        usersToEnrich = filteredUsers.filter(u => 
-          (u.name && u.name.toLowerCase().includes(s)) || 
-          (u.branch && u.branch.toLowerCase().includes(s))
+        const lower = debouncedSearch.toLowerCase();
+        filtered = filtered.filter(u =>
+          u.name?.toLowerCase().includes(lower) ||
+          u.email?.toLowerCase().includes(lower) ||
+          u.college?.toLowerCase().includes(lower) ||
+          u.branch?.toLowerCase().includes(lower)
         );
       }
 
-      // Only enrich the final matched candidates (max 20 to keep it fast)
-      const enrichedUsers = await IdentityService.getDetailsBatch(usersToEnrich.slice(0, 20));
-      console.log(`📡 RAW FETCH: Found ${enrichedUsers.length} matches.`);
-      
-      const finalUsers = enrichedUsers
-        .map(u => {
-          const rawPic = (u.picture && u.picture.trim() !== "" && !u.picture.includes('profile_network_profilr.svg')) ? u.picture : null;
-          const googlePic = (u.google_picture && u.google_picture.trim() !== "" && !u.google_picture.includes('profile_network_profilr.svg')) ? u.google_picture : null;
-          const avatar = rawPic || googlePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name)}&background=random&color=fff&bold=true`;
-          const type = rawPic ? "UPLOAD" : (googlePic ? "GOOGLE" : "INITIALS");
-
-          return { ...u, avatar, photoType: type };
-        })
-        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-
-      const storedUser = localStorage.getItem("user");
-      const currentUserData = storedUser ? JSON.parse(storedUser) : null;
-      const myId = currentUserData?.uid || currentUserData?.id;
-      const myIds = [myId, currentUserData?.roll_no].filter(Boolean);
-      let processedUsers = finalUsers.filter(u => !myIds.includes(u.id) && !myIds.includes(u.roll_no));
-      
-      const me = currentUserData;
-      processedUsers = processedUsers.map(u => {
-        const score = calculateMatchScore(me, u);
-        return {
-          ...u,
-          matchScore: score,
-          badge: score > 50 ? "🔥 Strong Match" : u.badge
-        };
-      }).sort((a, b) => b.matchScore - a.matchScore);
-
-      if (activeFilter !== 'all') {
-        processedUsers = processedUsers.filter(u => {
-          const r = u.role?.toLowerCase();
-          if (activeFilter === 'student') return r === 'user' || r === 'student';
-          return r === activeFilter;
-        });
-      }
-
-
-      if (isLoadMore) {
-        setNetworkUsers(prev => {
-          // Global Deduplication: Only add users not already in the list
-          const existingIds = new Set(prev.map(u => u.id));
-          const newUniqueUsers = processedUsers.filter(u => !existingIds.has(u.id));
-          
-          prevCountRef.current = prev.length;
-          const combined = [...prev, ...newUniqueUsers];
-          
-          // Re-sort to maintain match score order
-          return combined.sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0));
-        });
-      } else {
-        setNetworkUsers(processedUsers);
-        if (!debouncedSearch && activeFilter === 'all') {
-          console.log("📡 DISCOVERY: Anchoring Fresh Data (Cache v5)...");
-          localStorage.setItem(cacheKey, JSON.stringify(processedUsers));
-          localStorage.setItem(cacheTimeKey, Date.now().toString());
-        }
-      }
-    } catch (error) {
-      console.error("Discovery Engine Failure:", error);
+      setNetworkUsers(filtered);
+    } catch (err) {
+      console.error("Fetch explore users error:", err);
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeTab, activeFilter, debouncedSearch, lastVisible]);
+  }, [activeTab, debouncedSearch]);
 
   // 🛰️ SOCIAL STATUS MAPPER
   const getConnectionStatus = useCallback((targetUserId) => {
@@ -268,175 +117,70 @@ function Networking() {
     return () => clearTimeout(timer);
   }, [networkUsers.length]);
 
-  // MASTER SOCIAL STREAM (Reactive Pulse v8 - Deep Resolve)
+  // FETCH CONNECTIONS FROM SQLITE BACKEND
+  const fetchConnections = useCallback(async () => {
+    try {
+      const storedUser = localStorage.getItem('user');
+      const currentUser = storedUser ? JSON.parse(storedUser) : null;
+      const myUid = currentUser?.uid || currentUser?.id;
+
+      const data = await api.get('/connections/my');
+      const list = Array.isArray(data) ? data : [];
+
+      const accepted = list.filter(c => c.status === 'accepted').map(c => ({
+        id: c.sender_id === myUid ? c.receiver_id : c.sender_id,
+        name: c.sender_id === myUid ? c.receiver_name : c.sender_name,
+        email: c.sender_id === myUid ? c.receiver_email : c.sender_email,
+        college: c.sender_id === myUid ? c.receiver_college : c.sender_college,
+        avatar: c.sender_id === myUid ? c.receiver_avatar : c.sender_avatar
+      }));
+
+      const incoming = list.filter(c => c.status === 'pending' && c.receiver_id === myUid).map(c => ({
+        id: c.sender_id,
+        conn_id: c.id,
+        name: c.sender_name,
+        email: c.sender_email,
+        college: c.sender_college,
+        avatar: c.sender_avatar
+      }));
+
+      const outgoing = list.filter(c => c.status === 'pending' && c.sender_id === myUid).map(c => ({
+        id: c.receiver_id,
+        conn_id: c.id,
+        name: c.receiver_name,
+        email: c.receiver_email,
+        college: c.receiver_college,
+        avatar: c.receiver_avatar
+      }));
+
+      setMyConnections(accepted);
+      setRequests({ incoming, outgoing });
+    } catch (err) {
+      console.warn("Connections fetch warning:", err.message);
+    }
+  }, []);
+
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const currentUser = storedUser ? JSON.parse(storedUser) : null;
-    const myId = currentUser?.uid || currentUser?.id;
-    if (!myId) return;
-
-    console.log("📡 NETWORKING PULSE: Initializing deep-resolve social stream...");
-
-    const socialQuery = query(
-      collection(db, "connections"), 
-      or(where("senderId", "==", myId), where("receiverId", "==", myId))
-    );
-    
-    const unsubSocial = onSnapshot(socialQuery, async (snap) => {
-      try {
-        const allDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        
-        const fetchUserWithCache = async (targetId) => {
-          const cacheKey = `hub_net_user_${targetId}`;
-          const cached = sessionStorage.getItem(cacheKey);
-          if (cached) return JSON.parse(cached);
-          
-          const s = await getDoc(doc(db, "users", targetId));
-          if (s.exists()) {
-            const payload = { id: s.id, ...s.data() };
-            sessionStorage.setItem(cacheKey, JSON.stringify(payload));
-            return payload;
-          }
-          return null;
-        };
-
-        const resolveList = async (docs, idKey) => {
-          const ids = docs.map(d => d[idKey]);
-          if (ids.length === 0) return [];
-          const resolved = await Promise.all(ids.map(id => fetchUserWithCache(id)));
-          
-          return Promise.all(resolved.filter(Boolean).map(async data => {
-            let rawName = await DataCipher.decrypt(data?.name);
-            if (!rawName) rawName = data?.name || "Community Member";
-            
-            const cleanName = (typeof rawName === 'string')
-              ? rawName.replace(/^[a-z0-9]{10}\s+/i, "").trim()
-              : String(rawName || "");
-
-            const [decryptedEmail, decryptedBranch] = await Promise.all([
-              DataCipher.decrypt(data?.email),
-              DataCipher.decrypt(data?.branch)
-            ]);
-
-            return {
-              ...data,
-              id: data.id,
-              name: cleanName,
-              email: decryptedEmail || data?.email,
-              branch: decryptedBranch || data?.branch,
-              avatar: (data?.picture && data.picture.trim() !== "" && !data.picture.includes('svg')) 
-                ? data.picture 
-                : (data?.google_picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=random&color=fff`)
-            };
-          }));
-        };
-
-        const acceptedDocs = allDocs.filter(d => d.status === 'accepted');
-        const pendingDocs = allDocs.filter(d => d.status === 'pending');
-
-        const myConnsResolved = await Promise.all(acceptedDocs.map(d => fetchUserWithCache(d.senderId === myId ? d.receiverId : d.senderId)));
-        
-        const myConnsProcessed = await Promise.all(myConnsResolved.filter(Boolean).map(async data => {
-          let rawName = await DataCipher.decrypt(data?.name);
-          if (!rawName) rawName = data?.name || "Member";
-          
-          const cleanName = (typeof rawName === 'string')
-            ? rawName.replace(/^[a-z0-9]{10}\s+/i, "").trim()
-            : String(rawName || "");
-
-          const decryptedEmail = await DataCipher.decrypt(data?.email);
-
-          return {
-            ...data,
-            name: cleanName,
-            email: decryptedEmail || data?.email,
-            avatar: (data?.picture && data.picture.trim() !== "" && !data.picture.includes('svg')) ? data.picture : (data?.google_picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(cleanName)}&background=random`)
-          };
-        }));
-
-        setMyConnections(myConnsProcessed);
-
-        const incoming = await resolveList(pendingDocs.filter(d => d.receiverId === myId), 'senderId');
-        const outgoing = await resolveList(pendingDocs.filter(d => d.senderId === myId), 'receiverId');
-        
-        setRequests({ incoming, outgoing });
-      } catch (err) {
-        console.error("Networking Pulse Error:", err);
-      }
-    });
-
-    return () => unsubSocial();
-  }, [activeTab]);
+    fetchConnections();
+  }, [fetchConnections]);
 
   const handleConnect = useThrottle(async (receiverId) => {
-    const storedUser = localStorage.getItem('user');
-    if (!storedUser) return alert("Please login to connect!");
-    
-    const currentUser = JSON.parse(storedUser);
-    const senderId = currentUser.uid || currentUser.id;
-
     try {
-      const sortedIds = [senderId, receiverId].sort();
-      const docId = `${sortedIds[0]}_${sortedIds[1]}`;
-      
-      const connRef = doc(db, "connections", docId);
-      const connSnap = await getDoc(connRef);
-
-      if (connSnap.exists()) {
-        alert(`Status: ${connSnap.data().status}`);
-        return;
-      }
-
-      const targetUser = networkUsers.find(u => u.id === receiverId);
-      if (targetUser) {
-        setRequests(prev => ({
-          ...prev,
-          outgoing: [...prev.outgoing, targetUser]
-        }));
-      }
-
-      await setDoc(connRef, {
-        senderId,
-        receiverId,
-        status: 'pending',
-        timestamp: serverTimestamp()
-      });
-      console.log("DEBUG: Connection synced to cloud.");
+      await api.post('/connections/connect', { receiver_id: receiverId });
+      fetchConnections();
     } catch (err) {
-      console.error("Cloud connect error:", err);
-      setRequests(prev => ({
-        ...prev,
-        outgoing: prev.outgoing.filter(u => u.id !== receiverId)
-      }));
-      alert("Failed to send request. Checking connection...");
+      console.error("Connect error:", err);
     }
-  }, 2000);
+  }, 1000);
 
-  const handleRespond = useThrottle(async (receiverId, action) => {
-    const storedUser = localStorage.getItem('user');
-    const currentUser = JSON.parse(storedUser);
-    const myId = currentUser.uid || currentUser.id;
-
+  const handleRespond = useThrottle(async (connectionId, action) => {
     try {
-      const sortedIds = [myId, receiverId].sort();
-      const docId = `${sortedIds[0]}_${sortedIds[1]}`;
-      
-      setRequests(prev => ({
-        ...prev,
-        incoming: prev.incoming.filter(u => u.id !== receiverId)
-      }));
-
-      const connRef = doc(db, "connections", docId);
-      await updateDoc(connRef, {
-        status: action,
-        updatedAt: serverTimestamp()
-      });
-      console.log(`DEBUG: Request ${action} synced to cloud.`);
+      await api.put(`/connections/${connectionId}`, { status: action });
+      fetchConnections();
     } catch (err) {
-      console.error("Cloud respond error:", err);
-      alert("Failed to update status. Please try again.");
+      console.error("Respond connection error:", err);
     }
-  }, 2000);
+  }, 1000);
 
   // 🧠 AI PRIORITY SORTING FOR REQUESTS
   const getPriorityScore = (user) => {

@@ -8,8 +8,7 @@ import AuthLayout from "./AuthLayout";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
-import { auth, googleProvider, db } from "../../config/firebase";
-import { signInWithPopup } from "firebase/auth";
+import { triggerGoogleAuth } from "../../utils/googleAuth";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
 import { doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
@@ -148,31 +147,10 @@ const Register = () => {
     if (password !== confirm) return setError("Passwords do not match");
     try {
       setLoading(true);
-      // 1. Try to Create the Auth User
       const { user } = await AuthService.register(email, password, name);
-      
-      // 2. Trigger the Secure OTP via Cloud Bridge
-      await AuthService.sendOTP(email, name);
-      
-      setIsLinking(false);
-      setOtpSent(true);
-      setShowOTP(true);
-      setResendTimer(60);
+      fireRipple(btnRef, () => navigate(redirectTo || "/"));
     } catch (err) {
-      if (err.code === "auth/email-already-in-use" || err.message.includes("already registered")) {
-        // UNIFIED IDENTITY FLOW: Link instead of block
-        try {
-          await AuthService.sendOTP(email, name);
-          setIsLinking(true);
-          setShowOTP(true);
-          setResendTimer(60);
-          setError("This email is already in use. Please verify the code sent to your inbox to link a password to your existing account.");
-        } catch (otpErr) {
-          setError("This email exists. Please sign in instead.");
-        }
-      } else {
-        setError(err.message);
-      }
+      setError(err.message || "Registration failed");
     } finally {
       setLoading(false);
     }
@@ -229,47 +207,19 @@ const Register = () => {
   const handleGoogle = async () => {
     try {
       setLoading(true);
-      const res = await signInWithPopup(auth, googleProvider);
-      const user = res.user;
-      const idToken = await user.getIdToken();
-
-      // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-      let profileData = userSnap.exists() ? userSnap.data() : null;
-
-      if (!profileData) {
-        profileData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || user.email.split('@')[0],
-          picture: user.photoURL || "",
-          role: "USER",
-          setup_completed: false,
-          profile_migrated: false,
-          created_at: serverTimestamp()
-        };
-        await setDoc(userRef, profileData);
-      }
-
-      const finalRole = profileData.role || "USER";
-
-      const userData = {
-        id: user.uid, 
-        uid: user.uid,
-        name: profileData.name || user.displayName,
-        email: user.email,
-        picture: profileData.picture || user.photoURL,
-        role: finalRole,
-      };
-
-      localStorage.setItem("token", idToken);
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      fireRipple(googleBtnRef, () => navigate(redirectTo || (finalRole.toLowerCase() === "superadmin" ? "/superadmin" : (["admin", "host"].includes(finalRole.toLowerCase()) ? "/host/manage" : "/"))));
+      const googleUser = await triggerGoogleAuth();
+      const dbUser = await AuthService.loginWithGoogle(
+        googleUser.email,
+        googleUser.name,
+        googleUser.avatar
+      );
+      localStorage.setItem("user", JSON.stringify(dbUser));
+      fireRipple(googleBtnRef, () => navigate(redirectTo || "/"));
     } catch (err) {
-      console.error("Auth Error:", err);
-      setError(err.message || "Connection failed");
+      console.error("Google Auth Error:", err);
+      if (err.message !== "Google Sign-In cancelled") {
+        setError(err.message || "Google Registration failed");
+      }
     } finally {
       setLoading(false);
     }

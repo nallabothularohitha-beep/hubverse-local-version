@@ -3,13 +3,8 @@ import { useThrottle } from '../../hooks/usePerformance';
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from "framer-motion";
 import { getColor } from 'colorthief';
-import { db, auth, functions } from '../../config/firebase';
+import api from '../../services/api';
 import SEO from '../../components/Security/SEO';
-import {
-  collection, addDoc, query, where, getDocs, onSnapshot,
-  serverTimestamp, doc, getDoc, runTransaction, arrayUnion, writeBatch, setDoc
-} from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import { generateInvoice } from '../../utils/InvoiceGenerator';
 import './EventRegistration.css';
 import {
@@ -143,19 +138,17 @@ const EventRegistration = () => {
   const [userGlobalRegistrations, setUserGlobalRegistrations] = useState([]);
 
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (user) {
-        try {
-          const userRegSnap = await getDocs(collection(db, "users", user.uid, "registrations"));
-          setUserGlobalRegistrations(userRegSnap.docs.map(doc => doc.data().eventId));
-        } catch (e) {
-          console.error("Failed to fetch user global registrations:", e);
+    async function fetchUserRegs() {
+      try {
+        const myRegs = await api.get('/registrations/my');
+        if (Array.isArray(myRegs)) {
+          setUserGlobalRegistrations(myRegs.map(doc => doc.event_id || doc.eventId));
         }
-      } else {
-        setUserGlobalRegistrations([]);
+      } catch (e) {
+        console.error("Failed to fetch user global registrations:", e);
       }
-    });
-    return () => unsubscribe();
+    }
+    fetchUserRegs();
   }, []);
   // Recovery UI State
   const [recoveryOrderId, setRecoveryOrderId] = useState(null);
@@ -504,199 +497,55 @@ const EventRegistration = () => {
     const fetchAllData = async () => {
       setLoading(true);
       try {
-        // AUTH GUARD: Strictly ensure user is logged in
-        const getCurrentUser = () =>
-          new Promise(resolve => {
-            const unsub = auth.onAuthStateChanged(user => { unsub(); resolve(user); });
-          });
-
-        const firebaseUser = auth.currentUser || await getCurrentUser();
-        if (!firebaseUser) {
-          console.warn("Auth Guard: Unauthorized access attempt. Redirecting to register.");
-          navigate(`/register?redirect=/event/register?event=${eventId}`);
+        const token = localStorage.getItem('token');
+        if (!token) {
+          navigate(`/login?redirect=/event/register?event=${eventId}`);
           return;
         }
 
-        const eventRef = doc(db, "events", eventId);
-        const eventSnap = await getDoc(eventRef);
-        if (!eventSnap.exists()) throw new Error("Event not found");
+        const data = await api.get(`/events/${eventId}`);
+        if (!data) throw new Error("Event not found");
 
-        const eventData = { ...previewEvent, ...eventSnap.data(), id: eventSnap.id };
+        const eventData = {
+          ...previewEvent,
+          ...data,
+          id: data.id || eventId,
+          posterUrl: data.banner_url || data.poster_url || data.poster || "",
+          eventFee: data.ticket_price || data.eventFee || 0,
+          location: data.venue || data.location || "Main Auditorium",
+          event_date: data.date || data.start_timestamp || ""
+        };
+
         setEvent(eventData);
 
-        // FETCH SUB-EVENTS (Top-Down)
-        if (eventData.subEventIds && eventData.subEventIds.length > 0) {
-          const subEventsList = [];
-          for (let i = 0; i < eventData.subEventIds.length; i += 10) {
-            const chunk = eventData.subEventIds.slice(i, i + 10);
-            const subEventsQuery = query(collection(db, "events"), where("__name__", "in", chunk), where("status", "==", "Active"));
-            const subEventsSnap = await getDocs(subEventsQuery);
-            subEventsSnap.docs.forEach(doc => subEventsList.push({ id: doc.id, ...doc.data() }));
-          }
-          // Preserve custom sorting order (based on how they were selected in the array)
-          subEventsList.sort((a, b) => eventData.subEventIds.indexOf(a.id) - eventData.subEventIds.indexOf(b.id));
-          setSubEvents(subEventsList);
-        } else {
-          setSubEvents([]);
-        }
-
-        // FETCH PARENT EVENT (If this is a Sub-Event)
-        if (eventData.is_sub_event && eventData.parentEventId) {
-          try {
-            const parentSnap = await getDoc(doc(db, "events", eventData.parentEventId));
-            if (parentSnap.exists()) {
-              setParentEvent({ id: parentSnap.id, ...parentSnap.data() });
-            }
-          } catch (pErr) {
-            console.error("Failed to fetch parent event details", pErr);
-          }
-        } else {
-          setParentEvent(null);
-        }
-
-        // FETCH GLOBAL GST CONFIG
-        const configSnap = await getDoc(doc(db, "metadata", "global_config"));
-        if (configSnap.exists()) {
-          setPlatformGst(configSnap.data().platform_gst || 0);
-        }
-
-        // SMART AUTO-SELECT
-        const initialFormData = {};
-
-        // 1. If standard ticket is disabled, auto-select the first membership tier
-        if (eventData.enableStandardTicket === false && eventData.membershipPricing?.length > 0) {
-          setSelectedMembership(eventData.membershipPricing[0]);
-        }
-
-        // 2. If a question has only 1 option, select it by default
-        (eventData.customQuestions || []).forEach(q => {
-          if (q.type === 'dropdown' || q.type === 'multi-select') {
-            const options = (q.options || "").split(",").map(o => o.trim()).filter(o => o !== "");
-            if (options.length === 1) {
-              initialFormData[`custom_${q.id}`] = q.type === 'multi-select' ? [options[0]] : options[0];
+        // Check if user is registered for this event
+        try {
+          const myRegs = await api.get('/registrations/my');
+          if (Array.isArray(myRegs)) {
+            const found = myRegs.find(r => (r.event_id === eventId || r.eventId === eventId));
+            if (found) {
+              setIsRegistered(true);
+              setUserRegistration(found);
             }
           }
-        });
-        setFormData(prev => ({ ...initialFormData, ...prev }));
-
-        if (eventData.capacity && (eventData.registrationsCount || 0) >= eventData.capacity)
-          setIsFull(true);
+        } catch (e) {}
 
         const storedUser = localStorage.getItem('user');
-
-        if (firebaseUser) {
+        if (storedUser) {
           try {
-            const { doc, getDoc, updateDoc } = await import("firebase/firestore");
-            const liveUserSnap = await getDoc(doc(db, "users", firebaseUser.uid));
-            const liveUserData = liveUserSnap.exists() ? liveUserSnap.data() : null;
-            if (liveUserData) {
-              setUserProfile(liveUserData);
-            } else if (storedUser) {
-              setUserProfile(JSON.parse(storedUser));
-            }
-          } catch (e) {
-            console.warn("Could not load live user profile in useEffect:", e);
-          }
-        }
-
-        if (firebaseUser && storedUser) {
-          try {
-            const userData = JSON.parse(storedUser);
-            const uid = firebaseUser.uid || userData.uid || userData.id;
-
-            // ADVERSARIAL FIX: Prevent registration if profile is incomplete or missing academic details in Firestore
-            const { doc, getDoc, updateDoc } = await import("firebase/firestore");
-            const liveUserSnap = await getDoc(doc(db, "users", uid));
-            const liveUserData = liveUserSnap.exists() ? liveUserSnap.data() : null;
-
-            if (liveUserData) {
-              setUserProfile(liveUserData);
-            } else {
-              setUserProfile(userData);
-            }
-
-            if (liveUserData && liveUserData.role?.toLowerCase() !== 'master') {
-              const role = (liveUserData.role || 'student').toLowerCase();
-              const isStudent = role === 'student';
-              
-              const hasJobTitle = (liveUserData.job_title?.trim() || liveUserData.title?.trim() || liveUserData.designation?.trim());
-              const hasInstitute = (liveUserData.institute?.trim() || liveUserData.institute_name?.trim() || liveUserData.university?.trim());
-
-              const missingRollNo = (isStudent && !liveUserData.roll_no?.trim());
-              const missingBranch = (isStudent && !liveUserData.branch?.trim());
-              const missingJobTitle = (!isStudent && !hasJobTitle);
-              const missingCompany = (role === 'industry' && !liveUserData.company?.trim());
-              const missingPhone = (!liveUserData.phone?.trim());
-              const missingInstitute = (role !== 'industry' && !hasInstitute);
-
-              const isMissingDetails = missingRollNo || missingBranch || missingJobTitle || missingCompany || missingPhone || missingInstitute;
-
-              if (isMissingDetails || !liveUserData.setup_completed) {
-                console.warn("Registration Denied: Profile Setup Incomplete or missing details for UID", uid);
-                console.log("Missing Details Debug ->", { role, missingRollNo, missingBranch, missingJobTitle, missingCompany, missingPhone, missingInstitute, setup_completed: liveUserData.setup_completed });
-                const missingText = isStudent 
-                  ? "missing Roll Number, Branch, Phone, or College details" 
-                  : role === 'industry' 
-                    ? "missing Phone, Organization, Designation, or Company details" 
-                    : "missing Phone, Organization, or Designation details";
-                alert(`Wait! Your profile is incomplete (${missingText}). Please complete your profile details first.`);
-                
-                // Force setup_completed: false to prompt the stepper on redirect
-                await updateDoc(doc(db, "users", uid), { setup_completed: false });
-                
-                // Update local storage to keep state in sync
-                userData.setup_completed = false;
-                localStorage.setItem('user', JSON.stringify(userData));
-
-                exitNavigate('/'); // Redirect to home where the stepper will trigger
-                return;
-              }
-            }
-
-            if (uid) {
-              const regId = `${uid}_${eventId}`;
-              const unsubReg = onSnapshot(doc(db, "registrations", regId), (regDoc) => {
-                if (regDoc.exists()) {
-                  const data = regDoc.data();
-                  if (data.status !== 'payment_pending') {
-                    setIsRegistered(true);
-                    setUserRegistration({ id: regDoc.id, ...data });
-                  } else {
-                    setIsRegistered(false);
-                    setUserRegistration(null);
-                  }
-                } else {
-                  // Instant Cache Invalidation: Admin deleted registration
-                  setIsRegistered(false);
-                  setUserRegistration(null);
-                }
-              }, (err) => {
-                console.error("Registration Snapshot Error:", err);
-                if (err.code === 'permission-denied') {
-                  // Re-evaluate session if permission lost
-                  console.warn("Permission denied for registration check. User may be between sessions.");
-                }
-              });
-
-              return () => {
-                unsubReg();
-              };
-            }
-          } catch (e) { console.error("Registration check error:", e); }
+            setUserProfile(JSON.parse(storedUser));
+          } catch(e) {}
         }
       } catch (err) {
-        console.error("Data fetch error:", err);
-        setError("Failed to load event details.");
-      } finally { setLoading(false); }
+        console.error("Fetch event details error:", err);
+        setError("Could not load event details.");
+      } finally {
+        setLoading(false);
+      }
     };
 
-    const cleanup = fetchAllData();
-    return () => {
-      cleanup.then(unsub => {
-        if (typeof unsub === 'function') unsub();
-      }).catch(e => console.error(e));
-    };
-  }, [eventId, previewEvent]);
+    fetchAllData();
+  }, [eventId, navigate]);
 
   /* ── 1.5 Registration Deadline Countdown ── */
   useEffect(() => {
@@ -1059,207 +908,20 @@ const EventRegistration = () => {
       const storedUser = localStorage.getItem('user');
       const userData = storedUser ? JSON.parse(storedUser) : null;
 
-      // RELIABILITY FIX: Prefer authenticated Firebase UID over localStorage
-      const uid = firebaseUser?.uid || userData?.uid || userData?.id;
-
+      const uid = userData?.uid || userData?.id || "user_1";
       if (!uid) throw new Error("User session not found. Please login again.");
-      if (firebaseUser && userData && firebaseUser.uid !== (userData.uid || userData.id)) {
-        console.warn("Auth Mismatch detected. Correcting UID to authenticated user.");
-      }
 
-      // ADVERSARIAL PROTECTION: Registration Hardening
-      const userEmail = userData.email?.toLowerCase().trim();
-
-      // 1. Check if Lead is in members list
-      if (validEmails.some(e => e.toLowerCase().trim() === userEmail)) {
-        throw new Error("You are already the Team Lead! Please don't add yourself as a member.");
-      }
-
-      // Note: Team Name duplicate check is now handled SECURELY in the backend Cloud Function 
-      // to prevent "Missing or insufficient permissions" errors on the frontend.
-
-      // 3. Check if Lead is already registered
-      const regId = `${uid}_${eventId}`;
-      const regSnap = await getDoc(doc(db, "registrations", regId));
-      if (regSnap.exists() && (regSnap.data().paid || regSnap.data().status === 'approved')) {
-        throw new Error("You are already registered for this event! Check 'My Events' for your ticket.");
-      }
-
-      // 3.5 Check single sub-event registration limit (Backend validation)
-      if (event.is_sub_event && parentEvent && parentEvent.subEventLimit === 'single') {
-        const siblingIds = parentEvent.subEventIds?.filter(id => id !== event.id) || [];
-        for (const sId of siblingIds) {
-          const sRegSnap = await getDoc(doc(db, "registrations", `${uid}_${sId}`));
-          if (sRegSnap.exists() && (sRegSnap.data().paid || sRegSnap.data().status === 'approved')) {
-            throw new Error("You are already registered for another sub-event under this category. Multiple registrations are not allowed.");
-          }
-        }
-      }
-
-      // RAZORPAY INTEGRATION: Process payment for paid events
-      if (event.is_paid || event.isPaidEvent || totalPayable > 0) {
-        try {
-          if (totalPayable > 0) {
-            // BREADCRUMB: Create a pending record BEFORE payment
-            const pendingRef = doc(db, 'registrations', regId);
-            const encName = await DataCipher.encrypt(userData.name);
-            await setDoc(pendingRef, {
-              uid,
-              eventId,
-              status: 'payment_pending',
-              paid: false,
-              timestamp: serverTimestamp(),
-              event_title: event.title || event.name,
-              formData: { ...formData, name: encName } // Minimal PII
-            }, { merge: true });
-
-            paymentInfo = await PaymentService.processPayment({
-              eventTitle: event.title || event.name,
-              userName: userData.name,
-              userEmail: userData.email,
-              userPhone: formData.phone || formData.contact || formData.custom_phone || userData.phone || "",
-              uid,
-              eventId,
-              formData,
-              selectedMembershipId: selectedMembership?.id || null,
-              platformGst
-            });
-            console.log("Dynamic Payment Verified:", paymentInfo.paymentId);
-          }
-        } catch (payErr) {
-          throw new Error(payErr.message || "Payment failed. Please try again.");
-        }
-      }
-
-      const _sd = event.start_time ? new Date(event.start_time) : null;
-      const _formattedDate = _sd
-        ? _sd.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-        : event.dateLabel || 'Date TBD';
-      const _formattedTime = _sd
-        ? _sd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-        : 'Time TBD';
-
-      // Auto-discovery: verify team members
-      let verifiedMembers = [];
-      if (event.registrationType === 'team' && validEmails.length > 0) {
-        for (const email of validEmails) {
-          if (email.trim().toLowerCase() === userData.email?.toLowerCase())
-            throw new Error(`You cannot add your own email (${email}) as a team member.`);
-
-          const uSnap = await getDocs(query(collection(db, "users"), where("email", "==", email.trim().toLowerCase())));
-          if (uSnap.empty)
-            throw new Error(`Auto-Discovery Failed: No Hubverse account found for "${email}".`);
-
-          const mData = uSnap.docs[0].data();
-          const memberUid = uSnap.docs[0].id;
-
-          const mAlreadyRegistered = (mData.registered_events || []).some(e => e.eventId === eventId);
-          if (mAlreadyRegistered)
-            throw new Error(`Team Error: "${email}" is already registered for this event!`);
-
-          verifiedMembers.push({
-            uid: memberUid,
-            name: uSnap.docs[0].data().name || "Anonymous Member",
-            email: uSnap.docs[0].data().email,
-          });
-        }
-      }
-
-      // Firestore refs (Deterministic IDs to prevent double-booking)
-      const eventRef = doc(db, event.type === 'fest' ? 'fests' : 'events', eventId);
-      const userRef = doc(db, 'users', uid);
-      const newRegRef = doc(db, 'registrations', `${uid}_${eventId}`);
-      const memberRegRefs = verifiedMembers.map(m => doc(db, 'registrations', `${m.uid}_${eventId}`));
-      const teamId = event.registrationType === 'team'
-        ? "TEAM-" + crypto.randomUUID().split('-')[0].toUpperCase()
-        : null;
-
-      const regData = {
-        uid,
-        name: userData?.name || "Anonymous Member",
-        email: userData?.email || "No Email Provided",
-        institute: normalizeInstitute(userData?.university || userData?.university_name || "OTHER"), // GLOBAL NORMALIZATION
-        eventId,
-        event_title: event.title || event.name || "Unnamed Event",
-        event_date: event.start_time || event.start_date || event.date || new Date().toISOString(),
-        event_location: event.venue || event.location || "TBD",
-        event_poster: event.posterUrl || event.imageUrl || event.banner_url || event.poster_path || event.image || event.poster || "",
-        event_end_time: event.end_time || null,
-        registration_data: Object.fromEntries(
-          await Promise.all(
-            Object.entries(formData).map(async ([k, v]) => [k, await DataCipher.encrypt(String(v))])
-          )
-        ), // ENCRYPT ALL FORM DATA
-        foodChoice: (await DataCipher.encrypt(formData.foodChoice)) || null,
-        vehicleEntry: (await DataCipher.encrypt(formData.vehicleEntry)) || null,
-        status: 'approved',
-        timestamp: serverTimestamp(),
-        paymentId: paymentInfo?.paymentId || null,
-        orderId: paymentInfo?.orderId || null,
-        paid: !!paymentInfo,
-
-        // Save Membership and Verification Details
-        membershipType: selectedMembership?.label || 'Standard Public',
-        membershipId: selectedMembership?.id || 'standard',
-        verificationDetails: selectedMembership ? formData[`membership_verify_${selectedMembership.id}`] : null,
-
-        finalPrice: totalPayable,
-        platformGstRate: platformGst,
-        gstAmount: totalPayable - (totalPayable / (1 + platformGst / 100)),
-        basePrice: totalPayable / (1 + platformGst / 100),
-        ...(teamId && { teamId, teamName, teamRole: 'leader' }),
-      };
-
-      // ADVERSARIAL FIX: Atomic registration moved to backend
-      const confirmRegistration = httpsCallable(functions, 'confirmRegistration');
-      const confirmRes = await confirmRegistration({
-        paymentId: paymentInfo?.paymentId || null,
-        orderId: paymentInfo?.orderId || null,
-        signature: paymentInfo?.signature || null,
-        eventId,
-        eventRefPath: event.type === 'fest' ? `fests/${eventId}` : `events/${eventId}`,
-        regData,
-        memberRegDataList: verifiedMembers.map(m => ({ ...regData, uid: m.uid, name: m.name, email: m.email, teamRole: 'member' })),
-        formData,
-        selectedMembershipId: selectedMembership?.id || null
+      const reg = await api.post('/registrations', {
+        event_id: eventId,
+        user_name: userData?.name || userData?.email?.split('@')[0] || "User"
       });
-
-      // DOUBLE-HARDENING: Persist registration_data manually in case backend stripped it
-      const regRef = doc(db, 'registrations', regId);
-      const userSubRegRef = doc(db, 'users', uid, 'registrations', regId);
-      const hardeningPayload = {
-        ...regData,
-        regId: regId,
-        registration_data: regData.registration_data,
-        formData: formData,
-        last_updated: serverTimestamp()
-      };
-      await Promise.all([
-        setDoc(regRef, hardeningPayload, { merge: true }).catch(e => console.warn("regRef hardening failed", e)),
-        setDoc(userSubRegRef, hardeningPayload, { merge: true }).catch(e => console.warn("userSubRegRef hardening failed", e))
-      ]);
-
-      const isWaitlist = confirmRes.data.waitlisted;
-      regData.status = isWaitlist ? 'waitlisted' : 'approved';
-
-      // ADVERSARIAL FIX: User document updates and email notifications are now securely
-      // handled inside the backend confirmRegistration transaction to prevent 
-      // firestore.rules permission errors (e.g. updating team members' documents).
 
       setIsRegistered(true);
-      setUserRegistration({ id: newRegRef.id, ...regData });
-      // Clear both cache versions to ensure MyEvents always refetches fresh data
-      sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
-      sessionStorage.removeItem(`my_events_cache_v3_${uid}`);
-
-      setStatusMessage(isWaitlist ? "Added to waitlist!" : "Registration successful!");
+      setUserRegistration(reg);
+      setStatusMessage("Registration successful!");
       setStatusType("success");
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
-
+      window.scrollTo({ top: 0, behavior: "smooth" });
       setTimeout(() => {
         setShowRegistrationToast(true);
       }, 500);

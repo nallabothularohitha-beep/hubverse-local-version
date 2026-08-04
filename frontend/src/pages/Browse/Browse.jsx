@@ -7,8 +7,7 @@ import FeaturedCard from "../../components/FeaturedCard/FeaturedCard";
 import BrowseEventCard from "../../components/BrowseEventCard/BrowseEventCard";
 import CardErrorBoundary from "../../components/Security/CardErrorBoundary";
 import { EventCardSkeleton } from "../../components/Skeletons/HighFidelitySkeletons";
-import { db, auth } from "../../config/firebase";
-import { collection, query, where, getDocs, orderBy, limit, startAfter } from "firebase/firestore";
+import api from "../../services/api";
 import CacheStore from "../../utils/CacheStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { isEventVisibleToUser, getUserProfileForFiltering } from "../../utils/audienceValidation";
@@ -25,17 +24,11 @@ const categories = [
 ];
 
 // ── Registration status resolver ──
-// Mirrors the deadline math used on the registration page (event.registrationDeadline / event.deadline)
-// and the "event wrapped" fallback used on the host manage page (event date/time), plus the host's
-// manual "Reg. Open" toggle (event.registrationClosed). This is the single source of truth for
-// whether a Browse card should present as open, closing soon, or closed.
 const getRegistrationStatus = (event) => {
-  // 1. Host manually closed registration
-  if (event.registrationClosed) {
+  if (event.registrationClosed || event.registration_closed) {
     return { closed: true, reason: "closed" };
   }
 
-  // 2. Explicit registration deadline (same field EventRegistration.jsx counts down to)
   const deadlineStr = event.registrationDeadline || event.deadline;
   if (deadlineStr) {
     const deadlineMs = deadlineStr?.seconds
@@ -49,7 +42,6 @@ const getRegistrationStatus = (event) => {
     }
   }
 
-  // 3. Fallback: no explicit deadline set, so treat the event's own date/time as the cutoff
   const rawDate = event.endDate || event.date || event.startDate;
   const rawTime = event.endTime || event.startTime || event.time;
   if (rawDate) {
@@ -75,113 +67,54 @@ const Browse = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [lastVisible, setLastVisible] = useState(null);
   const [hasMore, setHasMore] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(6); // Show 6 initially (2 rows of 3)
+  const [visibleCount, setVisibleCount] = useState(6);
   const gridRef = useRef(null);
   const featuredCarouselRef = useRef(null);
 
-  const fetchEvents = useCallback(async (isNextPage = false) => {
-    if (isNextPage) setLoadingMore(true);
-    else {
-      setLoading(true);
-      setHasMore(true);
-    }
-
+  const fetchEvents = useCallback(async () => {
+    setLoading(true);
     try {
-      if (!isNextPage && !searchQuery && activeCategory === "All Events") {
-        const cached = await CacheStore.get("browse_events_v11");
-        if (cached) {
-          const currentUserProfile = await getUserProfileForFiltering();
-          const filteredCache = cached.filter(e => isEventVisibleToUser(e, currentUserProfile));
-          setEvents(filteredCache);
-          setTotalCount(filteredCache.length);
-          setLoading(false);
-        }
+      const data = await api.get('/events');
+      const allEvents = Array.isArray(data) ? data : [];
+
+      let filtered = allEvents;
+      if (activeCategory !== "All Events") {
+        filtered = filtered.filter(e => e.category === activeCategory);
       }
 
-      let constraints = [
-        where("is_active", "==", true),
-        limit(24)
-      ];
-
-      const isSurgicalSearch = debouncedSearch && debouncedSearch.length >= 3;
-
-      if (isSurgicalSearch) {
-        constraints.push(where("lowercase_title", ">=", debouncedSearch.toLowerCase()));
-        constraints.push(where("lowercase_title", "<=", debouncedSearch.toLowerCase() + '\uf8ff'));
-        constraints.push(orderBy("lowercase_title", "asc"));
+      if (debouncedSearch) {
+        const lowerQuery = debouncedSearch.toLowerCase();
+        filtered = filtered.filter(e =>
+          e.title?.toLowerCase().includes(lowerQuery) ||
+          e.description?.toLowerCase().includes(lowerQuery) ||
+          e.category?.toLowerCase().includes(lowerQuery)
+        );
       }
 
-      if (isNextPage && lastVisible) {
-        constraints.push(startAfter(lastVisible));
-      }
-
-      const q = query(collection(db, "events"), ...constraints);
-      const querySnapshot = await getDocs(q);
-      
-      let processedDocs = querySnapshot.docs.map(doc => ({
-        ...doc.data(),
-        id: doc.id
-      })).filter(e => e.is_active || e.visibility === 'public');
-
-      // Filter out sub-events so only main/parent events are displayed directly
-      const allSubEventIds = new Set(processedDocs.flatMap(e => e.subEventIds || []));
-      processedDocs = processedDocs.filter(e => !allSubEventIds.has(e.id) && !e.is_sub_event);
-
-      // Filter out events that have college/audience restrictions which the current user doesn't meet
-      const currentUserProfile = await getUserProfileForFiltering();
-      processedDocs = processedDocs.filter(e => isEventVisibleToUser(e, currentUserProfile));
-
-
-      // Local filters
-      if (!isSurgicalSearch) {
-        if (activeCategory !== "All Events") {
-          processedDocs = processedDocs.filter(e => e.category === activeCategory);
-        }
-        if (searchQuery) {
-          const lowerQuery = searchQuery.toLowerCase();
-          processedDocs = processedDocs.filter(e =>
-            e.title?.toLowerCase().includes(lowerQuery) ||
-            e.description?.toLowerCase().includes(lowerQuery)
-          );
-        }
-        processedDocs.sort((a, b) => new Date(b.createdAt?.seconds * 1000 || 0) - new Date(a.createdAt?.seconds * 1000 || 0));
-      }
-
-      setLastVisible(querySnapshot.docs[querySnapshot.docs.length - 1]);
-      setHasMore(querySnapshot.docs.length === 24);
-
-      setEvents(prev => {
-        const final = isNextPage ? [...prev, ...processedDocs] : processedDocs;
-        setTotalCount(final.length);
-        
-        if (!isNextPage && !searchQuery && activeCategory === "All Events") {
-          CacheStore.set("browse_events_v11", final, 60 * 60 * 1000).catch(() => {});
-        }
-        return final;
-      });
-
+      setEvents(filtered);
+      setTotalCount(filtered.length);
     } catch (err) {
       console.error("Fetch error:", err);
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeCategory, debouncedSearch, lastVisible]);
+  }, [activeCategory, debouncedSearch]);
 
   const [userRegistrations, setUserRegistrations] = useState([]);
   
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (user) {
-        const userRegSnap = await getDocs(collection(db, "users", user.uid, "registrations"));
-        console.log(
-          "USER REGISTRATIONS",
-          userRegSnap.docs.map(doc => doc.data())
-        );
-        setUserRegistrations(userRegSnap.docs.map(doc => doc.data().eventId));
-      } else setUserRegistrations([]);
-    });
-    return () => unsubscribe();
+    const fetchRegistrations = async () => {
+      try {
+        const regs = await api.get('/registrations/my');
+        if (Array.isArray(regs)) {
+          setUserRegistrations(regs.map(r => r.event_id || r.eventId));
+        }
+      } catch (e) {
+        setUserRegistrations([]);
+      }
+    };
+    fetchRegistrations();
   }, []);
 
   useEffect(() => {

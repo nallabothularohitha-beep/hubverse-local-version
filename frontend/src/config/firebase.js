@@ -1,65 +1,26 @@
-import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider, connectAuthEmulator } from "firebase/auth";
-import { initializeFirestore, connectFirestoreEmulator } from "firebase/firestore";
-import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
-import { getStorage, connectStorageEmulator } from "firebase/storage";
+/**
+ * Local SQLite Mode Configuration
+ * All application operations read/write directly to local Express + SQLite backend.
+ */
 
-// Force redirect from localhost to 127.0.0.1 in development to prevent Auth Emulator origin mismatch errors
-if (window.location.hostname === "localhost" && import.meta.env.DEV) {
-  window.location.hostname = "127.0.0.1";
-}
+export const app = { name: "[DEFAULT]", options: {} };
 
-const firebaseConfig = {
-  apiKey: "AIzaSyD-WRX1l8xhnFbnDiJSKrap_ZEXh9kVm-o",
-  authDomain: "hubverse-8d4e2.firebaseapp.com",
-  projectId: "hubverse-8d4e2",
-  storageBucket: "hubverse-8d4e2.firebasestorage.app",
-  messagingSenderId: "153496662425",
-  appId: "1:153496662425:web:fd59492f1ab255210e6308",
-  measurementId: "G-2W1LSV2B3P"
+export const auth = {
+  currentUser: null,
+  onAuthStateChanged: (callback) => {
+    // Return no-op unsubscriber
+    return () => {};
+  }
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+export const googleProvider = {};
 
-// Initialize Services
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
+export const db = {
+  _isLocalSQLite: true
+};
 
-// Initialize Firestore with Force Long Polling for maximum network stability
-export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true
-});
+export const functions = {};
 
-export const functions = getFunctions(app);
-export const storage = getStorage(app);
-
-// EMULATOR SYNC: (Enabled for local development environments, disabled in tests)
-const isLocalEnv =
-  import.meta.env.MODE !== 'test' &&
-  (
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1" ||
-    window.location.hostname === "dev.hubverse.in" ||
-    window.location.hostname.endsWith(".local") ||
-    import.meta.env.DEV
-  );
-
-if (isLocalEnv) {
-  // Use the current hostname directly to prevent mismatch errors (e.g., 'No matching frame' in Auth Emulator)
-  const host = window.location.hostname || "localhost";
-
-  console.log(`🛠️ Hubverse: Connecting to Local Firestore Emulator (Port 8080) at ${host}`);
-  connectFirestoreEmulator(db, host, 8080);
-
-  console.log(`🛠️ Hubverse: Connecting to Local Functions Emulator (Port 5001) at ${host}`);
-  connectFunctionsEmulator(functions, host, 5001);
-
-  console.log(`🛠️ Hubverse: Connecting to Local Auth Emulator (Port 9099) at http://${host}:9099`);
-  connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
-
-  console.log(`🛠️ Hubverse: Connecting to Local Storage Emulator (Port 9199) at ${host}`);
-  connectStorageEmulator(storage, host, 9199);
-}
+export const storage = {};
 
 export default app;

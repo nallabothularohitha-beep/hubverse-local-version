@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { db } from "../../config/firebase";
-import { doc, updateDoc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
+import api from "../../services/api";
 import IdentityService from "../../services/IdentityService";
 import DataCipher from "../../utils/DataCipher";
 import { COLLEGES, PATTERNS } from "../../data/colleges";
@@ -63,51 +62,45 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
     }
   }, [DRAFT_KEY]);
 
-  // 📂 FETCH & PRE-POPULATE PROFILE FROM FIRESTORE ON MOUNT
+  // 📂 FETCH & PRE-POPULATE PROFILE FROM BACKEND API ON MOUNT
   useEffect(() => {
     const fetchProfile = async () => {
-      if (!user?.uid) return;
       setLoading(true);
       try {
-        const userRef = doc(db, "users", user.uid);
-        const userSnap = await getDoc(userRef);
-        if (userSnap.exists()) {
-          const data = userSnap.data();
-          
-          // Decrypt all sensitive fields if they exist
-          const sensitiveFields = [
-            'phone', 'roll_no', 'branch', 'year', 'bio',
-            'linkedin', 'instagram', 'job_title', 'company', 'state', 'address', 'pincode'
-          ];
-          
-          const decryptedData = {};
-          await Promise.all(sensitiveFields.map(async field => {
-            if (data[field]) {
-              try {
-                decryptedData[field] = await DataCipher.decrypt(data[field]);
-              } catch (e) {
-                decryptedData[field] = data[field];
-              }
+        const data = await api.get('/auth/me');
+        if (data) {
+          const decryptVal = async (val) => {
+            if (!val) return "";
+            if (typeof val === 'string' && val.startsWith('v2:')) {
+              return await DataCipher.decrypt(val);
             }
-          }));
+            return val;
+          };
 
-          // Set the decrypted fields in state, with appropriate fallbacks
+          const phone = await decryptVal(data.phone);
+          const roll_no = await decryptVal(data.roll_no);
+          const branch = await decryptVal(data.branch);
+          const year = await decryptVal(data.year);
+          const bio = await decryptVal(data.bio);
+          const linkedin = await decryptVal(data.linkedin);
+          const instagram = await decryptVal(data.instagram);
+
           setFormData(prev => ({
             ...prev,
-            roll_no: decryptedData.roll_no || data.roll_no || "",
-            branch: decryptedData.branch || data.branch || "",
-            year: decryptedData.year || data.year || "",
-            institute: data.institute || "",
-            phone: decryptedData.phone || data.phone || "",
-            job_title: decryptedData.job_title || data.job_title || "",
-            company: decryptedData.company || data.company || "",
-            bio: decryptedData.bio || data.bio || "",
-            linkedin: decryptedData.linkedin || data.linkedin || "",
-            instagram: decryptedData.instagram || data.instagram || "",
+            roll_no: roll_no || "",
+            branch: branch || "",
+            year: year || "",
+            institute: data.college || data.institute || "",
+            phone: phone || "",
+            job_title: data.job_title || "",
+            company: data.company || "",
+            bio: bio || "",
+            linkedin: linkedin || "",
+            instagram: instagram || "",
             skills: data.skills || [],
-            state: decryptedData.state || data.state || "",
-            address: decryptedData.address || data.address || "",
-            pincode: decryptedData.pincode || data.pincode || "",
+            state: data.state || "",
+            address: data.address || "",
+            pincode: data.pincode || "",
           }));
 
           if (data.role) {
@@ -118,7 +111,7 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
           }
         }
       } catch (err) {
-        console.error("Failed to pre-populate user profile from Firestore:", err);
+        console.warn("Using local session profile data:", err.message);
       } finally {
         setLoading(false);
       }
@@ -174,21 +167,20 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
 
   const saveProgress = async (partialData = {}) => {
     try {
-      const userRef = doc(db, "users", user.uid);
       let cleanData = {};
 
       if (isUpdateMode) {
         // 🛡️ LEGAL UPDATE ISOLATION: Only write metadata, never overwrite profile details
         cleanData = {
           ...partialData,
-          updated_at: serverTimestamp()
+          updated_at: new Date().toISOString()
         };
       } else {
         // Normal profile setup: save form data and encrypt sensitive details
         cleanData = {
           ...formData,
           ...partialData,
-          updated_at: serverTimestamp()
+          updated_at: new Date().toISOString()
         };
 
         const finalInstitute = isOtherInstitute ? formData.custom_institute : formData.institute;
@@ -202,23 +194,12 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
         const candidateRole = (userRole || "STUDENT").toUpperCase();
         cleanData.role = allowedRoles.includes(candidateRole) ? candidateRole : "STUDENT";
 
-        // 🔐 ENCRYPT ALL SENSITIVE FIELDS (Expanded PII Whitelist)
-        const sensitiveFields = [
-          'phone', 'roll_no', 'branch', 'year', 'bio',
-          'linkedin', 'instagram', 'job_title', 'company', 'state', 'address', 'pincode'
-        ];
-        await Promise.all(sensitiveFields.map(async field => {
-          if (cleanData[field]) {
-            cleanData[field] = await DataCipher.encrypt(cleanData[field]);
-          }
-        }));
-
         // 🧹 CLEANUP: Remove temp UI fields
         delete cleanData.custom_institute;
         delete cleanData.custom_branch;
       }
 
-      await setDoc(userRef, cleanData, { merge: true });
+      await api.put('/auth/profile', cleanData);
     } catch (err) {
       console.error("Progress Save Error:", err);
     }
@@ -244,7 +225,7 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
         setup_completed: true,
         setup_skipped: false,
         terms_version: 2,
-        agreed_to_terms_at: serverTimestamp()
+        agreed_to_terms_at: new Date().toISOString()
       });
       localStorage.removeItem(DRAFT_KEY);
       if (mode !== "legal_update") {

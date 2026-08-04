@@ -11,6 +11,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import "./SuperAdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import AcademicManagement from "./AcademicManagement";
+import api from "../../services/api";
 import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield } from 'lucide-react';
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
@@ -157,9 +158,9 @@ function SuperAdminConsole() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
-  const currentUser = auth.currentUser;
   const navigate = useNavigate();
   const localUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const currentUser = auth.currentUser || (localUser.email ? localUser : null);
 
   const isMyAdminActivity = useCallback((item) => {
     const user = auth.currentUser || currentUser;
@@ -209,63 +210,36 @@ function SuperAdminConsole() {
     setFetchingPulse(true);
     setFetchingActivity(true);
     try {
-      const localUser = JSON.parse(localStorage.getItem("user") || "{}");
-      const college = localUser.institute || "Unknown";
-
-      const qEvents = query(collection(db, "events"), where("college", "==", college));
-      const qFests = query(collection(db, "fests"), where("college", "==", college));
+      const pulseData = await api.get('/admin/pulse');
       
-      const [eventsSnap, festsSnap] = await Promise.all([
-        getDocs(qEvents),
-        getDocs(qFests)
-      ]);
-
-      let eventsTotal = eventsSnap.size + festsSnap.size;
-      let regsTotal = 0;
-      let revenueTotal = 0;
-
-      const allCollegeEvents = [];
-
-      eventsSnap.forEach(doc => {
-        regsTotal += doc.data().registrationsCount || 0;
-        allCollegeEvents.push({ id: doc.id, ...doc.data(), type: 'event' });
-      });
-      festsSnap.forEach(doc => {
-        regsTotal += doc.data().registrationsCount || 0;
-        allCollegeEvents.push({ id: doc.id, ...doc.data(), type: 'fest' });
-      });
-
-      // Update global events state for the dashboard if needed
-      setAllEvents(allCollegeEvents);
-
       setPulseStats({
-        users: "N/A", // Not fetching global users anymore
-        registrations: regsTotal,
-        events: eventsTotal,
-        hits: "N/A",
-        revenue: revenueTotal,
-        env: db.app.options.projectId
+        users: pulseData.users || 0,
+        registrations: pulseData.registrations || 0,
+        events: pulseData.events || 0,
+        hits: 0,
+        revenue: pulseData.revenue || 0,
+        env: 'local-sqlite'
       });
 
-      // Also feed the Figma landing panel stats
       setDashStats({
-        activeEvents  : eventsTotal,
-        registrations : regsTotal,
-        revenue       : 'N/A', 
-        checkinsToday : 'N/A',
+        activeEvents  : pulseData.events || 0,
+        registrations : pulseData.registrations || 0,
+        revenue       : pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0',
+        checkinsToday : pulseData.checkinsToday || 0,
       });
+
+      // Update transaction overview logic instead of hardcoded '00.00'
+      setTxOverview({
+        revenue: pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0.00',
+        expenses: '₹0.00',
+        profit: pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0.00'
+      });
+
       setDashLoading(false);
 
-      // 🕒 Capped Activity: Fetch last 100 for accurate admin-specific filtering
-      let actQ;
-      if (localUser.role === 'master') {
-        actQ = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"), limit(100));
-      } else {
-        actQ = query(collection(db, "audit_logs"), where("college", "==", college), orderBy("timestamp", "desc"), limit(100));
-      }
-      const actSnap = await getDocs(actQ);
-      setRecentActivity(actSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-
+      // Fetch audit logs
+      const logs = await api.get('/admin/audit-logs');
+      setRecentActivity(Array.isArray(logs) ? logs : []);
     } catch (err) {
       console.error("Economic Pulse Error:", err);
     } finally {

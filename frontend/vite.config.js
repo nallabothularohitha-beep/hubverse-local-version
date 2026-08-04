@@ -12,31 +12,11 @@ export default defineConfig({
     exclude: ['framer-motion']
   },
   server: {
-    host: "127.0.0.1",
+    host: "0.0.0.0",
     port: 3224,
-    allowedHosts: ["dev.hubverse.in"],
-    hmr: {
-    },
     proxy: {
-      '/events': {
-        target: 'http://127.0.0.1:5001/hubverse-8d4e2/us-central1/eventSettingsApi',
-        secure: false,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/events/, '')
-      },
-      '/api/events': {
-        target: 'http://127.0.0.1:5001/hubverse-8d4e2/us-central1/eventSettingsApi',
-        secure: false,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/events/, '')
-      },
       '/api': {
-        target: 'https://upload.hubverse.in',
-        secure: false,
-        changeOrigin: true
-      },
-      '/ef-be/api': {
-        target: 'https://upload.hubverse.in',
+        target: 'http://localhost:6224',
         secure: false,
         changeOrigin: true
       }
@@ -58,7 +38,6 @@ export default defineConfig({
             if (id.includes('/html5-qrcode/') || id.includes('/qr-scanner/') || id.includes('/qrcode.react/')) return 'qr-engine';
             if (id.includes('/date-fns/')) return 'date-utils';
             if (id.includes('/colorthief/') || id.includes('/fernet/')) return 'utils-core';
-            // Removing the 'vendor' catch-all. Vite will automatically chunk the rest safely!
           }
         }
       }

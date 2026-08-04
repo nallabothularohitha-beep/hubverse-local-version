@@ -9,6 +9,7 @@ import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./AdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import api from "../../services/api";
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -139,7 +140,8 @@ function AdminConsole() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
-  const currentUser = auth.currentUser;
+  const localUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUser = auth.currentUser || (localUser.email ? localUser : null);
   const navigate = useNavigate();
 
   const isMyAdminActivity = useCallback((item) => {
@@ -191,44 +193,36 @@ function AdminConsole() {
     setFetchingPulse(true);
     setFetchingActivity(true);
     try {
-      // 📉 Economic Retrieval: Using getCountFromServer (1000x cheaper than getDocs)
-      const [userCount, regCount, statsSnap, eventCount, festCount] = await Promise.all([
-        getCountFromServer(collection(db, "users")),
-        getCountFromServer(query(collection(db, "registrations"), where("status", "in", ["approved", "pending"]), where("email", ">=", " "))),
-        getDoc(doc(db, "metadata", "stats")),
-        getCountFromServer(collection(db, "events")),
-        getCountFromServer(collection(db, "fests"))
-      ]);
-
-      const eventsTotal = eventCount.data().count + festCount.data().count;
-      const regsTotal   = regCount.data().count;
-
+      const pulseData = await api.get('/admin/pulse');
+      
       setPulseStats({
-        users: userCount.data().count,
-        registrations: regsTotal,
-        events: eventsTotal,
-        hits: statsSnap.exists() ? statsSnap.data().hits : 0,
-        revenue: 0,
-        env: db.app.options.projectId
+        users: pulseData.users || 0,
+        registrations: pulseData.registrations || 0,
+        events: pulseData.events || 0,
+        hits: 0,
+        revenue: pulseData.revenue || 0,
+        env: 'local-sqlite'
       });
 
-      // Also feed the Figma landing panel stats
-      const rawRevenue = statsSnap.exists() ? statsSnap.data().revenue : undefined;
       setDashStats({
-        activeEvents  : eventsTotal,
-        registrations : regsTotal,
-        revenue       : (rawRevenue !== undefined && rawRevenue !== null)
-                          ? `₹${Number(rawRevenue).toLocaleString('en-IN')}`
-                          : 'N/A', // genuinely no data yet — not the same as ₹0
-        checkinsToday : statsSnap.exists() ? (statsSnap.data().checkinsToday || 0) : 0,
+        activeEvents  : pulseData.events || 0,
+        registrations : pulseData.registrations || 0,
+        revenue       : pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0',
+        checkinsToday : pulseData.checkinsToday || 0,
       });
+      
+      // Update transaction overview logic instead of hardcoded '00.00'
+      setTxOverview({
+        revenue: pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0.00',
+        expenses: '₹0.00',
+        profit: pulseData.revenue ? `₹${Number(pulseData.revenue).toLocaleString('en-IN')}` : '₹0.00'
+      });
+
       setDashLoading(false);
 
-      // 🕒 Capped Activity: Fetch last 100 for accurate admin-specific filtering
-      const actQ = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"), limit(100));
-      const actSnap = await getDocs(actQ);
-      setRecentActivity(actSnap.docs.map(d => ({ id: d.id, ...d.data() })));
-
+      // Fetch audit logs
+      const logs = await api.get('/admin/audit-logs');
+      setRecentActivity(Array.isArray(logs) ? logs : []);
     } catch (err) {
       console.error("Economic Pulse Error:", err);
     } finally {
@@ -250,52 +244,32 @@ function AdminConsole() {
   }, [activeTab]);
 
   useEffect(() => {
-    let unsubE = () => {};
-    let unsubF = () => {};
-
     if (activeTab === 'events') {
       setFetchingEvents(true);
-      let eList = [];
-      let fList = [];
-      let eLoaded = false;
-      let fLoaded = false;
-
-      unsubE = onSnapshot(collection(db, "events"), (snapE) => {
-        eList = snapE.docs.map(d => ({ id: d.id, ...d.data(), type: 'event' }));
-        eLoaded = true;
-        if (fLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
-      });
-      unsubF = onSnapshot(collection(db, "fests"), (snapF) => {
-        fList = snapF.docs.map(d => ({ id: d.id, ...d.data(), type: 'fest' }));
-        fLoaded = true;
-        if (eLoaded) { setAllEvents([...eList, ...fList]); setFetchingEvents(false); }
-      });
+      api.get('/events')
+        .then(data => {
+          setAllEvents(Array.isArray(data) ? data : []);
+          setFetchingEvents(false);
+        })
+        .catch(err => {
+          console.error("Failed to fetch events:", err);
+          setFetchingEvents(false);
+        });
     }
-
-    return () => {
-      unsubE();
-      unsubF();
-    };
   }, [activeTab]);
 
   useEffect(() => {
     if (activeTab === 'audit') {
       setFetchingAudit(true);
-      const q = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"), limit(100));
-      const unsub = onSnapshot(q, (snap) => {
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setAuditLogs(list);
-        setFetchingAudit(false);
-      }, (err) => {
-        console.error("Master Audit Stream Error:", err);
-        const qFallback = query(collection(db, "audit_logs"), limit(100));
-        getDocs(qFallback).then(snap => {
-            const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .sort((a,b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
-            setAuditLogs(list);
-        }).finally(() => setFetchingAudit(false));
-      });
-      return () => unsub();
+      api.get('/admin/audit-logs')
+        .then(data => {
+          setAuditLogs(Array.isArray(data) ? data : []);
+          setFetchingAudit(false);
+        })
+        .catch(err => {
+          console.error("Master Audit Error:", err);
+          setFetchingAudit(false);
+        });
     }
   }, [activeTab, auditRefreshKey]);
 
@@ -306,16 +280,8 @@ function AdminConsole() {
 
   const createAuditLog = async (action, details) => {
     try {
-      await addDoc(collection(db, "audit_logs"), {
-        action,
-        details,
-        performed_by: {
-            uid: currentUser?.uid,
-            email: currentUser?.email,
-            name: currentUser?.displayName || "Master Admin"
-        },
-        timestamp: serverTimestamp()
-      });
+      // Stub for audit logs; they should be automatically recorded by the backend.
+      console.log("Audit log requested:", action, details);
     } catch (err) {
       console.error("Failed to write audit log:", err);
     }
@@ -379,20 +345,10 @@ function AdminConsole() {
     setFetchingUsers(true);
     setError(""); 
     try {
-      // 🚀 Aggressive Sync: Bypass cache to resolve "9 users but 0 showing" issue
-      let snap;
-      try {
-        const q = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(200));
-        snap = await getDocsFromServer(q);
-      } catch (e) {
-        console.warn("Server-side ordered fetch failed, trying simple server fetch:", e);
-        const qSimple = query(collection(db, "users"), limit(200));
-        snap = await getDocsFromServer(qSimple);
-      }
-      
-      const rawList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      
-      // 🔐 Batch Decrypt via Secure Cloud Tunnel
+      const apiUsers = await api.get('/admin/users');
+      const rawList = Array.isArray(apiUsers) ? apiUsers : [];
+
+      // 🔐 Decrypt fields (since we migrated, they might be plain text or still encrypted in local db)
       const allTokens = [];
       rawList.forEach(u => {
         if (u.name) allTokens.push(u.name);
@@ -400,7 +356,9 @@ function AdminConsole() {
         if (u.institute) allTokens.push(u.institute);
       });
 
-      await DataCipher.decryptBatch(allTokens);
+      if (allTokens.length > 0) {
+        await DataCipher.decryptBatch(allTokens);
+      }
 
       const decryptedList = rawList.map(u => ({
         ...u,
@@ -411,27 +369,6 @@ function AdminConsole() {
 
       setUsers(decryptedList);
       
-      if (decryptedList.length === 0) {
-        // Final fallback
-        const snapFinal = await getDocs(query(collection(db, "users"), limit(100)));
-        const finalRaw = snapFinal.docs.map(d => ({ id: d.id, ...d.data() }));
-        
-        const finalTokens = [];
-        finalRaw.forEach(u => {
-            if (u.name) finalTokens.push(u.name);
-            if (u.phone) finalTokens.push(u.phone);
-            if (u.institute) finalTokens.push(u.institute);
-        });
-        await DataCipher.decryptBatch(finalTokens);
-
-        const finalDecrypted = finalRaw.map(u => ({
-          ...u,
-          name: DataCipher._cache.get(u.name) || u.name,
-          phone: DataCipher._cache.get(u.phone) || u.phone,
-          institute: DataCipher._cache.get(u.institute) || u.institute
-        }));
-        setUsers(finalDecrypted);
-      }
     } catch (err) {
       console.error("User Fetch Error:", err);
       setError(`Identity Sync Failure: ${err.message || 'Unknown Error'}`);
@@ -1236,10 +1173,8 @@ function AdminConsole() {
   const fetchInstitutes = async () => {
     setFetchingInst(true);
     try {
-      const q = query(collection(db, "institutes"));
-      const snap = await getDocs(q);
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setInstitutes(list);
+      const data = await api.get('/admin/institutes');
+      setInstitutes(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch institutes:", err);
     } finally {
@@ -1250,11 +1185,8 @@ function AdminConsole() {
   const fetchFeedback = async () => {
     setFetchingFeedback(true);
     try {
-      const q = query(collection(db, "platform_feedback"), limit(50));
-      const snap = await getDocs(q);
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
-      setFeedbackList(list);
+      const data = await api.get('/feedback/platform');
+      setFeedbackList(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch feedback:", err);
     } finally {

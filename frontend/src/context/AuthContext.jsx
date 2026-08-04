@@ -1,7 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth, db } from "../config/firebase";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import AuthService from "../services/AuthService";
 
 const AuthContext = createContext();
 
@@ -12,40 +10,32 @@ export const AuthProvider = ({ children }) => {
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let unsubscribeDoc = () => {};
-
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      
+  const refreshUser = async () => {
+    try {
+      const currentUser = await AuthService.getCurrentUser();
       if (currentUser) {
-        // Listen to Firestore doc for real-time profile updates
-        unsubscribeDoc = onSnapshot(doc(db, "users", currentUser.uid), (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            setUserData(data);
-            // 🔄 KEEP CACHE SYNCED: Ensure EventRegistration reads the latest flags
-            localStorage.setItem("user", JSON.stringify({ id: snap.id, ...data }));
-          }
-          setLoading(false);
-        }, (err) => {
-          console.error("Auth Profile Sync Error:", err);
-          setLoading(false);
-        });
+        setUser(currentUser);
+        setUserData(currentUser);
+        localStorage.setItem("user", JSON.stringify(currentUser));
       } else {
+        setUser(null);
         setUserData(null);
-        setLoading(false);
+        localStorage.removeItem("user");
       }
-    });
+    } catch (e) {
+      setUser(null);
+      setUserData(null);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    return () => {
-      unsubscribeAuth();
-      unsubscribeDoc();
-    };
+  useEffect(() => {
+    refreshUser();
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, userData }}>
+    <AuthContext.Provider value={{ user, userData, refreshUser }}>
       {!loading && children}
     </AuthContext.Provider>
   );

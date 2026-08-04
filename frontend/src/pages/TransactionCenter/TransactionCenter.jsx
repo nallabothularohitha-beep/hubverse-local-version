@@ -116,7 +116,8 @@ const MethodBadge = ({ label }) => (
 // ═════════════════════════════════════════════════════════════════════════════
 export default function TransactionCenter() {
   const navigate    = useNavigate();
-  const currentUser = auth.currentUser;
+  const localUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUser = auth.currentUser || (localUser.email ? localUser : null);
   const { userData } = useAuth();
 
   const role      = (userData?.role || "").toLowerCase();

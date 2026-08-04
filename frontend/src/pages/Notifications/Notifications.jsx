@@ -7,8 +7,6 @@ import NotificationItem from "../../components/Notifications/NotificationItem";
 import CardErrorBoundary from "../../components/Security/CardErrorBoundary";
 
 import { useNotifications } from "../../context/NotificationContext";
-import { db } from "../../config/firebase";
-import { collection, query, orderBy, onSnapshot, where, getDocs } from "firebase/firestore";
 
 function Notifications() {
     const { notifications, unreadCount, markAsRead, markAllRead } = useNotifications();

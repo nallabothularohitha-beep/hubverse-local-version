@@ -1,9 +1,7 @@
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { auth, db } from "../../config/firebase";
-import { doc, getDoc } from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationContext";
 import logo from "../../assets/Fotter_logo.png";
 import searchIcon from "../../assets/search.svg";
@@ -15,36 +13,16 @@ import "./Navbar.css";
 
 const Navbar = () => {
   const location = useLocation();
+  const { user, userData } = useAuth();
   const { unreadCount } = useNotifications();
   const [scrolled, setScrolled] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [userRole, setUserRole] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [profileAvatar, setProfileAvatar] = useState("");
+
+  const currentUser = userData || user;
+  const userRole = (currentUser?.role || 'student').toLowerCase();
+  const isAdmin = ['admin', 'host', 'master', 'superadmin'].includes(userRole);
+  const profileAvatar = currentUser?.avatar_url || currentUser?.photoURL || currentUser?.picture || "";
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-        if (user) {
-            try {
-                const userDoc = await getDoc(doc(db, "users", user.uid));
-                if (userDoc.exists()) {
-                    const data = userDoc.data();
-                    const role = data.role?.toLowerCase() || 'student';
-                    setUserRole(role);
-                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin');
-                }
-            } catch (e) {
-                console.error("Auth Anchor Failure:", e);
-            } finally {
-                setAuthLoading(false);
-            }
-        } else {
-            setIsAdmin(false);
-            setUserRole(null);
-            setAuthLoading(false);
-        }
-    });
-
     let ticking = false;
     const handleScroll = () => {
       if (!ticking) {
@@ -57,15 +35,7 @@ const Navbar = () => {
     };
     window.addEventListener("scroll", handleScroll);
 
-    try {
-      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-      setProfileAvatar(storedUser.photoURL || storedUser.picture || "");
-    } catch (e) {
-      setProfileAvatar("");
-    }
-
     return () => {
-      unsubscribe();
       window.removeEventListener("scroll", handleScroll);
     };
   }, []);
@@ -93,9 +63,8 @@ const Navbar = () => {
           </div>
         </Link>
 
-        {/* Transition Shield: Prevents Student/Admin Navigation Jumps */}
-        {!authLoading && (
-          <ul className="nav-links">
+        {/* Navigation Links */}
+        <ul className="nav-links">
             <li>
               <NavLink to="/" end className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Home</NavLink>
             </li>
@@ -161,7 +130,6 @@ const Navbar = () => {
               </>
             )}
           </ul>
-        )}
 
         <div className="nav-actions">
           <div>

@@ -109,37 +109,18 @@ function RoleBasedHome() {
 
 function Layout() {
   const location = useLocation();
-  const { user, userData } = useAuth();
+  const { user, userData, refreshUser } = useAuth();
 
   useCachePurge();
 
   // Platform pulse tracker
   useEffect(() => {
-    const trackHit = async () => {
-      const hasTracked = sessionStorage.getItem('hub_pulse_tracked');
-      if (hasTracked) return;
-      try {
-        const { db } = await import("./config/firebase");
-        const { doc, updateDoc, setDoc, increment, getDoc } = await import("firebase/firestore");
-        const statsRef = doc(db, "metadata", "stats");
-        const statsSnap = await getDoc(statsRef);
-        if (!statsSnap.exists()) {
-          await setDoc(statsRef, { hits: 1, lastHit: new Date() });
-        } else {
-          await updateDoc(statsRef, { hits: increment(1), lastHit: new Date() });
-        }
-        sessionStorage.setItem('hub_pulse_tracked', 'true');
-        console.log("Pulse synced.");
-      } catch (e) {
-        console.warn("Pulse silent.");
-      }
-    };
-    trackHit();
+    sessionStorage.setItem('hub_pulse_tracked', 'true');
   }, []);
 
   const hideNavbarRoutes = [
     "/privacy-policy", "/terms", "/terms-of-service", "/refund-policy",
-    "/contact-us", "/shipping-policy", "/profile", "/login", "/register",
+    "/contact-us", "/shipping-policy", "/login", "/register",
     "/god-mode", "/admin", "/superadmin",
     "/host/create", "/host/edit", "/host/manage", "/superadmin/host/manage", "/host/attendees",
     "/host/attendance", "/host/feedback", "/feedback",
@@ -174,9 +155,9 @@ function Layout() {
     <div className={`app-root ${hideNavbar ? "without-navbar" : "with-navbar"}`}>
       <ScrollToTop />
       {showStepper ? (
-        <ProfileSetupStepper user={user} onComplete={() => {}} />
+        <ProfileSetupStepper user={user} onComplete={refreshUser} />
       ) : showLegalUpdate ? (
-        <ProfileSetupStepper user={user} onComplete={() => {}} mode="legal_update" />
+        <ProfileSetupStepper user={user} onComplete={refreshUser} mode="legal_update" />
       ) : (
         <DiscoveryTour />
       )}

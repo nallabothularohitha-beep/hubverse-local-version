@@ -109,19 +109,26 @@ export const NotificationProvider = ({ children }) => {
       });
     };
 
-    const authUnsubscribe = auth.onAuthStateChanged(user => {
-      if (user) {
-        setupGlobalListener(user);
-      } else {
-        setNotifications([]);
-        isFirstLoad.current = true;
-        unsubscribe();
+    let authUnsubscribe = () => {};
+    try {
+      if (typeof auth?.onAuthStateChanged === 'function') {
+        authUnsubscribe = auth.onAuthStateChanged(user => {
+          if (user) {
+            setupGlobalListener(user);
+          } else {
+            setNotifications([]);
+            isFirstLoad.current = true;
+            unsubscribe();
+          }
+        });
       }
-    });
+    } catch (e) {
+      console.warn("Local notification listener setup fallback");
+    }
 
     return () => {
-      authUnsubscribe();
-      unsubscribe();
+      if (typeof authUnsubscribe === 'function') authUnsubscribe();
+      if (typeof unsubscribe === 'function') unsubscribe();
     };
   }, []);
 
@@ -207,4 +214,18 @@ export const NotificationProvider = ({ children }) => {
   );
 };
 
-export const useNotifications = () => useContext(NotificationContext);
+export const useNotifications = () => {
+  const context = useContext(NotificationContext);
+  if (!context) {
+    return {
+      notifications: [],
+      unreadCount: 0,
+      markAsRead: () => {},
+      markAllRead: () => {},
+      toasts: [],
+      removeToast: () => {},
+      addToast: () => {}
+    };
+  }
+  return context;
+};

@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import "./ElevateSection.css"
-import { Link } from "react-router-dom"
+import "./ElevateSection.css";
+import { Link } from "react-router-dom";
 import ScheduleCarousel from "../ScheduleCarousel/ScheduleCarousel";
-import { db } from "../../config/firebase";
-import {  collection,  query,  where,  getDocs,  doc,  getDoc} from "firebase/firestore";
+import api from "../../services/api";
 
 export default function ElevateSection() {
   const [scheduleEvents, setScheduleEvents] = useState([]);
@@ -17,75 +16,17 @@ export default function ElevateSection() {
         if (!storedUser) return;
         
         setIsAuthenticated(true);
-        const user = JSON.parse(storedUser);
-        const uid = user.uid || user.id;
-        if (!uid) return;
-
-        // Fetch User Registrations from private sub-collection for security
-        const q = query(collection(db, "users", uid, "registrations"));
-        const snap = await getDocs(q);
-        if (snap.empty) return;
-
-        const data = snap.docs.map(doc => doc.data());
-        data.sort((a, b) => {
-          const timeA = a.timestamp?.seconds || 0;
-          const timeB = b.timestamp?.seconds || 0;
-          return timeB - timeA; // Most recently registered first
-        });
-
-        const baseUrl = import.meta.env.VITE_API_URL || "";
-        const now = new Date();
-
-        const mapped = await Promise.all(
-          data.slice(0, 4).map(async (reg) => {
-            const eventSnap = await getDoc(
-              doc(db, "events", reg.eventId)
-            );
-
-            console.log(
-              "EVENT LOOKUP:",
-              reg.eventId,
-              eventSnap.exists()
-            );
-
-            if (eventSnap.exists()) {
-              console.log(
-                "EVENT DATA:",
-                eventSnap.data()
-              );
-            }
-
-            const eventData = eventSnap.exists()
-              ? eventSnap.data()
-              : {};
-            const rawImage =
-              eventData.posterUrl ||
-              eventData.banner_url ||
-              eventData.poster_path ||
-              eventData.imageUrl ||
-              eventData.image ||
-              eventData.poster ||
-              eventData.banner ||
-              "";
-            
-            console.log("EVENT DATA", eventData);
-            console.log("RAW IMAGE", rawImage);
-            // FIX: was a 600x400 (landscape) placeholder getting force-cropped
-            // by background-size:cover inside the portrait schedule card,
-            // chopping the "Hubverse" text mid-word. Match the card's aspect.
-            const image = rawImage && !rawImage.includes("placehold.co")
-              ? rawImage
-              : "https://images.unsplash.com/photo-1503428593586-e225b39bddfe";
-            return {
-              id: reg.eventId,
-              image,
-              label: "UPCOMING"
-            };
-          })
-        );
-        console.log("SCHEDULE EVENTS", mapped);if (mapped.length > 0) {  setScheduleEvents(mapped);}
+        const myRegs = await api.get('/registrations/my');
+        if (Array.isArray(myRegs) && myRegs.length > 0) {
+          const mapped = myRegs.slice(0, 4).map(reg => ({
+            id: reg.event_id || reg.eventId,
+            image: reg.banner_url || reg.poster_url || "https://images.unsplash.com/photo-1503428593586-e225b39bddfe",
+            label: "UPCOMING"
+          }));
+          setScheduleEvents(mapped);
+        }
       } catch (e) {
-        console.error("DEBUG: Failed to fetch Your Schedule", e);
+        console.warn("Could not fetch my schedule:", e.message);
       }
     };
 

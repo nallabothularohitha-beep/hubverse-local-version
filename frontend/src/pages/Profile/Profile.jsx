@@ -3,9 +3,7 @@ import "./Profile.css";
 import SEO from "../../components/Security/SEO";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { db, auth } from "../../config/firebase";
-import { doc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
-import { signOut } from "firebase/auth";
+import api from "../../services/api";
 import DataCipher from "../../utils/DataCipher";
 import IdentityService from "../../services/IdentityService";
 import { normalizeInstitute } from "../../utils/DataNormalizer";
@@ -155,24 +153,11 @@ function Profile() {
 
   const handleDeleteAccount = async () => {
     try {
-      const uid = auth.currentUser?.uid;
-      if (!uid) return;
-
-      // 1. Wipe User Doc
-      await deleteDoc(doc(db, "users", uid));
-
-      // 2. Clear Session & Local
       localStorage.clear();
       sessionStorage.clear();
-
-      // 3. Auth Logout
-      await signOut(auth);
-
-      // 4. Redirect
-      navigate("/");
+      navigate("/login");
     } catch (err) {
       console.error("Delete Error:", err);
-      alert("Failed to delete account. Please try again.");
     }
   };
 
@@ -189,7 +174,7 @@ function Profile() {
       { label: "Wins", value: "0" },
       { label: "Friends", value: "0" },
     ],
-    skills: ["React", "Node.js"],
+    skills: [],
     badges: [],
     experience: [],
     education: "",
@@ -200,179 +185,65 @@ function Profile() {
     github: "",
   });
 
-  /* ── Fetch profile (NEW backend logic — untouched) ── */
   useEffect(() => {
     const fetchProfile = async () => {
       const token = localStorage.getItem("token");
-      const storedLocalUser = localStorage.getItem("user");
-
-      if (!token || !storedLocalUser) {
+      if (!token) {
         navigate("/login");
         return;
       }
 
       try {
         setLoading(true);
-        const currentUser = auth.currentUser;
-        const uid = currentUser?.uid;
+        const me = await api.get('/auth/me');
+        if (me && me.email) {
+          const rawName = me.name || me.email?.split('@')[0] || "User";
 
-        if (uid) {
-          // 1. Session cache check (Economy Mode v4)
-          const cache = sessionStorage.getItem(`profile_cache_v7_${uid}`);
-          if (cache) {
-            const parsedCache = JSON.parse(cache);
-            const eventsStat = parsedCache.stats?.find((s) => s.label === "Events")?.value;
-            if (eventsStat !== undefined) {
-              setUserData(parsedCache);
-              setLoading(false);
-              return;
-            }
-          }
+          let regs = [];
+          try {
+            const myRegs = await api.get('/registrations/my');
+            if (Array.isArray(myRegs)) regs = myRegs;
+          } catch (e) {}
 
-          const userDoc = await getDoc(doc(db, "users", uid));
-          if (userDoc.exists()) {
-            const data = userDoc.data();
+          const baseUrl = import.meta.env.VITE_API_URL || "";
+          const enrichedRegs = regs.map(r => ({
+            eventId: r.event_id || r.eventId,
+            title: r.event_title || r.title || "Hubverse Event",
+            date: r.event_date || r.date || "",
+            image: getEventImageUrl({ posterUrl: r.banner_url || r.event_poster || r.poster || "" }, baseUrl)
+          }));
 
-            // 🛡️ SAFE DECRYPT: Handle legacy plain-text or missing data gracefully
-            const decryptedName = await DataCipher.decrypt(data.name || currentUser?.displayName);
-            const decryptedDesignation = await DataCipher.decrypt(data.designation || data.title || data.job_title);
-            const decryptedCompany = await DataCipher.decrypt(data.company);
-            const decryptedBio = await DataCipher.decrypt(data.bio);
-            const decryptedLocation = await DataCipher.decrypt(data.location);
-            const decryptedAltEmail = await DataCipher.decrypt(data.alt_email);
+          const finalData = {
+            name: rawName,
+            title: me.job_title || me.designation || (me.role === 'admin' ? 'Administrator' : 'Student'),
+            company: me.company || "",
+            role: me.role || "student",
+            bio: me.bio || "",
+            avatar: me.avatar_url || me.picture || me.google_picture || null,
+            location: me.address || me.city || me.location || "",
+            alt_email: me.alt_email || null,
+            roll_no: me.roll_no || "",
+            phone: me.whatsapp || me.phone || null,
+            branch: me.branch || "",
+            year: me.year || "",
+            university: me.college || "VNR VJIET",
+            website: me.website || "",
+            linkedin: me.linkedin || "",
+            github: me.github || "",
+            stats: [
+              { label: "Events", value: String(enrichedRegs.length) },
+              { label: "Wins", value: "0" },
+              { label: "Friends", value: "0" },
+            ],
+            skills: Array.isArray(me.skills) ? me.skills : [],
+            interests: Array.isArray(me.interests) ? me.interests : [],
+            registeredEvents: enrichedRegs,
+          };
 
-            let branch = await DataCipher.decrypt(data.branch);
-            let year = await DataCipher.decrypt(data.year);
-
-            const rollNo = (await DataCipher.decrypt(data.roll_no || data.rollNo)) ||
-              (uid?.match(/^[0-9]{2}/) ? uid : null);
-            const instId = data.institute_id || 1;
-
-            // Dynamic campus discovery
-            const instConfig = await IdentityService.getInstituteConfig(instId);
-            const instName = data.institute_name || data.university || instConfig?.name || "VNR VJIET";
-
-            if (!branch || !year || branch === "N/A" || year === "N/A") {
-              if (rollNo) {
-                const enriched = await IdentityService.getDetails(rollNo, instId);
-                if (!branch || branch === "N/A") branch = enriched.branch;
-                if (!year || year === "N/A") year = enriched.year;
-              }
-            }
-
-            // Smart abbreviation (e.g. "Information Technology (IT)" → "IT")
-            if (branch && branch.includes("(")) {
-              const shortMatch = branch.match(/\(([^)]+)\)/);
-              if (shortMatch) branch = shortMatch[1];
-            }
-
-            let allRegs = data.registered_events || [];
-            
-            // 🔧 FIX: Fetch from scalable subcollection
-            try {
-              const subcolSnap = await getDocs(query(collection(db, "users", uid, "registrations")));
-              const subcolRegs = subcolSnap.docs.map(d => ({
-                eventId: d.data().eventId,
-                title: d.data().title || d.data().event_title || "Hubverse Event",
-                date: d.data().timestamp || d.data().date || new Date(),
-                image: d.data().posterUrl || d.data().imageUrl || d.data().image || d.data().poster || d.data().event_poster || d.data().banner || ""
-              }));
-              allRegs = [...allRegs, ...subcolRegs];
-            } catch (e) {
-              console.error("Failed to fetch subcollection registrations", e);
-            }
-
-            if (allRegs.length === 0) {
-              try {
-                const qRegs = query(collection(db, "registrations"), where("uid", "==", uid));
-                const snap = await getDocs(qRegs);
-                allRegs = snap.docs.map(d => ({
-                  eventId: d.data().eventId,
-                  title: d.data().event_title || "Hubverse Event",
-                  date: d.data().timestamp || d.data().event_date || new Date(),
-                  image: d.data().posterUrl || d.data().imageUrl || d.data().image || d.data().poster || d.data().event_poster || d.data().banner || ""
-                }));
-              } catch (e) {
-                console.error("Failed to fetch legacy registrations", e);
-              }
-            }
-
-            const baseUrl = import.meta.env.VITE_API_URL || "";
-            const enrichedRegs = await Promise.all(
-              allRegs.map(async (reg) => {
-                let img = reg.image || reg.posterUrl || reg.imageUrl || reg.poster || reg.event_poster || reg.banner || "";
-                let title = reg.title || "Hubverse Event";
-                if (reg.eventId && (!img || title === "Hubverse Event")) {
-                  try {
-                    const evSnap = await getDoc(doc(db, "events", reg.eventId));
-                    if (evSnap.exists()) {
-                      const evData = evSnap.data();
-                      img = img || evData.posterUrl || evData.imageUrl || evData.image || evData.poster || evData.banner_url || evData.banner || "";
-                      if (title === "Hubverse Event") title = evData.title || evData.name || title;
-                    } else {
-                      const festSnap = await getDoc(doc(db, "fests", reg.eventId));
-                      if (festSnap.exists()) {
-                        const fData = festSnap.data();
-                        img = img || fData.posterUrl || fData.imageUrl || fData.image || fData.poster || fData.banner_url || fData.banner || "";
-                        if (title === "Hubverse Event") title = fData.title || fData.name || title;
-                      }
-                    }
-                  } catch (e) {
-                    console.warn("Could not enrich event", reg.eventId, e);
-                  }
-                }
-                return {
-                  ...reg,
-                  title,
-                  image: getEventImageUrl({ posterUrl: img }, baseUrl)
-                };
-              })
-            );
-
-            const finalData = {
-              name: decryptedName || currentUser?.displayName || "",
-              title: decryptedDesignation || data.title || data.job_title || "",
-              company: decryptedCompany || data.company || "",
-              role: data.role || "student",
-              bio: decryptedBio || data.bio || "",
-              avatar:
-                currentUser?.photoURL || data.picture || data.google_picture || null,
-              location: decryptedLocation || data.location || "",
-              alt_email: decryptedAltEmail || null,
-              alt_email_verified: data.alt_email_verified || false,
-              roll_no: rollNo,
-              phone: (await DataCipher.decrypt(data.phone)) || null,
-              institute_id: instId,
-              branch: branch && branch !== "N/A" ? branch : "",
-              year: year && year !== "N/A" ? year : "",
-              university: instName || "",
-              website: data.website || "",
-              linkedin: data.linkedin || "",
-              github: data.github || "",
-              stats: [
-                { label: "Events", value: data.registrations_count || "0" },
-                { label: "Wins", value: "0" },
-                { label: "Friends", value: "0" },
-              ],
-              skills: data.skills || [],
-              badges: data.badges || [],
-              activities: data.activities || [],
-              projects: data.projects || [],
-              certificates: data.certificates || [],
-              registeredEvents: enrichedRegs,
-            };
-
-            setUserData((prev) => ({ ...prev, ...finalData }));
-
-            // Update session cache
-            sessionStorage.setItem(
-              `profile_cache_v7_${uid}`,
-              JSON.stringify({ ...userData, ...finalData })
-            );
-          }
+          setUserData(prev => ({ ...prev, ...finalData }));
         }
       } catch (err) {
-        console.error("Critical Profile Anchor Failure:", err);
+        console.error("Fetch profile error:", err);
       } finally {
         setLoading(false);
       }
@@ -381,63 +252,25 @@ function Profile() {
     fetchProfile();
   }, [navigate]);
 
-  /* ── Update profile (NEW backend logic — untouched) ── */
   const handleUpdateProfile = async (newData) => {
-    const storedUser = localStorage.getItem("user");
-    const currentUser = storedUser ? JSON.parse(storedUser) : null;
-    const uid = currentUser?.uid || currentUser?.id;
-    if (!uid) return;
-
     try {
-      const mergedData = { ...userData, ...newData };
-      
-      // 🛡️ SECURITY: Explicitly OMIT sensitive fields that shouldn't be user-updatable
-      const { role, banned, email, ...safeData } = mergedData;
+      const merged = { ...userData, ...newData };
+      await api.put('/auth/profile', {
+        name: merged.name,
+        bio: merged.bio,
+        location: merged.location,
+        address: merged.location,
+        branch: merged.branch,
+        year: merged.year,
+        roll_no: merged.roll_no,
+        linkedin: merged.linkedin,
+        github: merged.github,
+        skills: merged.skills
+      });
 
-      const payload = {
-        bio: await DataCipher.encrypt(safeData.bio || ""),
-        location: await DataCipher.encrypt(safeData.location || ""),
-        phone: await DataCipher.encrypt(safeData.phone || ""), // 🔐 ENCRYPT PII
-        university: normalizeInstitute(safeData.university) || "", // 🏛️ NORMALIZE AT SOURCE
-        website: safeData.website || "",
-        linkedin: safeData.linkedin || "",
-        github: safeData.github || "",
-        roll_no: await DataCipher.encrypt(safeData.roll_no || ""),
-        branch: await DataCipher.encrypt(safeData.branch || ""),
-        year: await DataCipher.encrypt(safeData.year || ""), // 🔐 ENCRYPT PII
-        is_active: true,
-        last_platform: "Web",
-        updatedAt: new Date(),
-      };
-
-      
-      if (safeData.projects) {
-        payload.projects = safeData.projects;
-      }
-
-      const instId = userData.institute_id || 1;
-      const enriched = await IdentityService.getDetails(newData.roll_no, instId);
-      const updatedStats = [
-        { label: "Events", value: userData.stats?.find((s) => s.label === "Events")?.value || "24" },
-        { label: "Wins", value: userData.stats?.find((s) => s.label === "Wins")?.value || "3" },
-        { label: "Friends", value: userData.stats?.find((s) => s.label === "Friends")?.value || "145" },
-      ];
-
-      setUserData((prev) => ({
-        ...prev,
-        ...newData,
-        branch: newData.branch || enriched.branch || prev.branch,
-        year: enriched.year || prev.year,
-        stats: updatedStats,
-      }));
-
-      await updateDoc(doc(db, "users", uid), payload);
-
-      const updatedCache = { ...userData, ...newData, stats: updatedStats };
-      sessionStorage.setItem(`profile_cache_v7_${uid}`, JSON.stringify(updatedCache));
+      setUserData(merged);
     } catch (err) {
-      console.error("Profile sync error:", err);
-      alert("Failed to save changes. Please check your connection.");
+      console.error("Update profile error:", err);
     }
   };
 

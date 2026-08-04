@@ -3,12 +3,11 @@
  */
 
 import React, { useState, useEffect, useRef } from "react";
-import { auth, googleProvider, db } from "../../config/firebase";
-import { signInWithPopup } from "firebase/auth";
-import { doc, updateDoc, serverTimestamp, getDoc, setDoc } from "firebase/firestore";
+import { triggerGoogleAuth } from "../../utils/googleAuth";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
 import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
 import { motion, AnimatePresence } from "framer-motion";
 import DataCipher from "../../utils/DataCipher";
@@ -127,71 +126,33 @@ const Login = () => {
     setTimeout(() => setRipple(false), 900);
   };
 
+  const { refreshUser } = useAuth() || {};
+
   /* ── Google Sign-In ─────────────────────────────────────── */
   const handleFirebaseLogin = async () => {
     setLoading(true);
     try {
-      const result  = await signInWithPopup(auth, googleProvider);
-      const user    = result.user;
-      const idToken = await user.getIdToken();
-
-      // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-      let profileData = userSnap.exists() ? userSnap.data() : null;
-
-      if (!profileData) {
-        profileData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || user.email.split('@')[0],
-          picture: user.photoURL || "",
-          role: "USER",
-          setup_completed: false,
-          profile_migrated: false,
-          created_at: serverTimestamp()
-        };
-        await setDoc(userRef, profileData);
-      }
-
-      const finalRole = profileData.role || "USER";
-
-      const userData = {
-        id: user.uid, 
-        uid: user.uid,
-        name: profileData.name || user.displayName,
-        email: user.email,
-        picture: profileData.picture || user.photoURL,
-        role: finalRole,
-      };
-
-      // 🕒 CONSOLIDATED UPDATE: Sync stats in the background (non-blocking for speed)
-      updateDoc(doc(db, "users", user.uid), {
-        last_login: serverTimestamp(),
-        last_seen: serverTimestamp(),
-        last_platform: "Web"
-      }).catch(e => console.warn("Sync delay:", e));
-
-      localStorage.setItem("token", idToken);
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      // 🚀 ROLE-BASED REDIRECTION
-      let dest = redirectTo && redirectTo.startsWith("/") ? redirectTo : "/";
+      const googleUser = await triggerGoogleAuth();
+      const dbUser = await AuthService.loginWithGoogle(
+        googleUser.email,
+        googleUser.name,
+        googleUser.avatar
+      );
+      localStorage.setItem("user", JSON.stringify(dbUser));
+      if (refreshUser) await refreshUser();
+      let dest = redirectTo || "/";
+      const role = (dbUser.role || "USER").toLowerCase();
       if (!redirectTo) {
-        const role = finalRole.toLowerCase();
-        if (role === 'master' || role === 'admin') {
-          dest = '/god-mode';
-        } else if (role === 'superadmin') {
-          dest = '/superadmin';
-        } else if (role === 'host') {
-          dest = '/host/manage';
-        }
+        if (role === 'master' || role === 'admin') dest = '/god-mode';
+        else if (role === 'superadmin') dest = '/superadmin';
+        else if (role === 'host') dest = '/host/manage';
       }
-      
       fireRipple(googleBtnRef, () => navigate(dest));
     } catch (err) {
-      console.error("Auth Error:", err);
-      alert(err.message || "Authentication failed");
+      console.error("Google Auth Error:", err);
+      if (err.message !== "Google Sign-In cancelled") {
+        setError(err.message || "Google Authentication failed");
+      }
     } finally {
       setLoading(false);
     }
@@ -204,90 +165,22 @@ const Login = () => {
     setLoading(true);
     try {
       const user = await AuthService.login(cleanEmail, password);
-      
-      const { doc, getDoc } = await import("firebase/firestore");
-      const userSnap = await getDoc(doc(db, "users", user.uid));
-      const userData = userSnap.data() || {};
-      const isDemoAccount = ["admin@hubverse.com", "user@hubverse.com"].includes(cleanEmail);
-      const finalRole = isDemoAccount ? (cleanEmail.includes("admin") ? "ADMIN" : "USER") : (userData.role || "USER");
-      const isAlreadyVerified = userData.otp_verified === true || isDemoAccount;
-
-      if (isAlreadyVerified) {
-        // 🚀 INSTANT TRUST
-        const idToken = await user.getIdToken();
-        
-        // 🔐 DECRYPT PII (Async)
-        const decryptedName = isDemoAccount 
-          ? (cleanEmail.includes("admin") ? "Master Admin" : "Hubverse Member") 
-          : await DataCipher.decrypt(userData.name || user.displayName || cleanEmail.split("@")[0]);
-        
-        const decryptedPhone = isDemoAccount 
-          ? "9999999999" 
-          : await DataCipher.decrypt(userData.phone);
-
-        // 🧠 DEFINE SESSION DATA
-        const sessionData = {
-          id: user.uid, uid: user.uid,
-          name: decryptedName,
-          email: user.email,
-          picture: userData.picture || user.photoURL || null,
-          role: finalRole,
-          phone: decryptedPhone,
-          college: isDemoAccount ? "Hubverse Institute of Tech" : userData.college,
-          department: isDemoAccount ? "CSE" : userData.department,
-          year: isDemoAccount ? "Year 3" : userData.year,
-          rollNumber: isDemoAccount ? "DEMO123" : userData.rollNumber
-        };
-
-        // 🕒 CONSOLIDATED UPDATE: Sync all login stats in one shot to save costs
-        const userRef = doc(db, "users", user.uid);
-        const updatePayload = {
-          last_login: serverTimestamp(),
-          last_seen: serverTimestamp(),
-          last_platform: "Web"
-        };
-        
-        if (isDemoAccount) {
-          const encName = await DataCipher.encrypt(sessionData.name);
-          const encPhone = await DataCipher.encrypt(sessionData.phone);
-          Object.assign(updatePayload, {
-            name: encName,
-            phone: encPhone,
-            college: sessionData.college,
-            department: sessionData.department,
-            year: sessionData.year,
-            rollNumber: sessionData.rollNumber,
-            profileCompleted: true
-          });
+      localStorage.setItem("user", JSON.stringify(user));
+      if (refreshUser) await refreshUser();
+      let dest = redirectTo || "/";
+      const role = (user.role || "USER").toLowerCase();
+      if (!redirectTo) {
+        if (role === 'master' || role === 'admin') {
+          dest = '/god-mode';
+        } else if (role === 'superadmin') {
+          dest = '/superadmin';
+        } else if (role === 'host') {
+          dest = '/host/manage';
         }
-        
-        await updateDoc(userRef, updatePayload);
-
-        localStorage.setItem("token", idToken);
-        localStorage.setItem("user", JSON.stringify(sessionData));
-        if (remember) localStorage.setItem("rememberEmail", cleanEmail);
-
-        // 🚀 ROLE-BASED REDIRECTION
-        let dest = redirectTo && redirectTo.startsWith("/") ? redirectTo : "/";
-        if (!redirectTo) {
-          const role = finalRole.toLowerCase();
-          if (role === 'master' || role === 'admin') {
-            dest = '/god-mode';
-          } else if (role === 'superadmin') {
-            dest = '/superadmin';
-          } else if (role === 'host') {
-            dest = '/host/manage';
-          }
-        }
-
-        fireRipple(btnRef, () => navigate(dest));
-        return;
       }
-
-      await AuthService.sendOTP(cleanEmail, "User");
-      setTempAuthData({ user, role: finalRole, idToken: await user.getIdToken() });
-      setStep("otp");
+      fireRipple(btnRef, () => navigate(dest));
     } catch (err) {
+      console.error("Auth Error:", err);
       if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password") {
         setError(
           <div style={{ textAlign: 'center' }}>

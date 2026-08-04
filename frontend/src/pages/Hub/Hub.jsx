@@ -122,7 +122,8 @@ const looksLikeUrl = (val) => /^https?:\/\/.+\..+/i.test(val.trim()) || /^[\w-]+
 function Hub() {
   const navigate = useNavigate();
   const { userData } = useAuth();
-  const currentUser = auth.currentUser;
+  const localUser = JSON.parse(localStorage.getItem('user') || '{}');
+  const currentUser = auth.currentUser || (localUser.email ? localUser : null);
   const role = (userData?.role || '').toLowerCase();
 
   // ── Nav UI state (mirrors AdminConsole's ah-navbar behaviour) ──
