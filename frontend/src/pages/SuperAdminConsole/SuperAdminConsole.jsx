@@ -11,7 +11,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import "./SuperAdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import AcademicManagement from "./AcademicManagement";
-import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield } from 'lucide-react';
+import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield, BookOpen, Briefcase } from 'lucide-react';
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -1587,13 +1587,7 @@ function SuperAdminConsole() {
 
 
 
-        {activeGroup === 'users' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
-            <button className={`topnav-sub-item ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => setActiveTab('admins')}>Host Accounts</button>
-          </>
-        )}
-
+        
         {activeGroup === 'analytics' && (
           <>
             <button className={`topnav-sub-item ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
@@ -1990,8 +1984,7 @@ function SuperAdminConsole() {
 
       {['users', 'admins'].includes(activeTab) && (() => {
         const baseList = activeTab === 'admins' ? admins : users;
-        // Derive Institute counts dynamically
-        const instSummary = {}; // key -> { name, count }
+        const instSummary = {};
         baseList.forEach(u => {
           const raw = (u.institute || "Unknown").trim();
           const key = raw.toUpperCase();
@@ -2001,7 +1994,6 @@ function SuperAdminConsole() {
           instSummary[key].count++;
         });
 
-        // Compute filtered list
         let filteredUsers = baseList;
         
         if (userSearchTerm.trim()) {
@@ -2016,116 +2008,261 @@ function SuperAdminConsole() {
         }
 
         if (selectedInstFilter !== "ALL") {
-          filteredUsers = filteredUsers.filter(u => (u.institute || "Unknown").trim().toUpperCase() === selectedInstFilter.toUpperCase());
+          if (activeTab === 'users') {
+            filteredUsers = filteredUsers.filter(u => {
+              const yearStr = String(u.year || (decryptedProfiles[u.id]?.year) || "Unknown");
+              return yearStr.includes(selectedInstFilter) || selectedInstFilter === yearStr;
+            });
+          } else if (activeTab === 'admins') {
+            filteredUsers = filteredUsers.filter(u => {
+              const catStr = String(u.category || (decryptedProfiles[u.id]?.category) || u.department || "Unknown").toLowerCase();
+              if (selectedInstFilter === 'Others') {
+                return !['student chapter', 'club', 'department'].some(c => catStr.includes(c));
+              }
+              return catStr.includes(selectedInstFilter.toLowerCase());
+            });
+          } else {
+            filteredUsers = filteredUsers.filter(u => (u.institute || "Unknown").trim().toUpperCase() === selectedInstFilter.toUpperCase());
+          }
         }
 
-        // Use foundUser if it exists from precise search (legacy), else use filtered
         const displayUsers = foundUser ? [foundUser] : filteredUsers;
 
+        const totalUsers = displayUsers.length;
+        const facultyCount = displayUsers.filter(u => (u.role || '').toLowerCase() === 'faculty').length;
+        const adminsCount = displayUsers.filter(u => ['admin', 'superadmin', 'master'].includes((u.role || '').toLowerCase())).length;
+        const studentsCount = totalUsers - facultyCount - adminsCount;
+
         return (
-        <div className="admin-users-section">
-          <div className="users-toolbar-glass light-pill">
-            <div className="users-search-box">
-              <Search size={18} color="#8a5a44" className="search-icon" style={{ cursor: 'pointer', position: 'absolute', left: '15px' }} onClick={triggerServerSearch} title="Click to search server" />
-              <input 
-                type="text" 
-                placeholder="Search by name, email, or roll" 
-                value={userSearchTerm}
-                onChange={(e) => setUserSearchTerm(e.target.value)}
-                onKeyDown={handleUserSearchKeyPress}
-              />
-            </div>
-            
-            <select 
-              className="users-filter-dropdown" 
-              value={selectedInstFilter} 
-              onChange={(e) => setSelectedInstFilter(e.target.value)}
-            >
-              <option value="ALL">All Institutes</option>
-              {Object.entries(instSummary)
-                .sort((a,b) => b[1].count - a[1].count)
-                .map(([key, data]) => (
-                <option key={key} value={key}>{data.name} ({data.count})</option>
-              ))}
-            </select>
+        <div className="ah-page um-page-override">
+          <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
+          <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
+          <div className="ah-blob ah-blob-5" />
 
-            <button type="button" className="refresh-btn-icon" onClick={fetchUsers} disabled={fetchingUsers} title="Refresh Users">
-              {fetchingUsers ? "..." : <RotateCw size={18} color="#8a5a44" />}
-            </button>
+          <div className="ah-body">
+            <header className="ah-header">
+              <h1 className="ah-title">User Management</h1>
+              <p className="ah-subtitle" style={{marginTop: '4px'}}>Manage all users, roles, accounts, and access across Hubverse.</p>
+            </header>
 
-            <div className="view-mode-toggles">
-               <button 
-                 className={`view-toggle-btn ${userViewMode === 'grid' ? 'active' : ''}`} 
-                 onClick={() => setUserViewMode('grid')}
-               >
-                 <LayoutGrid size={18} />
-               </button>
-               <button 
-                 className={`view-toggle-btn ${userViewMode === 'list' ? 'active' : ''}`} 
-                 onClick={() => setUserViewMode('list')}
-               >
-                 <List size={18} />
-               </button>
-            </div>
-
-            <button type="button" className="add-user-btn" onClick={() => setShowCreateModal(true)}>
-              <UserPlus size={18} /> Add User
-            </button>
-          </div>
-
-          <div style={{display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px'}}>
-              <div className="role-badge admin" style={{background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#888'}}>
-                {displayUsers.length} Identities
+            <div className="um-tabs-row">
+              <div className="um-tabs-container">
+                <button className={`um-tab ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
+                <button className={`um-tab ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => setActiveTab('admins')}>Host Accounts</button>
               </div>
-          </div>
+              <button type="button" className="um-add-user-btn" onClick={() => setShowCreateModal(true)}>
+                <UserPlus size={16} /> Add User
+              </button>
+            </div>
 
-          {error && <div className="admin-error">{error}</div>}
-          {success && <div className="admin-error" style={{background: 'rgba(34, 197, 94, 0.1)', color: '#22c55e'}}>{success}</div>}
+            <div className="um-control-bar">
+              <div className="um-search-box">
+                <Search size={18} color="#8a5a44" className="um-search-icon" onClick={triggerServerSearch} title="Click to search server" />
+                <input 
+                  type="text" 
+                  placeholder="Search by name, email, or roll number..." 
+                  value={userSearchTerm}
+                  onChange={(e) => setUserSearchTerm(e.target.value)}
+                  onKeyDown={handleUserSearchKeyPress}
+                />
+              </div>
+              
+              <div className="um-controls-right">
+                <select 
+                  className="um-filter-control" 
+                  value={selectedInstFilter} 
+                  onChange={(e) => setSelectedInstFilter(e.target.value)}
+                >
+                  {activeTab === 'users' ? (
+                    <>
+                      <option value="ALL">All Years</option>
+                      <option value="1">1st Year</option>
+                      <option value="2">2nd Year</option>
+                      <option value="3">3rd Year</option>
+                      <option value="4">4th Year</option>
+                    </>
+                  ) : activeTab === 'admins' ? (
+                    <>
+                      <option value="ALL">All Categories</option>
+                      <option value="Student Chapter">Student Chapters</option>
+                      <option value="Club">Clubs</option>
+                      <option value="Department">Departments</option>
+                      <option value="Others">Others</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="ALL">All Institutes</option>
+                      {Object.entries(instSummary)
+                        .sort((a,b) => b[1].count - a[1].count)
+                        .map(([key, data]) => (
+                        <option key={key} value={key}>{data.name} ({data.count})</option>
+                      ))}
+                    </>
+                  )}
+                </select>
 
-          {userViewMode === 'list' ? (
-          <div className="institutes-table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Identity</th>
-                  <th>Contact</th>
-                  <th>Institute</th>
-                  <th>Role</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayUsers.length > 0 ? (
-                  displayUsers.map((u) => (
-                    <React.Fragment key={u.id}>
-                      <tr className={expandedUserId === u.id ? "active-row" : ""}>
-                        <td>
-                          <div className="user-cell">
-                            <img src={u.google_picture || u.picture || "https://ui-avatars.com/api/?name=User"} alt="" />
-                            <div>
-                              <div className="u-name">{u.name || "Unnamed"}</div>
-                              <div className="u-email">{u.email}</div>
+                <select className="um-filter-control" defaultValue="ALL">
+                  <option value="ALL">All Status</option>
+                  <option value="ACTIVE">Active</option>
+                  <option value="INACTIVE">Inactive</option>
+                </select>
+
+                <button type="button" className="um-refresh-btn" onClick={fetchUsers} disabled={fetchingUsers} title="Refresh Users">
+                  {fetchingUsers ? "..." : <RotateCw size={18} color="#8a5a44" />}
+                </button>
+
+                <div className="um-view-toggle">
+                  <button 
+                    className={`um-view-toggle-btn ${userViewMode === 'grid' ? 'active' : ''}`} 
+                    onClick={() => setUserViewMode('grid')}
+                  >
+                    <LayoutGrid size={16} />
+                  </button>
+                  <button 
+                    className={`um-view-toggle-btn ${userViewMode === 'list' ? 'active' : ''}`} 
+                    onClick={() => setUserViewMode('list')}
+                  >
+                    <List size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="um-stats-grid">
+              <div className="um-stat-card">
+                <div className="um-stat-icon-wrap"><Users size={20} color="#8a5a44"/></div>
+                <div className="um-stat-info">
+                  <div className="um-stat-label">Total Users</div>
+                  <div className="um-stat-value">{totalUsers}</div>
+                  <div className="um-stat-sub">Across all roles</div>
+                </div>
+              </div>
+              <div className="um-stat-card">
+                <div className="um-stat-icon-wrap"><BookOpen size={20} color="#8a5a44"/></div>
+                <div className="um-stat-info">
+                  <div className="um-stat-label">Students</div>
+                  <div className="um-stat-value">{studentsCount}</div>
+                  <div className="um-stat-sub">Active users</div>
+                </div>
+              </div>
+              <div className="um-stat-card">
+                <div className="um-stat-icon-wrap"><Briefcase size={20} color="#8a5a44"/></div>
+                <div className="um-stat-info">
+                  <div className="um-stat-label">Faculty</div>
+                  <div className="um-stat-value">{facultyCount}</div>
+                  <div className="um-stat-sub">Active users</div>
+                </div>
+              </div>
+              <div className="um-stat-card">
+                <div className="um-stat-icon-wrap"><Shield size={20} color="#8a5a44"/></div>
+                <div className="um-stat-info">
+                  <div className="um-stat-label">Admins</div>
+                  <div className="um-stat-value">{adminsCount}</div>
+                  <div className="um-stat-sub">Active users</div>
+                </div>
+              </div>
+            </div>
+
+            {error && <div className="admin-error" style={{marginBottom: '20px'}}>{error}</div>}
+            {success && <div className="admin-error" style={{background: 'rgba(34, 197, 94, 0.1)', color: '#22c55e', marginBottom: '20px'}}>{success}</div>}
+
+            {displayUsers.length === 0 ? (
+              <div className="um-empty-state">
+                <div className="um-empty-icon">👥</div>
+                <h3>No users found</h3>
+                <p>Try adjusting your search or filters.</p>
+              </div>
+            ) : userViewMode === 'list' ? (
+              <div className="um-table-container">
+                <table className="um-users-table">
+                  <thead>
+                    <tr>
+                      <th>Identity</th>
+                      <th>Contact</th>
+                      <th>Institute</th>
+                      <th>Role</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayUsers.map(u => (
+                      <React.Fragment key={u.id}>
+                        <tr className={`um-users-table-row ${expandedUserId === u.id ? 'active' : ''}`}>
+                          <td>
+                            <div className="um-user-cell">
+                              <div className="um-avatar">
+                                {u.google_picture || u.picture ? (
+                                  <img src={u.google_picture || u.picture} alt="" />
+                                ) : (
+                                  <span>{(u.name || "U")[0].toUpperCase()}</span>
+                                )}
+                              </div>
+                              <div className="um-user-details">
+                                <div className="um-name">{u.name || "Unnamed User"}</div>
+                                <div className="um-email">{u.email}</div>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="truncate-cell">{u.phone || "No Phone"}</td>
-                        <td className="truncate-cell">{u.institute || "N/A"}</td>
-                        <td>
-                          <span className={`role-badge ${u.role?.toLowerCase()}`}>
-                            {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
-                             u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
-                             u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="row-actions">
-                            <button className="view-btn" onClick={() => handleViewProfile(u)}>
-                              {expandedUserId === u.id ? "Close" : "View Full Profile"}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      {expandedUserId === u.id && (
+                          </td>
+                          <td>{decryptedProfiles[u.id]?.phone || u.phone || "No Phone"}</td>
+                          <td>{decryptedProfiles[u.id]?.branch ? `${decryptedProfiles[u.id].branch} • ${decryptedProfiles[u.id].year || 'N/A'}` : (u.institute || "N/A")}</td>
+                          <td>
+                            <span className={`um-role-badge ${u.role?.toLowerCase()}`}>
+                              {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
+                               u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
+                               u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="um-card-actions">
+                              {u.role === 'master' ? (
+                                <>
+                                  <button className="um-action-btn" onClick={() => handleViewProfile(u)} title="View Activity">
+                                    <Eye size={16} />
+                                  </button>
+                                  <button className="um-action-btn" onClick={() => {
+                                    handleViewProfile(u);
+                                    setUserViewMode('list');
+                                  }} title="Edit Profile">
+                                    <Pencil size={16} />
+                                  </button>
+                                  <button className="um-action-btn master-badge" disabled title="Master Admin">
+                                    <ShieldOff size={16} strokeWidth={2}/> -Master
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button className="um-action-btn" onClick={() => handleViewProfile(u)} title="View Activity">
+                                    <Eye size={16} />
+                                  </button>
+                                  <button className="um-action-btn" onClick={() => {
+                                    handleViewProfile(u);
+                                    setUserViewMode('list');
+                                  }} title="Edit Profile">
+                                    <Pencil size={16} />
+                                  </button>
+                                  <button 
+                                    className="um-action-btn promote" 
+                                    onClick={() => toggleRole(u)} 
+                                    disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
+                                    title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
+                                  >
+                                    {u.role === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
+                                  </button>
+                                  <button className="um-action-btn warn" title="Send Warning">
+                                    <Flag size={16} color="#f97316" />
+                                  </button>
+                                  <button className="um-action-btn ban" onClick={() => handleBanUser(u)} title={u.banned ? "Unblock User" : "Block User"}>
+                                    <Ban size={16} color="#ef4444" />
+                                  </button>
+                                  <button className="um-action-btn delete" onClick={() => handleDeleteUser(u)} title="Delete User">
+                                    <Trash2 size={16} color="#ef4444" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {expandedUserId === u.id && (
                         <tr className="profile-detail-row">
                           <td colSpan="5">
                             <div className="profile-detail-panel">
@@ -2365,121 +2502,115 @@ function SuperAdminConsole() {
                         </td>
                       </tr>
                     )}
-                  </React.Fragment>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan="5" style={{textAlign: 'center', padding: '100px 0', opacity: 0.5}}>
-                    <div style={{fontSize: '40px', marginBottom: '15px'}}>👥</div>
-                    {loading || fetchingUsers ? "Synchronizing Hub Identities..." : "No users matched your search criteria."}
-                  </td>
-                </tr>
-              )}
-              </tbody>
-            </table>
-          </div>
-          ) : (
-             <div className="users-grid-container">
-               {displayUsers.length > 0 ? (
-                  displayUsers.map(u => (
-                    <div className="user-glass-card" key={u.id}>
-                      <div className="ugc-header">
-                        <div className="ugc-avatar">
+                  
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="um-users-grid">
+                {displayUsers.map(u => (
+                  <div className="um-user-card" key={u.id}>
+                    <div className="um-card-header">
+                      <div className="um-user-cell">
+                        <div className="um-avatar">
                           {u.google_picture || u.picture ? (
                             <img src={u.google_picture || u.picture} alt="" />
                           ) : (
-                            <div className="ugc-initials">{(u.name || "U")[0].toUpperCase()}</div>
+                            <span>{(u.name || "U")[0].toUpperCase()}</span>
                           )}
                         </div>
-                        <div className="ugc-info">
-                          <h4 className="ugc-name">{u.name || "Unnamed User"}</h4>
-                          <span className="ugc-email">{u.email}</span>
-                          <span className={`role-badge ${u.role?.toLowerCase()}`} style={{marginTop: '4px'}}>
+                        <div className="um-user-details">
+                          <div className="um-name">{u.name || "Unnamed User"}</div>
+                          <div className="um-email">{u.email}</div>
+                          <span className={`um-role-badge ${u.role?.toLowerCase()}`} style={{marginTop: '4px', display: 'inline-block'}}>
                             {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
                              u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
                              u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
                           </span>
                         </div>
                       </div>
+                    </div>
 
-                      <div className="ugc-stats">
-                        <div className="ugc-stat">
+                    <div className="um-card-body">
+                      <div className="um-stat-row">
+                        <div className="um-stat-col">
                           <label>BRANCH / YEAR</label>
                           <span>{decryptedProfiles[u.id]?.branch ? `${decryptedProfiles[u.id].branch} • ${decryptedProfiles[u.id].year || 'N/A'}` : 'N/A'}</span>
                         </div>
-                        <div className="ugc-stat">
+                        <div className="um-stat-col">
                           <label>ROLL NO</label>
                           <span>{decryptedProfiles[u.id]?.roll_no || 'N/A'}</span>
                         </div>
-                        <div className="ugc-stat">
+                      </div>
+                      <div className="um-stat-row">
+                        <div className="um-stat-col">
                           <label>REGS</label>
                           <span>{userRegistrations[u.id]?.list?.length || 0}</span>
                         </div>
-                        <div className="ugc-stat">
+                        <div className="um-stat-col">
                           <label>PHONE</label>
                           <span>{decryptedProfiles[u.id]?.phone || u.phone || '-'}</span>
                         </div>
                       </div>
-
-                      <div className="ugc-actions">
-                        {u.role === 'master' ? (
-                          <>
-                            <button className="ugc-btn view" onClick={() => handleViewProfile(u)} title="View Activity">
-                              <Eye size={18} color="#55443d" />
-                            </button>
-                            <button className="ugc-btn edit" onClick={() => {
-                              handleViewProfile(u);
-                              setUserViewMode('list');
-                            }} title="Edit Profile">
-                              <Pencil size={18} color="#8a5a44" />
-                            </button>
-                            <button className="ugc-btn master-badge" disabled title="Master Admin">
-                              <ShieldOff size={18} color="#8a5a44" strokeWidth={2} style={{marginRight: '6px'}}/> -Master
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button className="ugc-btn view" onClick={() => handleViewProfile(u)} title="View Activity">
-                              <Eye size={18} color="#55443d" />
-                            </button>
-                            <button className="ugc-btn edit" onClick={() => {
-                              handleViewProfile(u);
-                              setUserViewMode('list');
-                            }} title="Edit Profile">
-                              <Pencil size={18} color="#8a5a44" />
-                            </button>
-                            <button 
-                              className="ugc-btn promote" 
-                              onClick={() => toggleRole(u)} 
-                              disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
-                              title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
-                            >
-                              {u.role === 'admin' ? <ArrowDown size={18} color="#ef4444" /> : <ArrowUp size={18} color="#22c55e" />}
-                            </button>
-                            <button className="ugc-btn warn" title="Send Warning">
-                              <Flag size={18} color="#f97316" />
-                            </button>
-                            <button className="ugc-btn ban" onClick={() => handleBanUser(u)} title={u.banned ? "Unblock User" : "Block User"}>
-                              <Ban size={18} color="#ef4444" />
-                            </button>
-                            <button className="ugc-btn delete" onClick={() => handleDeleteUser(u)} title="Delete User">
-                              <Trash2 size={18} color="#ef4444" />
-                            </button>
-                          </>
-                        )}
-                      </div>
                     </div>
-                  ))
-               ) : (
-                 <div style={{gridColumn: '1 / -1', textAlign: 'center', padding: '60px', opacity: 0.5}}>
-                    <div style={{fontSize: '40px', marginBottom: '15px'}}>👥</div>
-                    {loading || fetchingUsers ? "Synchronizing Hub Identities..." : "No users matched your search criteria."}
-                 </div>
-               )}
-             </div>
-          )}
+
+                    <div className="um-card-actions">
+                      {u.role === 'master' ? (
+                        <>
+                          <button className="um-action-btn" onClick={() => { handleViewProfile(u); setUserViewMode('list'); }} title="View Activity">
+                            <Eye size={16} />
+                          </button>
+                          <button className="um-action-btn" onClick={() => {
+                            handleViewProfile(u);
+                            setUserViewMode('list');
+                          }} title="Edit Profile">
+                            <Pencil size={16} />
+                          </button>
+                          <button className="um-action-btn master-badge" disabled title="Master Admin">
+                            <ShieldOff size={16} strokeWidth={2} /> -Master
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button className="um-action-btn" onClick={() => { handleViewProfile(u); setUserViewMode('list'); }} title="View Activity">
+                            <Eye size={16} />
+                          </button>
+                          <button className="um-action-btn" onClick={() => {
+                            handleViewProfile(u);
+                            setUserViewMode('list');
+                          }} title="Edit Profile">
+                            <Pencil size={16} />
+                          </button>
+                          <button 
+                            className="um-action-btn promote" 
+                            onClick={() => toggleRole(u)} 
+                            disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
+                            title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
+                          >
+                            {u.role === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
+                          </button>
+                          <button className="um-action-btn warn" title="Send Warning">
+                            <Flag size={16} color="#f97316" />
+                          </button>
+                          <button className="um-action-btn ban" onClick={() => handleBanUser(u)} title={u.banned ? "Unblock User" : "Block User"}>
+                            <Ban size={16} color="#ef4444" />
+                          </button>
+                          <button className="um-action-btn delete" onClick={() => handleDeleteUser(u)} title="Delete User">
+                            <Trash2 size={16} color="#ef4444" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      )})()}
+        );
+      })()}
 
       {activeTab === 'analytics' && (
         <div className="analytics-page animate-in">

@@ -101,16 +101,23 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
 
   let rolesToQuery = [targetRole.toLowerCase(), targetRole.toUpperCase()];
   if (targetRole.toLowerCase() === 'student' || targetRole.toLowerCase() === 'user') {
-    rolesToQuery = ["student", "user", "USER", "Student"];
+    rolesToQuery = ["student", "user", "USER", "Student", "STUDENT"];
   } else if (targetRole.toLowerCase() === 'admin' || targetRole.toLowerCase() === 'host') {
     rolesToQuery = ["admin", "ADMIN", "host", "HOST", "Admin"];
   }
 
-  // Fetch ordered by created_at and filter in memory to avoid composite index errors
-  let query = db.collection("users").orderBy("created_at", "desc").limit(1000);
+  // Fetch and filter in memory to avoid composite index errors and missing fields
+  let query = db.collection("users").limit(1000);
   const snapshot = await query.get();
   
   let results = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+  // Sort in memory by created_at or createdAt
+  results.sort((a, b) => {
+    const tA = a.created_at?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+    const tB = b.created_at?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
+    return tB - tA; // descending
+  });
 
   // Filter by role
   results = results.filter(u => {
