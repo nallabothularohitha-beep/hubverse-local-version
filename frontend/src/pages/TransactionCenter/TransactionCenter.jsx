@@ -114,7 +114,7 @@ const MethodBadge = ({ label }) => (
 // ═════════════════════════════════════════════════════════════════════════════
 //  MAIN COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
-export default function TransactionCenter() {
+export default function TransactionCenter({ embedded = false }) {
   const navigate    = useNavigate();
   const currentUser = auth.currentUser;
   const { userData } = useAuth();
@@ -517,100 +517,104 @@ export default function TransactionCenter() {
       )}
 
       {/* ════════════════════ NAVBAR ════════════════════ */}
-      <nav className="tc-navbar" ref={navRef}>
-        {/* Brand */}
-        <div className="tc-nav-brand" onClick={() => navigate(homeRoute)}>
-          <img
-            src={HubverseLogo} alt="Hubverse"
-            className="tc-nav-logo"
-          />
-          <span className="tc-nav-wordmark">HUBVERSE</span>
-        </div>
-
-        {/* Links */}
-        <div className="tc-nav-links">
-          <span className="tc-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-          <span className="tc-nav-link" onClick={() => navigate("/host/manage")}>Host</span>
-          <span className="tc-nav-link tc-nav-link--active">Transactions</span>
-          <span className="tc-nav-link" onClick={() => navigate("/hub")}>Hub</span>
-        </div>
-
-        {/* Icons */}
-        <div className="tc-nav-actions">
-          {/* Search */}
-          <div className="tc-nav-action-wrap">
-            <button
-              type="button"
-              className="tc-nav-icon-btn"
-              aria-label="Search"
-              aria-expanded={openMenu === "search"}
-              onClick={() => setOpenMenu(openMenu === "search" ? null : "search")}
-            >
-              <NavSearchIcon className="tc-nav-icon" />
-            </button>
-            {openMenu === "search" && (
-              <div className="tc-nav-dropdown tc-nav-search-box">
-                <input
-                  autoFocus
-                  value={navSearch}
-                  onChange={(e) => setNavSearch(e.target.value)}
-                  placeholder="Search…"
-                />
-              </div>
-            )}
+      {!embedded && (
+        <nav className="tc-navbar" ref={navRef}>
+          {/* Brand */}
+          <div className="tc-nav-brand" onClick={() => navigate(homeRoute)}>
+            <img
+              src={HubverseLogo} alt="Hubverse"
+              className="tc-nav-logo"
+            />
+            <span className="tc-nav-wordmark">HUBVERSE</span>
           </div>
 
-          {/* Bell */}
-          <div className="tc-nav-action-wrap">
-            <button
-              type="button"
-              className="tc-nav-icon-btn tc-nav-bell-wrap"
-              aria-label="Notifications"
-              aria-expanded={openMenu === "bell"}
-              onClick={() => setOpenMenu(openMenu === "bell" ? null : "bell")}
-            >
-              <NavBellIcon className="tc-nav-icon" />
-              <span className="tc-nav-dot" />
-            </button>
-            {openMenu === "bell" && (
-              <div className="tc-nav-dropdown">
-                <p className="tc-nav-dropdown-empty">No new notifications</p>
-              </div>
-            )}
+          {/* Links */}
+          <div className="tc-nav-links">
+            <span className="tc-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
+            <span className="tc-nav-link" onClick={() => navigate("/host/manage")}>Host</span>
+            <span className="tc-nav-link tc-nav-link--active">Transactions</span>
+            <span className="tc-nav-link" onClick={() => navigate("/hub")}>Hub</span>
           </div>
 
-          {/* Profile */}
-          <div className="tc-nav-action-wrap">
-            <button
-              type="button"
-              className="tc-nav-icon-btn"
-              aria-label="Account menu"
-              aria-expanded={openMenu === "profile"}
-              onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
-            >
-              <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
-            </button>
-            {openMenu === "profile" && (
-              <div className="tc-nav-dropdown">
-                <p className="tc-nav-dropdown-email">
-                  {currentUser?.email || "admin@hubverse.in"}
-                </p>
-                <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
-                  Log Out
-                </button>
-              </div>
-            )}
+          {/* Icons */}
+          <div className="tc-nav-actions">
+            {/* Search */}
+            <div className="tc-nav-action-wrap">
+              <button
+                type="button"
+                className="tc-nav-icon-btn"
+                aria-label="Search"
+                aria-expanded={openMenu === "search"}
+                onClick={() => setOpenMenu(openMenu === "search" ? null : "search")}
+              >
+                <NavSearchIcon className="tc-nav-icon" />
+              </button>
+              {openMenu === "search" && (
+                <div className="tc-nav-dropdown tc-nav-search-box">
+                  <input
+                    autoFocus
+                    value={navSearch}
+                    onChange={(e) => setNavSearch(e.target.value)}
+                    placeholder="Search…"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Bell */}
+            <div className="tc-nav-action-wrap">
+              <button
+                type="button"
+                className="tc-nav-icon-btn tc-nav-bell-wrap"
+                aria-label="Notifications"
+                aria-expanded={openMenu === "bell"}
+                onClick={() => setOpenMenu(openMenu === "bell" ? null : "bell")}
+              >
+                <NavBellIcon className="tc-nav-icon" />
+                <span className="tc-nav-dot" />
+              </button>
+              {openMenu === "bell" && (
+                <div className="tc-nav-dropdown">
+                  <p className="tc-nav-dropdown-empty">No new notifications</p>
+                </div>
+              )}
+            </div>
+
+            {/* Profile */}
+            <div className="tc-nav-action-wrap">
+              <button
+                type="button"
+                className="tc-nav-icon-btn"
+                aria-label="Account menu"
+                aria-expanded={openMenu === "profile"}
+                onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
+              >
+                <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
+              </button>
+              {openMenu === "profile" && (
+                <div className="tc-nav-dropdown">
+                  <p className="tc-nav-dropdown-email">
+                    {currentUser?.email || "admin@hubverse.in"}
+                  </p>
+                  <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
+                    Log Out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </nav>
+        </nav>
+      )}
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
       <div className="tc-body">
 
         {/* Back button — no border */}
-        <button className="tc-back-btn" onClick={() => navigate(homeRoute)}>
-          ← Back to Dashboard
-        </button>
+        {!embedded && (
+          <button className="tc-back-btn" onClick={() => navigate(homeRoute)}>
+            ← Back to Dashboard
+          </button>
+        )}
 
         {/* Eyebrow */}
         <div className="tc-page-eyebrow">

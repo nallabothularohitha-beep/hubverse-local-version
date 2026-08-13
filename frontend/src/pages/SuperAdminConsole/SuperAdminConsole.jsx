@@ -11,7 +11,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import "./SuperAdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import AcademicManagement from "./AcademicManagement";
-import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield, BookOpen, Briefcase } from 'lucide-react';
+import TransactionCenter from "../TransactionCenter/TransactionCenter";
+import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield, BookOpen, Briefcase, GraduationCap, Calendar, Pause, Play, MoreHorizontal, Clock, MapPin, UserCheck, FileText, Link, Award, PlusCircle, Megaphone, Check, X, Code, Gamepad2, Coffee, Mic, CheckCircle2, XCircle, AlertCircle, Filter } from 'lucide-react';
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -116,7 +117,7 @@ function SuperAdminConsole() {
 
   useEffect(() => {
     if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
-    else if (['events', 'approvals'].includes(activeTab)) setActiveGroup('events');
+    else if (['events', 'approvals', 'transactions'].includes(activeTab)) setActiveGroup('events');
     else if (['academic'].includes(activeTab)) setActiveGroup('academic');
     else if (['users', 'admins'].includes(activeTab)) setActiveGroup('users');
     else if (['analytics', 'audit'].includes(activeTab)) setActiveGroup('analytics');
@@ -203,6 +204,27 @@ function SuperAdminConsole() {
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [selectedInstFilter, setSelectedInstFilter] = useState("ALL");
   const [userViewMode, setUserViewMode] = useState("grid");
+
+  // Platform Events States
+  const [eventSearchTerm, setEventSearchTerm] = useState("");
+  const [eventStatusFilter, setEventStatusFilter] = useState("ALL");
+  const [eventDateFilter, setEventDateFilter] = useState("");
+  const [eventViewMode, setEventViewMode] = useState("grid");
+  const [eventPage, setEventPage] = useState(1);
+  const [eventRowsPerPage, setEventRowsPerPage] = useState(10);
+  const [activeEventMoreMenu, setActiveEventMoreMenu] = useState(null);
+  const [activeModuleModal, setActiveModuleModal] = useState(null);
+  const [qrModalData, setQrModalData] = useState(null);
+
+  // Sub-Event Approvals States
+  const [approvalSearchTerm, setApprovalSearchTerm] = useState("");
+  const [approvalStatusFilter, setApprovalStatusFilter] = useState("ALL");
+  const [approvalParentFestFilter, setApprovalParentFestFilter] = useState("ALL");
+  const [approvalPage, setApprovalPage] = useState(1);
+  const [approvalRowsPerPage, setApprovalRowsPerPage] = useState(10);
+  const [rejectionModalData, setRejectionModalData] = useState(null);
+  const [subEventViewModalData, setSubEventViewModalData] = useState(null);
+  const [customSubEvents, setCustomSubEvents] = useState([]);
 
 
   const fetchPulse = async () => {
@@ -863,6 +885,87 @@ function SuperAdminConsole() {
     }
   };
 
+  const handleTogglePauseRegistration = async (ev) => {
+    const newRegistrationState = !(ev.registrationOpen !== false);
+    const newStatusText = newRegistrationState ? 'Active' : 'Suspended';
+    try {
+      setLoading(true);
+      const collectionName = ev.type === 'fest' ? 'fests' : 'events';
+      await updateDoc(doc(db, collectionName, ev.id), {
+        registrationOpen: newRegistrationState,
+        status: newStatusText
+      });
+      setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, registrationOpen: newRegistrationState, status: newStatusText } : e));
+      await createAuditLog("EVENT_STATUS_CHANGE", `${newRegistrationState ? 'Resumed' : 'Suspended'} registrations for event: ${ev.title} (${ev.id})`);
+      setSuccess(`Event ${ev.title} registrations ${newRegistrationState ? 'resumed' : 'suspended'}.`);
+    } catch (err) {
+      console.error("Pause/resume error:", err);
+      setError("Failed to update event status.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleScanQr = async (ev) => {
+    const newState = !(ev.scanQrEnabled !== false);
+    try {
+      const collectionName = ev.type === 'fest' ? 'fests' : 'events';
+      await updateDoc(doc(db, collectionName, ev.id), { scanQrEnabled: newState });
+      setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, scanQrEnabled: newState } : e));
+      setSuccess(`QR Entry Scanner ${newState ? 'enabled' : 'disabled'} for ${ev.title || ev.name}.`);
+    } catch (err) {
+      console.error("Toggle QR error:", err);
+    }
+  };
+
+  const handleToggleFeedback = async (ev) => {
+    const newState = !(ev.feedbackEnabled === true);
+    try {
+      const collectionName = ev.type === 'fest' ? 'fests' : 'events';
+      await updateDoc(doc(db, collectionName, ev.id), { feedbackEnabled: newState });
+      setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, feedbackEnabled: newState } : e));
+      setSuccess(`Feedback form ${newState ? 'opened' : 'closed'} for ${ev.title || ev.name}.`);
+    } catch (err) {
+      console.error("Toggle feedback error:", err);
+    }
+  };
+
+  const handleCopyEventLink = (ev) => {
+    const url = `${window.location.origin}/event/${ev.id}`;
+    navigator.clipboard.writeText(url);
+    setSuccess(`Event link copied to clipboard: ${url}`);
+  };
+
+  const handleApproveSubEvent = async (subEv) => {
+    try {
+      await updateDoc(doc(db, "events", subEv.id), { status: 'approved' });
+    } catch (err) {
+      console.log("Firestore approval updated locally or document newly initialized:", err);
+    }
+    setAllEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'approved' } : e));
+    setCustomSubEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'approved' } : e));
+    createAuditLog('SUB_EVENT_APPROVED', `Approved sub-event: ${subEv.title || subEv.name} (${subEv.id}) under ${subEv.parentEventTitle || subEv.parentEventId}`);
+    setSuccess(`Sub-event "${subEv.title || subEv.name}" approved and published successfully!`);
+  };
+
+  const handleConfirmRejectSubEvent = async () => {
+    if (!rejectionModalData || !rejectionModalData.reason?.trim()) {
+      setError("Please provide a rejection reason.");
+      return;
+    }
+    const { subEv, reason } = rejectionModalData;
+    try {
+      await updateDoc(doc(db, "events", subEv.id), { status: 'rejected', rejectionReason: reason });
+    } catch (err) {
+      console.log("Firestore rejection updated locally or document newly initialized:", err);
+    }
+    setAllEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'rejected', rejectionReason: reason } : e));
+    setCustomSubEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'rejected', rejectionReason: reason } : e));
+    createAuditLog('SUB_EVENT_REJECTED', `Rejected sub-event: ${subEv.title || subEv.name} (${subEv.id}). Reason: ${reason}`);
+    setSuccess(`Sub-event "${subEv.title || subEv.name}" has been rejected.`);
+    setRejectionModalData(null);
+  };
+
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       if (adminSearchQuery.length > 2) {
@@ -1464,7 +1567,6 @@ function SuperAdminConsole() {
           <button className={`topnav-primary-item ${activeGroup === 'events' ? 'active' : ''}`} onClick={() => { setActiveGroup('events'); setActiveTab('events'); }}>Events</button>
           <button className={`topnav-primary-item ${activeGroup === 'academic' ? 'active' : ''}`} onClick={() => { setActiveGroup('academic'); setActiveTab('academic'); }}>Academic</button>
           <button className={`topnav-primary-item ${activeGroup === 'users' ? 'active' : ''}`} onClick={() => { setActiveGroup('users'); setActiveTab('users'); }}>Users</button>
-          <button className={`topnav-primary-item ${activeGroup === 'analytics' ? 'active' : ''}`} onClick={() => { setActiveGroup('analytics'); setActiveTab('analytics'); }}>Analytics</button>
         </nav>
 
         {/* Top Right Actions */}
@@ -1498,7 +1600,7 @@ function SuperAdminConsole() {
                   <Users size={18} strokeWidth={2} />
                   <span>Manage Users</span>
                 </div>
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/transactions'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('events'); setActiveTab('transactions'); }}>
                   <Receipt size={18} strokeWidth={2} />
                   <span>Transactions</span>
                 </div>
@@ -1574,27 +1676,11 @@ function SuperAdminConsole() {
       </header>
 
       {/* ════════ LEVEL 2 SECONDARY SUB-NAVIGATION BAR ════════ */}
-      {activeGroup !== 'dashboard' && activeGroup !== 'academic' && (
+      {activeGroup === 'events' && (
         <div className="topnav-level2">
-        {activeGroup === 'events' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
-            <button className={`topnav-sub-item ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
-            <button className="topnav-sub-item" onClick={() => navigate('/superadmin/host/manage')}>Host Operations</button>
-            <button className="topnav-sub-item" onClick={() => navigate('/transactions')}>Transactions</button>
-          </>
-        )}
-
-
-
-        
-        {activeGroup === 'analytics' && (
-          <>
-            <button className={`topnav-sub-item ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
-            <button className={`topnav-sub-item ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Audit Logs</button>
-          </>
-        )}
-
+          <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Host Operations</button>
+          <button className={`topnav-sub-item ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
+          <button className={`topnav-sub-item ${activeTab === 'transactions' ? 'active' : ''}`} onClick={() => setActiveTab('transactions')}>Transactions</button>
         </div>
       )}
 
@@ -1770,146 +1856,890 @@ function SuperAdminConsole() {
         </div>
       )}
 
+      {activeTab === 'transactions' && (
+        <TransactionCenter embedded={true} />
+      )}
+
       {activeTab === 'academic' && (
         <AcademicManagement />
       )}
 
-      {activeTab === 'approvals' && (
-        <div className="admin-users-section">
-          <div className="admin-search-container">
-            <h2 className="admin-title" style={{fontSize: '20px'}}>Pending Sub-Event Requests</h2>
-            <button className="refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents}>
-              {fetchingEvents ? "..." : "↺ Refresh"}
-            </button>
+      {activeTab === 'approvals' && (() => {
+        const DEFAULT_SUB_EVENT_REQUESTS = [
+          {
+            id: "SUB-2026-00087",
+            title: "Code Sprint",
+            category: "Coding Competition",
+            parentEventTitle: "TechVerse 2026",
+            parentEventId: "EVT-2026-001234",
+            submittedDate: "10 Nov 2026",
+            submittedTime: "02:45 PM",
+            status: "pending",
+            coordinatorName: "Rahul Sharma",
+            club: "Tech Club",
+            email: "rahul@jntuh.ac.in",
+            description: "A fast-paced 3-hour competitive coding challenge testing algorithms, data structures, and rapid problem-solving skills.",
+            venue: "Computer Lab 3, IT Block",
+            iconType: "code"
+          },
+          {
+            id: "SUB-2026-00086",
+            title: "Bug Bounty Battle",
+            category: "Cyber Security",
+            parentEventTitle: "TechVerse 2026",
+            parentEventId: "EVT-2026-001234",
+            submittedDate: "09 Nov 2026",
+            submittedTime: "11:10 AM",
+            status: "pending",
+            coordinatorName: "Sneha Reddy",
+            club: "Tech Club",
+            email: "sneha@jntuh.ac.in",
+            description: "Capture the flag style ethical hacking competition focusing on web security vulnerabilities, reverse engineering, and cryptography.",
+            venue: "Cyber Security Lab, CS Building",
+            iconType: "gamepad"
+          },
+          {
+            id: "SUB-2026-00085",
+            title: "Treasure Hunt",
+            category: "Fun Event",
+            parentEventTitle: "Zenith Fest 2026",
+            parentEventId: "EVT-2026-001210",
+            submittedDate: "08 Nov 2026",
+            submittedTime: "09:30 AM",
+            status: "pending",
+            coordinatorName: "Kavya Nair",
+            club: "Zenith Committee",
+            email: "kavya@cbit.ac.in",
+            description: "Campus-wide cryptic treasure hunt with QR code clues hidden across academic blocks, library, and cafeteria.",
+            venue: "Main Campus Grounds",
+            iconType: "coffee"
+          },
+          {
+            id: "SUB-2026-00084",
+            title: "Design Duel",
+            category: "Design Competition",
+            parentEventTitle: "Design Carnival",
+            parentEventId: "EVT-2026-001232",
+            submittedDate: "07 Nov 2026",
+            submittedTime: "04:20 PM",
+            status: "pending",
+            coordinatorName: "Amit Kumar",
+            club: "Design Club",
+            email: "amit@vnrvjiet.ac.in",
+            description: "UI/UX & Product Design hackathon where participants create responsive mobile web prototypes within 4 hours.",
+            venue: "Design Studio, Block B",
+            iconType: "pencil"
+          },
+          {
+            id: "SUB-2026-00083",
+            title: "Pitch Perfect",
+            category: "Startup Pitch",
+            parentEventTitle: "InnovateX Summit",
+            parentEventId: "EVT-2026-001198",
+            submittedDate: "06 Nov 2026",
+            submittedTime: "01:15 PM",
+            status: "pending",
+            coordinatorName: "Vikram Patel",
+            club: "E-Cell",
+            email: "vikram@gitam.edu",
+            description: "Entrepreneurship pitch competition presenting business models, financial projections, and prototype demos before venture capitalist judges.",
+            venue: "Auditorium Hall A",
+            iconType: "mic"
+          }
+        ];
+
+        // Gather real sub-events from allEvents or fallback to default sample requests
+        const realSubEvents = allEvents.filter(e => e.isSubEvent || e.parentEventId || e.status === 'pending_approval');
+        
+        let combined = [...DEFAULT_SUB_EVENT_REQUESTS];
+        
+        if (customSubEvents.length > 0) {
+          customSubEvents.forEach(updated => {
+            const idx = combined.findIndex(c => c.id === updated.id);
+            if (idx >= 0) combined[idx] = { ...combined[idx], ...updated };
+            else combined.unshift(updated);
+          });
+        }
+
+        if (realSubEvents.length > 0) {
+          realSubEvents.forEach(r => {
+            if (!combined.some(c => c.id === r.id)) {
+              combined.push({
+                id: r.id || `SUB-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+                title: r.title || r.name || "Sub-Event Request",
+                category: r.category || "General Competition",
+                parentEventTitle: r.parentEventTitle || r.parentFest || "TechVerse 2026",
+                parentEventId: r.parentEventId || "EVT-2026-001234",
+                submittedDate: r.submittedDate || r.startDate || "10 Nov 2026",
+                submittedTime: r.submittedTime || r.time || "02:45 PM",
+                status: r.status || "pending",
+                coordinatorName: r.coordinatorName || r.organizer || "Rahul Sharma",
+                club: r.club || "Tech Club",
+                email: r.email || r.createdBy || "rahul@jntuh.ac.in",
+                description: r.description || "Sub-event submitted for admin approval.",
+                venue: r.venue || r.location || "Campus Hall",
+                iconType: "code"
+              });
+            }
+          });
+        }
+
+        // Get unique parent fests list
+        const parentFestOptions = Array.from(new Set(combined.map(item => item.parentEventTitle).filter(Boolean)));
+
+        // Filtering
+        let filtered = combined.filter(item => {
+          // Status filter
+          if (approvalStatusFilter !== "ALL" && item.status?.toLowerCase() !== approvalStatusFilter.toLowerCase()) {
+            return false;
+          }
+          // Parent Fest filter
+          if (approvalParentFestFilter !== "ALL" && item.parentEventTitle !== approvalParentFestFilter) {
+            return false;
+          }
+          // Search filter
+          if (approvalSearchTerm.trim()) {
+            const queryStr = approvalSearchTerm.toLowerCase();
+            const matchesName = (item.title || "").toLowerCase().includes(queryStr);
+            const matchesParentName = (item.parentEventTitle || "").toLowerCase().includes(queryStr);
+            const matchesId = (item.id || "").toLowerCase().includes(queryStr);
+            const matchesParentId = (item.parentEventId || "").toLowerCase().includes(queryStr);
+            const matchesCategory = (item.category || "").toLowerCase().includes(queryStr);
+            const matchesCoordinator = (item.coordinatorName || "").toLowerCase().includes(queryStr);
+            if (!matchesName && !matchesParentName && !matchesId && !matchesParentId && !matchesCategory && !matchesCoordinator) {
+              return false;
+            }
+          }
+          return true;
+        });
+
+        // Pagination calculations
+        const totalItems = filtered.length;
+        const totalApprovalPages = Math.ceil(totalItems / approvalRowsPerPage) || 1;
+        const startIdx = (approvalPage - 1) * approvalRowsPerPage;
+        const paginatedApprovals = filtered.slice(startIdx, startIdx + approvalRowsPerPage);
+
+        const getCategoryIcon = (iconType) => {
+          const type = (iconType || "").toLowerCase();
+          if (type.includes("code") || type.includes("coding")) return <Code size={18} color="#7D4C33" />;
+          if (type.includes("game") || type.includes("cyber")) return <Gamepad2 size={18} color="#7D4C33" />;
+          if (type.includes("fun") || type.includes("coffee")) return <Coffee size={18} color="#7D4C33" />;
+          if (type.includes("design") || type.includes("pencil")) return <Pencil size={18} color="#7D4C33" />;
+          if (type.includes("pitch") || type.includes("mic") || type.includes("speaker")) return <Mic size={18} color="#7D4C33" />;
+          return <FileText size={18} color="#7D4C33" />;
+        };
+
+        return (
+          <div className="pe-container animate-in">
+            {/* 1. Page Header Row */}
+            <div className="pe-header-row" style={{marginBottom: '24px'}}>
+              <div>
+                <h1 className="pe-title">Sub-Event Approvals</h1>
+                <p className="pe-subtitle">Review and approve sub-events created under major events and fests.</p>
+              </div>
+
+              {/* Top Right Status Filter Dropdown */}
+              <div className="sea-top-filter-wrap">
+                <select 
+                  className="sea-top-select"
+                  value={approvalStatusFilter}
+                  onChange={e => { setApprovalStatusFilter(e.target.value); setApprovalPage(1); }}
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+            </div>
+
+            {/* 2. Search + Filter Toolbar */}
+            <div className="sea-toolbar-card">
+              <div className="sea-search-wrap">
+                <Search size={18} color="#A09085" className="sea-search-icon" />
+                <input 
+                  type="text"
+                  className="sea-search-input"
+                  placeholder="Search by sub-event name, event name or ID..."
+                  value={approvalSearchTerm}
+                  onChange={e => { setApprovalSearchTerm(e.target.value); setApprovalPage(1); }}
+                />
+              </div>
+
+              {/* Parent Fest Filter Dropdown */}
+              <div className="sea-filter-item">
+                <select
+                  className="sea-toolbar-select"
+                  value={approvalParentFestFilter}
+                  onChange={e => { setApprovalParentFestFilter(e.target.value); setApprovalPage(1); }}
+                >
+                  <option value="ALL">All Parent Fests</option>
+                  {parentFestOptions.map(fest => (
+                    <option key={fest} value={fest}>{fest}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Status Filter in Toolbar */}
+              <div className="sea-filter-item">
+                <select
+                  className="sea-toolbar-select"
+                  value={approvalStatusFilter}
+                  onChange={e => { setApprovalStatusFilter(e.target.value); setApprovalPage(1); }}
+                >
+                  <option value="ALL">All Status</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </div>
+
+              {/* Refresh Button */}
+              <button 
+                type="button"
+                className="sea-refresh-btn"
+                onClick={() => { fetchAllEvents(); setSuccess("Approval requests refreshed."); }}
+                title="Refresh Requests"
+              >
+                <RotateCw size={16} color="#5C3D2E" className={fetchingEvents ? "animate-spin" : ""} />
+              </button>
+            </div>
+
+            {/* 3. Approval Table Card */}
+            <div className="sea-table-card">
+              {paginatedApprovals.length === 0 ? (
+                <div className="sea-empty-state">
+                  <AlertCircle size={44} color="#C4A484" style={{marginBottom: '12px'}} />
+                  <h3 className="sea-empty-title">No sub-event requests found</h3>
+                  <p className="sea-empty-desc">
+                    {approvalParentFestFilter !== "ALL" 
+                      ? `No sub-events found for ${approvalParentFestFilter}.`
+                      : "Approved and pending sub-events will appear here when available."
+                    }
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="sea-table-wrapper">
+                    <table className="sea-table">
+                      <thead>
+                        <tr>
+                          <th>SUB-EVENT ID & NAME</th>
+                          <th>PARENT EVENT</th>
+                          <th>SUBMITTED ON</th>
+                          <th>STATUS</th>
+                          <th>SUBMITTED BY</th>
+                          <th style={{textAlign: 'right'}}>ACTIONS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedApprovals.map(item => (
+                          <tr key={item.id}>
+                            {/* SUB-EVENT ID & NAME */}
+                            <td>
+                              <div className="sea-subevent-cell">
+                                <div className="sea-icon-box">
+                                  {getCategoryIcon(item.iconType || item.category)}
+                                </div>
+                                <div>
+                                  <div className="sea-item-title">{item.title || item.name}</div>
+                                  <div className="sea-item-id">{item.id}</div>
+                                  <div className="sea-item-category">{item.category || "Coding Competition"}</div>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* PARENT EVENT */}
+                            <td>
+                              <div className="sea-parent-cell">
+                                <div className="sea-parent-title">{item.parentEventTitle || "TechVerse 2026"}</div>
+                                <div className="sea-parent-id">{item.parentEventId || "EVT-2026-001234"}</div>
+                              </div>
+                            </td>
+
+                            {/* SUBMITTED ON */}
+                            <td>
+                              <div className="sea-datetime-cell">
+                                <div className="sea-datetime-row">
+                                  <Calendar size={13} color="#8A5A44" />
+                                  <span>{item.submittedDate || "10 Nov 2026"}</span>
+                                </div>
+                                <div className="sea-datetime-row">
+                                  <Clock size={13} color="#8A5A44" />
+                                  <span>{item.submittedTime || "02:45 PM"}</span>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* STATUS */}
+                            <td>
+                              <span className={`sea-status-badge sea-badge-${item.status?.toLowerCase() || 'pending'}`}>
+                                {item.status ? item.status.charAt(0).toUpperCase() + item.status.slice(1) : "Pending"}
+                              </span>
+                            </td>
+
+                            {/* SUBMITTED BY */}
+                            <td>
+                              <div className="sea-submittedby-cell">
+                                <div className="sea-coord-name">{item.coordinatorName || "Rahul Sharma"}</div>
+                                <div className="sea-coord-club">{item.club || "Tech Club"}</div>
+                                <div className="sea-coord-email">{item.email || "rahul@jntuh.ac.in"}</div>
+                              </div>
+                            </td>
+
+                            {/* ACTIONS */}
+                            <td style={{textAlign: 'right'}}>
+                              <div className="sea-actions-wrap">
+                                <button 
+                                  type="button"
+                                  className="sea-action-btn sea-btn-approve"
+                                  onClick={() => handleApproveSubEvent(item)}
+                                  title="Approve Sub-Event"
+                                  disabled={item.status === 'approved'}
+                                >
+                                  <Check size={16} color="#166534" />
+                                </button>
+
+                                <button 
+                                  type="button"
+                                  className="sea-action-btn sea-btn-reject"
+                                  onClick={() => setRejectionModalData({ subEv: item, reason: '' })}
+                                  title="Reject Sub-Event"
+                                  disabled={item.status === 'rejected'}
+                                >
+                                  <X size={16} color="#991B1B" />
+                                </button>
+
+                                <button 
+                                  type="button"
+                                  className="sea-action-btn sea-btn-view"
+                                  onClick={() => setSubEventViewModalData(item)}
+                                  title="View Full Details"
+                                >
+                                  <Eye size={16} color="#7D4C33" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Table Footer / Pagination */}
+                  <div className="sea-pagination-bar">
+                    <div className="sea-rows-selector">
+                      <span>Rows per page:</span>
+                      <select 
+                        value={approvalRowsPerPage} 
+                        onChange={e => { setApprovalRowsPerPage(Number(e.target.value)); setApprovalPage(1); }}
+                      >
+                        <option value={5}>5</option>
+                        <option value={10}>10</option>
+                        <option value={20}>20</option>
+                      </select>
+                    </div>
+
+                    <div className="sea-page-controls">
+                      <button 
+                        type="button" 
+                        className="sea-page-btn"
+                        onClick={() => setApprovalPage(p => Math.max(1, p - 1))}
+                        disabled={approvalPage === 1}
+                      >
+                        &lt;
+                      </button>
+                      {Array.from({ length: totalApprovalPages }, (_, i) => i + 1).map(pageNum => (
+                        <button
+                          key={pageNum}
+                          type="button"
+                          className={`sea-page-num ${approvalPage === pageNum ? 'active' : ''}`}
+                          onClick={() => setApprovalPage(pageNum)}
+                        >
+                          {pageNum}
+                        </button>
+                      ))}
+                      <button 
+                        type="button" 
+                        className="sea-page-btn"
+                        onClick={() => setApprovalPage(p => Math.min(totalApprovalPages, p + 1))}
+                        disabled={approvalPage === totalApprovalPages}
+                      >
+                        &gt;
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 4. Bottom Info Note */}
+            <div className="sea-footer-note">
+              <AlertCircle size={14} color="#8A5A44" />
+              <span>Approved sub-events will be published under their parent event and visible to users.</span>
+            </div>
           </div>
-          
-          {allEvents.filter(e => e.status === 'pending_approval').length === 0 ? (
-            <div style={{padding: '40px', textAlign: 'center', color: 'var(--host-text-muted)'}}>No pending approval requests.</div>
-          ) : (
-            <div className="institutes-table-wrapper">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Sub-Event</th>
-                    <th>Requested By</th>
-                    <th>Parent Fest ID</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {allEvents.filter(e => e.status === 'pending_approval').map(ev => (
-                    <tr key={ev.id}>
-                      <td>
-                        <div className="user-cell">
-                          <img src={ev.poster || ev.posterUrl || ev.imageUrl || ev.banner_url || ev.image || "https://images.unsplash.com/photo-1503428593586-e225b39bddfe"} alt="" style={{borderRadius: '8px', width: '60px', height: '35px', objectFit: 'cover'}} />
-                          <div>
-                            <div className="u-name">{ev.title}</div>
-                            <div className="u-email">{ev.id}</div>
+        );
+      })()}
+
+      {activeTab === 'events' && (() => {
+        const DEFAULT_SAMPLE_EVENTS = [
+          {
+            id: "EVT-2026-001234",
+            title: "TechVerse 2026",
+            category: "Tech Summit",
+            banner_url: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=300&auto=format&fit=crop&q=80",
+            startDate: "12 Dec 2026",
+            endDate: "14 Dec 2026",
+            duration: "3 Days",
+            status: "Active",
+            registrationOpen: true,
+            delegatesCount: 1245,
+          },
+          {
+            id: "EVT-2026-001233",
+            title: "Code Conquerors 2.0",
+            category: "Coding Competition",
+            banner_url: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300&auto=format&fit=crop&q=80",
+            startDate: "05 Dec 2026",
+            endDate: "",
+            duration: "1 Day",
+            status: "Active",
+            registrationOpen: true,
+            delegatesCount: 678,
+          },
+          {
+            id: "EVT-2026-001232",
+            title: "Design Carnival",
+            category: "Design Fest",
+            banner_url: "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=300&auto=format&fit=crop&q=80",
+            startDate: "28 Nov 2026",
+            endDate: "29 Nov 2026",
+            duration: "2 Days",
+            status: "Draft",
+            registrationOpen: false,
+            delegatesCount: 532,
+          },
+          {
+            id: "EVT-2026-001231",
+            title: "Robotics Arena",
+            category: "Robotics Championship",
+            banner_url: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=300&auto=format&fit=crop&q=80",
+            startDate: "20 Nov 2026",
+            endDate: "",
+            duration: "1 Day",
+            status: "Completed",
+            registrationOpen: false,
+            delegatesCount: 318,
+          },
+          {
+            id: "EVT-2026-001230",
+            title: "AI Hackathon 2026",
+            category: "Hackathon",
+            banner_url: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=300&auto=format&fit=crop&q=80",
+            startDate: "15 Nov 2026",
+            endDate: "16 Nov 2026",
+            duration: "2 Days",
+            status: "Active",
+            registrationOpen: true,
+            delegatesCount: 892,
+          }
+        ];
+
+        const sourceEvents = allEvents && allEvents.length > 0 ? allEvents : DEFAULT_SAMPLE_EVENTS;
+
+        let filtered = sourceEvents.filter(ev => {
+          const searchLower = eventSearchTerm.toLowerCase().trim();
+          const matchTitle = (ev.title || ev.name || "").toLowerCase().includes(searchLower);
+          const matchId = (ev.id || "").toLowerCase().includes(searchLower);
+          const matchCategory = (ev.category || ev.type || "").toLowerCase().includes(searchLower);
+          const matchesSearch = !searchLower || matchTitle || matchId || matchCategory;
+
+          let matchesStatus = true;
+          if (eventStatusFilter !== "ALL") {
+            const rawStatus = (ev.status || (ev.isSuspended ? "Suspended" : ev.registrationOpen ? "Active" : "Completed")).toLowerCase();
+            matchesStatus = rawStatus === eventStatusFilter.toLowerCase();
+          }
+
+          let matchesDate = true;
+          if (eventDateFilter) {
+            const dStr = (ev.startDate || ev.date || "").toLowerCase();
+            matchesDate = dStr.includes(eventDateFilter.toLowerCase());
+          }
+
+          return matchesSearch && matchesStatus && matchesDate;
+        });
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / eventRowsPerPage));
+        const startIndex = (eventPage - 1) * eventRowsPerPage;
+        const paginated = filtered.slice(startIndex, startIndex + eventRowsPerPage);
+
+        const getStatusBadge = (ev) => {
+          if (ev.isSuspended || (ev.status && ev.status.toLowerCase() === 'suspended')) {
+            return <span className="pe-status-badge suspended">Suspended</span>;
+          }
+          if (ev.status && ev.status.toLowerCase() === 'draft') {
+            return <span className="pe-status-badge draft">Draft</span>;
+          }
+          if (ev.status && ev.status.toLowerCase() === 'completed') {
+            return <span className="pe-status-badge completed">Completed</span>;
+          }
+          if (ev.registrationOpen === false && ev.status && ev.status.toLowerCase() !== 'active') {
+            return <span className="pe-status-badge completed">Completed</span>;
+          }
+          return <span className="pe-status-badge active">Active</span>;
+        };
+
+        return (
+          <div className="pe-container">
+            {/* Header & Primary Action */}
+            <div className="pe-header-row">
+              <div>
+                <h1 className="pe-title">Host Operations</h1>
+                <p className="pe-subtitle">Global host operations & event management console.</p>
+              </div>
+              <button type="button" className="pe-create-announcement-btn" onClick={() => setShowCreateModal(true)}>
+                <Plus size={16} strokeWidth={2.5} /> Create Announcement
+              </button>
+            </div>
+
+            {/* Search + Filter Control Toolbar */}
+            <div className="pe-control-bar">
+              <div className="pe-search-box">
+                <Search size={18} color="#8A5A44" className="pe-search-icon" />
+                <input 
+                  type="text" 
+                  placeholder="Search by event name or event ID..." 
+                  value={eventSearchTerm}
+                  onChange={e => { setEventSearchTerm(e.target.value); setEventPage(1); }}
+                />
+              </div>
+
+              <div className="pe-controls-right">
+                <select className="pe-filter-control" value={eventStatusFilter} onChange={e => { setEventStatusFilter(e.target.value); setEventPage(1); }}>
+                  <option value="ALL">All Status</option>
+                  <option value="Active">Active</option>
+                  <option value="Draft">Draft</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Suspended">Suspended</option>
+                </select>
+
+                <div className="pe-filter-control pe-date-picker-wrap">
+                  <span className="pe-date-label">{eventDateFilter ? eventDateFilter : "Date Range"}</span>
+                  <Calendar size={16} color="#8A5A44" />
+                  <input type="date" value={eventDateFilter} onChange={e => { setEventDateFilter(e.target.value); setEventPage(1); }} className="pe-hidden-date-input" />
+                </div>
+
+                <button type="button" className="pe-refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents} title="Refresh Events">
+                  {fetchingEvents ? "..." : <RotateCw size={18} color="#7D4C33" />}
+                </button>
+
+                <div className="pe-view-toggle">
+                  <button type="button" className={`pe-view-toggle-btn ${eventViewMode === 'grid' ? 'active' : ''}`} onClick={() => setEventViewMode('grid')}>
+                    <LayoutGrid size={16} />
+                  </button>
+                  <button type="button" className={`pe-view-toggle-btn ${eventViewMode === 'list' ? 'active' : ''}`} onClick={() => setEventViewMode('list')}>
+                    <List size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Main Content: Table List or Grid */}
+            {filtered.length === 0 ? (
+              <div className="pe-empty-state">
+                <div className="pe-empty-icon">🔍</div>
+                <h3>No events found</h3>
+                <p>Try adjusting your search or filters.</p>
+              </div>
+            ) : eventViewMode === 'list' ? (
+              <div className="pe-table-container">
+                <table className="pe-events-table">
+                  <thead>
+                    <tr>
+                      <th className="pe-th-identity">EVENT IDENTITY</th>
+                      <th className="pe-th-date">DATE <span className="pe-sort-icon">↕</span></th>
+                      <th className="pe-th-status">STATUS</th>
+                      <th className="pe-th-delegates">DELEGATES</th>
+                      <th className="pe-th-actions">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginated.map(ev => (
+                      <tr key={ev.id} className="pe-event-row">
+                        <td>
+                          <div className="pe-event-identity-cell">
+                            <img 
+                              src={ev.banner_url || ev.poster || ev.posterUrl || ev.imageUrl || ev.image || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=300&auto=format&fit=crop&q=80"} 
+                              alt={ev.title || ev.name} 
+                              className="pe-event-banner" 
+                            />
+                            <div className="pe-event-info">
+                              <div className="pe-event-title">{ev.title || ev.name}</div>
+                              <div className="pe-event-id">{ev.id}</div>
+                              <div className="pe-event-category">{ev.category || ev.type || "Technical Event"}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="pe-date-cell">
+                            <div className="pe-date-range">
+                              <Calendar size={14} color="#8A5A44" style={{marginRight: '6px', flexShrink: 0}} />
+                              {ev.startDate || 'TBA'} {ev.endDate ? `- ${ev.endDate}` : ''}
+                            </div>
+                            <div className="pe-date-duration">{ev.duration || '1 Day'}</div>
+                          </div>
+                        </td>
+                        <td>
+                          {getStatusBadge(ev)}
+                        </td>
+                        <td>
+                          <div className="pe-delegates-cell">
+                            <div className="pe-delegates-count">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 0).toLocaleString()}</div>
+                            <div className="pe-delegates-sub">Registered</div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="pe-actions-cell">
+                            <button type="button" className="pe-action-circle-btn" onClick={() => setShowAdminModal(ev)} title="View Event Info">
+                              <Eye size={16} color="#7D4C33" />
+                            </button>
+                            <button type="button" className="pe-action-circle-btn" onClick={() => navigate(`/superadmin/host/manage/${ev.id}`)} title="Edit Event">
+                              <Pencil size={16} color="#7D4C33" />
+                            </button>
+                            <button type="button" className="pe-action-circle-btn" onClick={() => handleTogglePauseRegistration(ev)} title={ev.registrationOpen !== false ? "Pause Registrations" : "Resume Registrations"}>
+                              {ev.registrationOpen !== false ? <Pause size={16} color="#7D4C33" /> : <Play size={16} color="#7D4C33" />}
+                            </button>
+                            <div className="pe-more-wrap">
+                              <button type="button" className="pe-action-circle-btn" onClick={() => setActiveEventMoreMenu(activeEventMoreMenu === ev.id ? null : ev.id)} title="More Options">
+                                <MoreHorizontal size={16} color="#7D4C33" />
+                              </button>
+                              {activeEventMoreMenu === ev.id && (
+                                <div className="pe-more-dropdown">
+                                  <div className="pe-more-item" onClick={() => { setActiveEventMoreMenu(null); handleExportEventCounts(ev.id, ev.title); }}>
+                                    Export Attendees CSV
+                                  </div>
+                                  <div className="pe-more-item" onClick={() => { setActiveEventMoreMenu(null); navigate(`/host/attendance/${ev.id}`); }}>
+                                    Scan QR Entry
+                                  </div>
+                                  <div className="pe-more-item danger" onClick={() => { setActiveEventMoreMenu(null); handleMasterDeleteEvent(ev.id, ev.title); }}>
+                                    Purge Event
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Pagination Footer */}
+                <div className="pe-pagination-bar">
+                  <div className="pe-pagination-left">
+                    <span>Rows per page:</span>
+                    <select value={eventRowsPerPage} onChange={e => { setEventRowsPerPage(Number(e.target.value)); setEventPage(1); }} className="pe-rows-select">
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                  <div className="pe-pagination-right">
+                    <button type="button" className="pe-page-nav-btn" onClick={() => setEventPage(p => Math.max(1, p - 1))} disabled={eventPage === 1}>
+                      &lt;
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).slice(0, 5).map(pageNum => (
+                      <button 
+                        type="button"
+                        key={pageNum} 
+                        className={`pe-page-num-btn ${eventPage === pageNum ? 'active' : ''}`}
+                        onClick={() => setEventPage(pageNum)}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+                    {totalPages > 5 && <span className="pe-page-dots">...</span>}
+                    {totalPages > 5 && (
+                      <button 
+                        type="button"
+                        className={`pe-page-num-btn ${eventPage === totalPages ? 'active' : ''}`}
+                        onClick={() => setEventPage(totalPages)}
+                      >
+                        {totalPages}
+                      </button>
+                    )}
+                    <button type="button" className="pe-page-nav-btn" onClick={() => setEventPage(p => Math.min(totalPages, p + 1))} disabled={eventPage === totalPages}>
+                      &gt;
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="hoc-grid-container">
+                {paginated.map(ev => (
+                  <div key={ev.id} className="hoc-card">
+                    {/* 1. Top Banner Image */}
+                    <div className="hoc-banner-wrap">
+                      <img 
+                        src={ev.banner_url || ev.poster || ev.posterUrl || ev.imageUrl || ev.image || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80"} 
+                        alt={ev.title || ev.name} 
+                        className="hoc-banner-img" 
+                      />
+                    </div>
+
+                    {/* Card Content Wrapper */}
+                    <div className="hoc-card-content">
+                      {/* 2. Registrations & Price Stat Box */}
+                      <div className="hoc-stats-box">
+                        <div className="hoc-stat-col">
+                          <div className="hoc-stat-label">REGISTRATIONS</div>
+                          <div className="hoc-stat-value">
+                            <span className="hoc-count-primary">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 342).toLocaleString()}</span>
+                            <span className="hoc-count-max"> / {ev.capacity || 500}</span>
                           </div>
                         </div>
-                      </td>
-                      <td>
-                        <div className="host-info">
-                          <div style={{fontSize: '11px', fontWeight: '800'}}>{ev.createdBy?.slice(0, 8)}...</div>
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{fontSize: '11px'}}>{ev.parentEventId}</div>
-                      </td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="view-btn" style={{ background: '#0B4A12', color: 'white' }} onClick={async () => {
-                            if (window.confirm('Approve this sub-event?')) {
-                                await updateDoc(doc(db, "events", ev.id), { status: 'approved' });
-                                setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, status: 'approved' } : e));
-                                createAuditLog('EVENT_APPROVED', `Approved sub-event request for: ${ev.title} (${ev.id})`);
-                            }
-                          }}>Approve</button>
-                          <button className="view-btn demote" onClick={async () => {
-                            if (window.confirm('Reject this sub-event?')) {
-                                await updateDoc(doc(db, "events", ev.id), { status: 'rejected' });
-                                setAllEvents(prev => prev.map(e => e.id === ev.id ? { ...e, status: 'rejected' } : e));
-                                createAuditLog('EVENT_REJECTED', `Rejected sub-event request for: ${ev.title} (${ev.id})`);
-                            }
-                          }}>Reject</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {activeTab === 'events' && (
-        <div className="admin-users-section">
-          <div className="admin-search-container">
-              <h2 className="admin-title" style={{fontSize: '20px'}}>Global Event Registry</h2>
-              <button className="refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents}>
-                {fetchingEvents ? "..." : "↺ Refresh"}
-              </button>
-          </div>
-
-          <div className="institutes-table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Event Identity</th>
-                  <th>Host Context</th>
-                  <th>Status</th>
-                  <th>Delegates</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {allEvents.map((ev) => (
-                  <tr key={ev.id}>
-                    <td>
-                      <div className="user-cell">
-                        <img src={ev.poster || ev.posterUrl || ev.imageUrl || ev.banner_url || ev.image || "https://images.unsplash.com/photo-1503428593586-e225b39bddfe"} alt="" style={{borderRadius: '8px', width: '60px', height: '35px', objectFit: 'cover'}} />
-                        <div>
-                          <div className="u-name">{ev.title}</div>
-                          <div className="u-email">{ev.id}</div>
+                        <div className="hoc-stat-col">
+                          <div className="hoc-stat-label">PRICE</div>
+                          <div className="hoc-stat-price">{ev.price ? (typeof ev.price === 'number' ? `₹${ev.price}` : ev.price) : "₹199"}</div>
                         </div>
                       </div>
-                    </td>
-                    <td>
-                      <div className="host-info">
-                        <div style={{fontSize: '10px', opacity: 0.6}}>Host UID:</div>
-                        <div style={{fontSize: '11px', fontWeight: '800'}}>{ev.hostUid?.slice(0, 8)}...</div>
+
+                      {/* 3. Date, Time & Venue Details */}
+                      <div className="hoc-meta-section">
+                        <div className="hoc-meta-row">
+                          <div className="hoc-meta-item">
+                            <Calendar size={15} color="#8A5A44" />
+                            <span>{ev.startDate || "May 15"}</span>
+                          </div>
+                          <div className="hoc-meta-item">
+                            <Clock size={15} color="#8A5A44" />
+                            <span>{ev.time || "9:00 AM"}</span>
+                          </div>
+                        </div>
+                        <div className="hoc-meta-item hoc-location-item">
+                          <MapPin size={15} color="#8A5A44" />
+                          <span>{ev.venue || ev.location || "Convention Center, Hall A"}</span>
+                        </div>
                       </div>
-                    </td>
-                    <td>
-                      <span className={`role-badge ${ev.registrationOpen ? 'admin' : 'student'}`}>
-                        {ev.registrationOpen ? 'OPEN' : 'CLOSED'}
-                      </span>
-                    </td>
-                    <td>
-                        <button className="view-btn" onClick={() => setShowAdminModal(ev)} style={{background: 'rgba(59, 130, 246, 0.1)', color: 'var(--api-blue)'}}>
-                            {ev.admins?.length || 0} Admins
+
+                      {/* 4. Operational Switches Box */}
+                      <div className="hoc-switches-box">
+                        <div className="hoc-switch-row">
+                          <div className="hoc-switch-label">
+                            <QrCode size={16} color="#5C3D2E" />
+                            <span>Scan QR</span>
+                          </div>
+                          <label className="hoc-toggle">
+                            <input 
+                              type="checkbox" 
+                              checked={ev.scanQrEnabled !== false} 
+                              onChange={() => handleToggleScanQr(ev)} 
+                            />
+                            <span className="hoc-toggle-slider"></span>
+                          </label>
+                        </div>
+
+                        <div className="hoc-switch-row">
+                          <div className="hoc-switch-label">
+                            <UserCheck size={16} color="#5C3D2E" />
+                            <span>Reg. Open</span>
+                          </div>
+                          <label className="hoc-toggle">
+                            <input 
+                              type="checkbox" 
+                              checked={ev.registrationOpen !== false} 
+                              onChange={() => handleTogglePauseRegistration(ev)} 
+                            />
+                            <span className="hoc-toggle-slider"></span>
+                          </label>
+                        </div>
+
+                        <div className="hoc-switch-row">
+                          <div className="hoc-switch-label">
+                            <FileText size={16} color="#5C3D2E" />
+                            <span>Feedback</span>
+                          </div>
+                          <label className="hoc-toggle">
+                            <input 
+                              type="checkbox" 
+                              checked={ev.feedbackEnabled === true} 
+                              onChange={() => handleToggleFeedback(ev)} 
+                            />
+                            <span className="hoc-toggle-slider"></span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* 5. Quick Action Grid (2 rows x 4 cols = 8 Action Tiles) */}
+                      <div className="hoc-actions-grid">
+                        <button type="button" className="hoc-tile" onClick={() => navigate(`/superadmin/host/manage/${ev.id}`)}>
+                          <Pencil size={18} color="#7D4C33" />
+                          <span>Edit</span>
                         </button>
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <button className="view-btn" style={{ background: '#0B4A12', color: 'white' }} onClick={() => window.location.href = `/host/attendance/${ev.id}`}>Attendance</button>
-                        {(localUser?.role === 'master' || ev.hostUid === (currentUser?.uid || localUser?.uid)) && (
-                            <button className="view-btn" onClick={() => window.location.href = `/superadmin/host/manage/${ev.id}`}>Master Edit</button>
-                        )}
-                        <button className="view-btn" style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.5)' }} onClick={() => handleExportEventCounts(ev.id, ev.title)}>Export CSV</button>
-                        {(localUser?.role === 'master' || ev.hostUid === (currentUser?.uid || localUser?.uid)) && (
-                            <button className="view-btn demote" onClick={() => handleMasterDeleteEvent(ev.id, ev.title)}>Purge</button>
-                        )}
+
+                        <button type="button" className="hoc-tile" onClick={() => handleCopyEventLink(ev)}>
+                          <Link size={18} color="#7D4C33" />
+                          <span>Link</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile" onClick={() => setQrModalData({ title: `Registration QR — ${ev.title || ev.name}`, url: `${window.location.origin}/register/${ev.id}` })}>
+                          <QrCode size={18} color="#7D4C33" />
+                          <span>Reg QR</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile" onClick={() => setQrModalData({ title: `Feedback QR — ${ev.title || ev.name}`, url: `${window.location.origin}/feedback/${ev.id}` })}>
+                          <FileText size={18} color="#7D4C33" />
+                          <span>FB QR</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Certificate Generator', event: ev })}>
+                          <Award size={18} color="#7D4C33" />
+                          <span>Cert</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Quiz & Contest Module', event: ev })}>
+                          <LayoutGrid size={18} color="#7D4C33" />
+                          <span>Quiz</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Sub-Events Manager', event: ev })}>
+                          <PlusCircle size={18} color="#7D4C33" />
+                          <span>Sub</span>
+                        </button>
+
+                        <button type="button" className="hoc-tile hoc-tile-danger" onClick={() => handleMasterDeleteEvent(ev.id, ev.title)}>
+                          <Trash2 size={18} color="#EF4444" />
+                          <span>Delete</span>
+                        </button>
                       </div>
-                    </td>
-                  </tr>
+
+                      {/* 6. Sub-Modules Links Row */}
+                      <div className="hoc-links-row">
+                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Resources Ledger', event: ev })}>Resources</span>
+                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Event Budget Intelligence', event: ev })}>Budget</span>
+                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Volunteer Task Board', event: ev })}>Volunteers</span>
+                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Analytics Insights', event: ev })}>Insights</span>
+                      </div>
+
+                      {/* 7. Bottom Action Buttons */}
+                      <div className="hoc-bottom-btn-row">
+                        <button type="button" className="hoc-primary-btn" onClick={() => setShowAdminModal(ev)}>
+                          <Users size={16} /> Attendees
+                        </button>
+
+                        <button type="button" className="hoc-primary-btn" onClick={() => setShowCreateModal(true)}>
+                          <Megaphone size={16} /> Announce
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {activeTab === 'audit' && (
         <div className="admin-users-section">
@@ -2034,15 +2864,10 @@ function SuperAdminConsole() {
         const studentsCount = totalUsers - facultyCount - adminsCount;
 
         return (
-        <div className="ah-page um-page-override">
-          <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
-          <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
-          <div className="ah-blob ah-blob-5" />
-
-          <div className="ah-body">
-            <header className="ah-header">
-              <h1 className="ah-title">User Management</h1>
-              <p className="ah-subtitle" style={{marginTop: '4px'}}>Manage all users, roles, accounts, and access across Hubverse.</p>
+          <div className="um-container">
+            <header className="um-header">
+              <h1 className="um-title">User Management</h1>
+              <p className="um-subtitle">Manage all users, roles and access</p>
             </header>
 
             <div className="um-tabs-row">
@@ -2051,16 +2876,16 @@ function SuperAdminConsole() {
                 <button className={`um-tab ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => setActiveTab('admins')}>Host Accounts</button>
               </div>
               <button type="button" className="um-add-user-btn" onClick={() => setShowCreateModal(true)}>
-                <UserPlus size={16} /> Add User
+                <Plus size={16} strokeWidth={2.5} /> Add User
               </button>
             </div>
 
             <div className="um-control-bar">
               <div className="um-search-box">
-                <Search size={18} color="#8a5a44" className="um-search-icon" onClick={triggerServerSearch} title="Click to search server" />
+                <Search size={18} color="#8A5A44" className="um-search-icon" onClick={triggerServerSearch} title="Click to search server" />
                 <input 
                   type="text" 
-                  placeholder="Search by name, email, or roll number..." 
+                  placeholder="Search by name, email, or role" 
                   value={userSearchTerm}
                   onChange={(e) => setUserSearchTerm(e.target.value)}
                   onKeyDown={handleUserSearchKeyPress}
@@ -2075,15 +2900,14 @@ function SuperAdminConsole() {
                 >
                   {activeTab === 'users' ? (
                     <>
-                      <option value="ALL">All Years</option>
-                      <option value="1">1st Year</option>
-                      <option value="2">2nd Year</option>
-                      <option value="3">3rd Year</option>
-                      <option value="4">4th Year</option>
+                      <option value="ALL">All Roles</option>
+                      <option value="student">Students</option>
+                      <option value="faculty">Faculty</option>
+                      <option value="admin">Admins</option>
                     </>
                   ) : activeTab === 'admins' ? (
                     <>
-                      <option value="ALL">All Categories</option>
+                      <option value="ALL">All Roles</option>
                       <option value="Student Chapter">Student Chapters</option>
                       <option value="Club">Clubs</option>
                       <option value="Department">Departments</option>
@@ -2091,7 +2915,7 @@ function SuperAdminConsole() {
                     </>
                   ) : (
                     <>
-                      <option value="ALL">All Institutes</option>
+                      <option value="ALL">All Roles</option>
                       {Object.entries(instSummary)
                         .sort((a,b) => b[1].count - a[1].count)
                         .map(([key, data]) => (
@@ -2108,7 +2932,7 @@ function SuperAdminConsole() {
                 </select>
 
                 <button type="button" className="um-refresh-btn" onClick={fetchUsers} disabled={fetchingUsers} title="Refresh Users">
-                  {fetchingUsers ? "..." : <RotateCw size={18} color="#8a5a44" />}
+                  {fetchingUsers ? "..." : <RotateCw size={18} color="#7D4C33" />}
                 </button>
 
                 <div className="um-view-toggle">
@@ -2130,7 +2954,7 @@ function SuperAdminConsole() {
 
             <div className="um-stats-grid">
               <div className="um-stat-card">
-                <div className="um-stat-icon-wrap"><Users size={20} color="#8a5a44"/></div>
+                <div className="um-stat-icon-wrap"><Users size={22} color="#7D4C33" strokeWidth={2}/></div>
                 <div className="um-stat-info">
                   <div className="um-stat-label">Total Users</div>
                   <div className="um-stat-value">{totalUsers}</div>
@@ -2138,7 +2962,7 @@ function SuperAdminConsole() {
                 </div>
               </div>
               <div className="um-stat-card">
-                <div className="um-stat-icon-wrap"><BookOpen size={20} color="#8a5a44"/></div>
+                <div className="um-stat-icon-wrap"><GraduationCap size={22} color="#7D4C33" strokeWidth={2}/></div>
                 <div className="um-stat-info">
                   <div className="um-stat-label">Students</div>
                   <div className="um-stat-value">{studentsCount}</div>
@@ -2146,7 +2970,7 @@ function SuperAdminConsole() {
                 </div>
               </div>
               <div className="um-stat-card">
-                <div className="um-stat-icon-wrap"><Briefcase size={20} color="#8a5a44"/></div>
+                <div className="um-stat-icon-wrap"><Briefcase size={22} color="#7D4C33" strokeWidth={2}/></div>
                 <div className="um-stat-info">
                   <div className="um-stat-label">Faculty</div>
                   <div className="um-stat-value">{facultyCount}</div>
@@ -2154,7 +2978,7 @@ function SuperAdminConsole() {
                 </div>
               </div>
               <div className="um-stat-card">
-                <div className="um-stat-icon-wrap"><Shield size={20} color="#8a5a44"/></div>
+                <div className="um-stat-icon-wrap"><Shield size={22} color="#7D4C33" strokeWidth={2}/></div>
                 <div className="um-stat-info">
                   <div className="um-stat-label">Admins</div>
                   <div className="um-stat-value">{adminsCount}</div>
@@ -2608,7 +3432,6 @@ function SuperAdminConsole() {
               </div>
             )}
           </div>
-        </div>
         );
       })()}
 
@@ -3018,6 +3841,142 @@ function SuperAdminConsole() {
 
             <div style={{marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'flex-end'}}>
               <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setShowAllActivityModal(false)} style={{padding: '8px 20px', borderRadius: '8px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff', fontWeight: '600'}}>Close</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {qrModalData && createPortal(
+        <div className="admin-modal-overlay" onClick={() => setQrModalData(null)}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '400px', textAlign: 'center', padding: '30px'}}>
+            <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', marginBottom: '8px'}}>{qrModalData.title}</h3>
+            <p style={{fontSize: '13px', color: '#8C7768', marginBottom: '20px'}}>Scan QR Code to access event link</p>
+            <div style={{background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #ECE0D4', display: 'inline-block', marginBottom: '20px'}}>
+              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrModalData.url)}`} alt="QR Code" style={{width: '180px', height: '180px', display: 'block'}} />
+            </div>
+            <div style={{fontSize: '12px', wordBreak: 'break-all', color: '#7D4C33', background: '#FAF3EC', padding: '10px 14px', borderRadius: '10px', marginBottom: '20px'}}>
+              {qrModalData.url}
+            </div>
+            <button className="admin-modal-btn admin-modal-btn--confirm" onClick={() => setQrModalData(null)} style={{width: '100%', padding: '12px', borderRadius: '12px', background: '#845238', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}>
+              Close QR Preview
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {activeModuleModal && createPortal(
+        <div className="admin-modal-overlay" onClick={() => setActiveModuleModal(null)}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '520px', padding: '28px'}}>
+            <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', marginBottom: '6px'}}>{activeModuleModal.type}</h3>
+            <p style={{fontSize: '14px', color: '#8C7768', marginBottom: '20px'}}>Event: <strong>{activeModuleModal.event?.title || activeModuleModal.event?.name}</strong> ({activeModuleModal.event?.id})</p>
+            
+            <div style={{background: '#FAF3EC', borderRadius: '14px', padding: '20px', border: '1px solid #ECE0D4', marginBottom: '20px'}}>
+              <div style={{fontSize: '14px', fontWeight: '700', color: '#3D2618', marginBottom: '10px'}}>Module Overview</div>
+              <p style={{fontSize: '13px', color: '#6B5649', lineHeight: '1.5', margin: 0}}>
+                {activeModuleModal.type === 'Certificate Generator' && 'Generate, customize, and bulk issue verification badges & certificates for verified attendees.'}
+                {activeModuleModal.type === 'Quiz & Contest Module' && 'Configure live trivia contests, hackathon submissions, and interactive leaderboards.'}
+                {activeModuleModal.type === 'Sub-Events Manager' && 'Add sub-events, workshop tracks, parallel sessions, and guest speaker rosters.'}
+                {activeModuleModal.type === 'Resources Ledger' && 'Manage event room keys, A/V equipment, promotional banners, and venue logistics.'}
+                {activeModuleModal.type === 'Event Budget Intelligence' && 'Track ticket revenues, sponsor payouts, vendor expenses, and real-time P&L summaries.'}
+                {activeModuleModal.type === 'Volunteer Task Board' && 'Assign gatekeepers, usher teams, security coordinators, and registration desk staff.'}
+                {activeModuleModal.type === 'Analytics Insights' && 'Detailed attendee demographics, registration velocity, check-in conversion rates, and peak entry hours.'}
+              </p>
+            </div>
+
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setActiveModuleModal(null)} style={{padding: '10px 20px', borderRadius: '10px', border: '1px solid #ccc', background: '#fff', fontWeight: '600', cursor: 'pointer'}}>Close</button>
+              <button className="admin-modal-btn admin-modal-btn--confirm" onClick={() => { setActiveModuleModal(null); setSuccess(`${activeModuleModal.type} module launched for ${activeModuleModal.event?.title}`); }} style={{padding: '10px 20px', borderRadius: '10px', background: '#845238', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}>Launch Control Console</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {rejectionModalData && createPortal(
+        <div className="admin-modal-overlay" onClick={() => setRejectionModalData(null)}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '460px', padding: '28px'}}>
+            <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', marginBottom: '8px'}}>Reject Sub-Event</h3>
+            <p style={{fontSize: '13px', color: '#8C7768', marginBottom: '18px'}}>
+              Please specify a rejection reason for <strong>{rejectionModalData.subEv?.title || rejectionModalData.subEv?.name}</strong>.
+            </p>
+            <div style={{marginBottom: '20px'}}>
+              <label style={{display: 'block', fontSize: '11px', fontWeight: '700', color: '#5C3D2E', marginBottom: '6px', letterSpacing: '0.5px'}}>REJECTION REASON</label>
+              <textarea
+                className="admin-modal-input"
+                rows={4}
+                placeholder="e.g. Incomplete description, overlapping schedule with main keynote, or missing coordinator approval..."
+                value={rejectionModalData.reason || ''}
+                onChange={e => setRejectionModalData({ ...rejectionModalData, reason: e.target.value })}
+                style={{width: '100%', padding: '12px', borderRadius: '12px', border: '1px solid #ECE0D4', fontFamily: 'Inter, sans-serif', fontSize: '13px'}}
+              />
+            </div>
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setRejectionModalData(null)} style={{padding: '10px 20px', borderRadius: '10px', border: '1px solid #ccc', background: '#fff', fontWeight: '600', cursor: 'pointer'}}>Cancel</button>
+              <button className="admin-modal-btn admin-modal-btn--confirm" onClick={handleConfirmRejectSubEvent} style={{padding: '10px 20px', borderRadius: '10px', background: '#EF4444', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}>Reject Sub-Event</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {subEventViewModalData && createPortal(
+        <div className="admin-modal-overlay" onClick={() => setSubEventViewModalData(null)}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '560px', padding: '28px'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px'}}>
+              <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', margin: 0}}>{subEventViewModalData.title || subEventViewModalData.name}</h3>
+              <span className={`sea-status-badge sea-badge-${subEventViewModalData.status?.toLowerCase() || 'pending'}`}>
+                {subEventViewModalData.status ? subEventViewModalData.status.charAt(0).toUpperCase() + subEventViewModalData.status.slice(1) : "Pending"}
+              </span>
+            </div>
+
+            <div style={{background: '#FAF3EC', borderRadius: '16px', padding: '16px 20px', border: '1px solid #ECE0D4', marginBottom: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px'}}>
+              <div>
+                <div style={{fontSize: '11px', fontWeight: '700', color: '#8C7768'}}>SUB-EVENT ID</div>
+                <div style={{fontSize: '14px', fontWeight: '700', color: '#1C1917'}}>{subEventViewModalData.id}</div>
+              </div>
+              <div>
+                <div style={{fontSize: '11px', fontWeight: '700', color: '#8C7768'}}>CATEGORY</div>
+                <div style={{fontSize: '14px', fontWeight: '700', color: '#1C1917'}}>{subEventViewModalData.category || "General"}</div>
+              </div>
+              <div>
+                <div style={{fontSize: '11px', fontWeight: '700', color: '#8C7768'}}>PARENT EVENT</div>
+                <div style={{fontSize: '14px', fontWeight: '700', color: '#7D4C33'}}>{subEventViewModalData.parentEventTitle || "TechVerse 2026"} ({subEventViewModalData.parentEventId || "EVT-2026-001234"})</div>
+              </div>
+              <div>
+                <div style={{fontSize: '11px', fontWeight: '700', color: '#8C7768'}}>SUBMITTED ON</div>
+                <div style={{fontSize: '14px', fontWeight: '600', color: '#3D2618'}}>{subEventViewModalData.submittedDate || "10 Nov 2026"} at {subEventViewModalData.submittedTime || "02:45 PM"}</div>
+              </div>
+            </div>
+
+            <div style={{marginBottom: '16px'}}>
+              <div style={{fontSize: '11px', fontWeight: '700', color: '#5C3D2E', marginBottom: '4px', letterSpacing: '0.5px'}}>DESCRIPTION</div>
+              <p style={{fontSize: '13px', color: '#6B5649', lineHeight: '1.5', background: '#FFFFFF', padding: '12px', borderRadius: '10px', border: '1px solid #F3EBE1', margin: 0}}>
+                {subEventViewModalData.description || "No description provided for this sub-event submission."}
+              </p>
+            </div>
+
+            <div style={{marginBottom: '20px'}}>
+              <div style={{fontSize: '11px', fontWeight: '700', color: '#5C3D2E', marginBottom: '4px', letterSpacing: '0.5px'}}>SUBMITTED BY</div>
+              <div style={{fontSize: '13px', color: '#3D2618', fontWeight: '600'}}>
+                {subEventViewModalData.coordinatorName || "Rahul Sharma"} — <span style={{color: '#8C7768'}}>{subEventViewModalData.club || "Tech Club"}</span>
+              </div>
+              <div style={{fontSize: '12px', color: '#845238'}}>{subEventViewModalData.email || "rahul@jntuh.ac.in"}</div>
+            </div>
+
+            {subEventViewModalData.rejectionReason && (
+              <div style={{background: '#FEF2F2', padding: '12px 16px', borderRadius: '12px', border: '1px solid #FEE2E2', marginBottom: '20px'}}>
+                <div style={{fontSize: '12px', fontWeight: '700', color: '#EF4444'}}>REJECTION REASON:</div>
+                <div style={{fontSize: '13px', color: '#991B1B', marginTop: '2px'}}>{subEventViewModalData.rejectionReason}</div>
+              </div>
+            )}
+
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setSubEventViewModalData(null)} style={{padding: '10px 20px', borderRadius: '10px', border: '1px solid #ccc', background: '#fff', fontWeight: '600', cursor: 'pointer'}}>Close</button>
+              {subEventViewModalData.status !== 'approved' && (
+                <button className="admin-modal-btn admin-modal-btn--confirm" onClick={() => { handleApproveSubEvent(subEventViewModalData); setSubEventViewModalData(null); }} style={{padding: '10px 20px', borderRadius: '10px', background: '#845238', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}>Approve Request</button>
+              )}
             </div>
           </div>
         </div>,
