@@ -1,0 +1,297 @@
+/* ════════════════ NAVBAR ════════════════ */
+.ah-navbar {
+  position: sticky;
+  top: 0;
+  flex: 0 0 auto;
+  left: 0;
+  right: 0;
+  min-height: var(--ah-navbar-h, 70px);
+  background: var(--ah-nav-bg);
+  backdrop-filter: blur(3.3px);
+  -webkit-backdrop-filter: blur(3.3px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(20px, 3.2vw, 41px) 0 clamp(18px, 2.9vw, 37px);
+  z-index: 1000;
+  animation: navDropIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes navDropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ah-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.ah-nav-brand:hover {
+  opacity: 0.85;
+}
+
+.ah-nav-logo {
+  height: clamp(48px, 5.3vw, 68px);
+  width: clamp(60px, 6.6vw, 85px);
+  object-fit: cover;
+}
+
+.ah-nav-wordmark {
+  font-size: clamp(18px, 1.85vw, 24px);
+  font-weight: 700;
+  color: #8E5945;
+  letter-spacing: clamp(0.6px, 0.075vw, 0.96px);
+  margin-left: clamp(2px, 0.3vw, 4px);
+  line-height: clamp(1.1, 1.2, 1.25);
+}
+
+.ah-nav-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(20px, 2.9vw, 40px);
+}
+
+.ah-nav-link {
+  position: relative;
+  font-size: clamp(14px, 1.2vw, 16px);
+  font-weight: 500;
+  color: #927262;
+  letter-spacing: clamp(0.45px, 0.06vw, 0.65px);
+  cursor: pointer;
+  text-decoration: none;
+  padding-bottom: clamp(3px, 0.3vw, 4px);
+  line-height: clamp(1.2, 1.3, 1.4);
+  transition: color 0.2s, transform 0.2s;
+  user-select: none;
+  display: inline-block;
+}
+
+.ah-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.ah-nav-link:hover {
+  color: var(--ah-brown);
+  transform: translateY(-2px);
+}
+
+.ah-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+.ah-nav-link--active {
+  font-size: clamp(15px, 1.39vw, 19px);
+  font-weight: 700;
+  color: #966C54;
+  letter-spacing: clamp(0.55px, 0.07vw, 0.76px);
+}
+
+.ah-nav-link--active::after {
+  transform: scaleX(1);
+}
+
+.ah-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.17vw, 16px);
+}
+
+.ah-nav-icon {
+  width: clamp(19px, 1.83vw, 25px);
+  height: clamp(19px, 1.83vw, 25px);
+  object-fit: contain;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.ah-nav-icon:hover {
+  opacity: 1;
+  transform: scale(1.08);
+}
+
+.ah-nav-icon:active {
+  transform: scale(0.92);
+}
+
+.ah-nav-bell-wrap {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.ah-nav-icon-btn {
+  background: var(--ah-white, #fff);
+  border: 0.753px solid rgba(26, 26, 26, 0.12);
+  border-radius: 50%;
+  width: clamp(34px, 2.93vw, 40px);
+  height: clamp(34px, 2.93vw, 40px);
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ah-nav-icon-btn:hover {
+  border-color: var(--ah-brown, #8B5A2B);
+  background: rgba(139, 90, 43, 0.06);
+}
+
+.ah-nav-icon-btn:focus-visible {
+  outline: 2px solid var(--ah-brown);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.ah-nav-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: clamp(6px, 0.59vw, 8px);
+  height: clamp(6px, 0.59vw, 8px);
+  border-radius: 50%;
+  background: #EF4444;
+  border: clamp(1px, 0.11vw, 1.5px) solid var(--ah-nav-bg, #FFF1E1);
+}
+
+.ah-nav-icon--profile {
+  width: clamp(19px, 1.83vw, 25px);
+  height: clamp(19px, 1.83vw, 25px);
+}
+
+
+@media (max-width: 900px) {
+  .ah-navbar {
+    padding: 0 clamp(16px, 2.8vw, 20px);
+  }
+
+  .ah-nav-links {
+    gap: clamp(18px, 2.7vw, 24px);
+  }
+}
+
+
+@media (max-width: 640px) {
+  .ah-nav-wordmark {
+    display: none;
+  }
+
+  .ah-nav-links {
+    gap: clamp(12px, 2.5vw, 16px);
+  }
+
+  .ah-nav-link {
+    font-size: clamp(13px, 2.2vw, 14px);
+  }
+
+  .ah-nav-link--active {
+    font-size: clamp(14px, 2.35vw, 15px);
+  }
+}
+
+/* ── NAV ACTION WRAPPERS (search/bell/profile dropdowns) ── */
+.ah-nav-action-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ah-nav-search-box {
+  position: absolute;
+  top: clamp(40px, 3.2vw, 44px);
+  right: 0;
+  background: #FFFFFF;
+  border-radius: clamp(11px, 1vw, 14px);
+  box-shadow: 0px 10px 40px rgba(0, 0, 0, 0.12);
+  padding: clamp(6px, 0.6vw, 8px);
+  z-index: 1200;
+  min-width: clamp(190px, 17.6vw, 240px);
+}
+
+.ah-nav-search-box input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: clamp(12px, 1.03vw, 14px);
+  font-family: 'Inter', sans-serif;
+  padding: clamp(8px, 0.73vw, 10px) clamp(11px, 1.03vw, 14px);
+  border-radius: clamp(8px, 0.73vw, 10px);
+  background: rgba(139, 90, 43, 0.06);
+  color: #1A1A1A;
+  box-sizing: border-box;
+  line-height: clamp(1.2, 1.3, 1.4);
+}
+
+.ah-nav-dropdown {
+  position: absolute;
+  top: clamp(40px, 3.2vw, 44px);
+  right: 0;
+  min-width: clamp(175px, 15.4vw, 210px);
+  background: #FFFFFF;
+  border-radius: clamp(11px, 1vw, 14px);
+  box-shadow: 0px 10px 40px rgba(0, 0, 0, 0.12);
+  padding: clamp(12px, 1.17vw, 16px);
+  z-index: 1200;
+}
+
+.ah-nav-dropdown-empty {
+  margin: 0;
+  font-size: clamp(11px, 0.95vw, 13px);
+  color: rgba(26, 26, 26, 0.55);
+  text-align: center;
+  line-height: clamp(1.2, 1.3, 1.4);
+}
+
+.ah-nav-dropdown-email {
+  margin: 0 0 clamp(9px, 0.88vw, 12px) 0;
+  font-size: clamp(11px, 0.95vw, 13px);
+  font-weight: 600;
+  color: #1A1A1A;
+  word-break: break-all;
+  line-height: clamp(1.2, 1.3, 1.4);
+}
+
+.ah-nav-dropdown-logout {
+  width: 100%;
+  padding: clamp(8px, 0.73vw, 10px);
+  border-radius: clamp(8px, 0.73vw, 10px);
+  border: none;
+  background: #8B5A2B;
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: clamp(11px, 0.95vw, 13px);
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  line-height: clamp(1.2, 1.3, 1.4);
+}
+
+.ah-nav-dropdown-logout:hover {
+  opacity: 0.85;
+}

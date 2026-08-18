@@ -106,7 +106,6 @@
 
 /* ─── Base Container ─────────────────────────────────────────── */
 .my-events-container {
-  min-height: 100vh;
   background-color: #e9dcca;
   font-family: 'Helvetica Neue', Arial, sans-serif;
   padding-top: 1px;
@@ -1224,7 +1223,7 @@ color: #e19f5d;
 
   /* Container */
   .my-events-container {
-    padding-top: 70px;
+    padding-top: 0;
     padding-bottom: 80px;
   }
 
