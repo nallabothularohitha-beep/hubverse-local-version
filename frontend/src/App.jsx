@@ -21,6 +21,7 @@ const RefundPolicy = lazy(() => import("./pages/RefundPolicy/RefundPolicy"));
 const ContactUs = lazy(() => import("./pages/ContactUs/ContactUs"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy/ShippingPolicy"));
 const EventRegistration = lazy(() => import("./pages/Registration/EventRegistration"));
+const Team = lazy(() => import("./pages/Team/Team"));
 const PageTransition = lazy(() => import("./components/Transitions/PageTransition"));
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import logo from "./assets/Fotter_logo.png";
@@ -146,7 +147,7 @@ function Layout() {
     "/host/attendance", "/host/feedback", "/feedback",
     "/host/resources", "/host/budget", "/host/volunteers",
     "/master/console", "/master/refunds", "/master/api",
-    "/hub", "/h", "/transactions",
+    "/hub", "/h", "/transactions", "/team",
   ];
 
   const hideNavbar = hideNavbarRoutes.some(
@@ -242,6 +243,7 @@ function Layout() {
                   <Route path="/my-events"     element={<PageTransition><MyEvents /></PageTransition>} />
                   <Route path="/networking"    element={<PageTransition><Networking /></PageTransition>} />
                   <Route path="/notifications" element={<PageTransition><Notifications /></PageTransition>} />
+                  <Route path="/team"          element={<PageTransition><Team /></PageTransition>} />
 
                   <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                   <Route path="/event/register" element={<PageTransition><EventRegistration /></PageTransition>} />
