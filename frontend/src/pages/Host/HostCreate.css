@@ -123,8 +123,7 @@
 /* ── PAGE LAYOUT ── */
 .host-create-page {
   background-color: var(--host-bg-beige);
-  min-height: 100vh;
-  padding: 56px 40px 0 40px;
+  padding: clamp(24px, 4vw, 56px) clamp(16px, 2.8vw, 40px) 0 clamp(16px, 2.8vw, 40px);
   font-family: 'Inter', sans-serif;
   color: var(--host-text-main);
   box-sizing: border-box;
@@ -149,14 +148,14 @@
 .hc-breadcrumb {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: clamp(4px, 0.4vw, 6px);
+  font-size: clamp(10px, 0.85vw, 12px);
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--host-brown-primary);
   cursor: pointer;
-  margin-bottom: 16px;
+  margin-bottom: clamp(10px, 1.1vw, 16px);
   width: fit-content;
   transition: opacity 0.2s ease;
 }
@@ -167,42 +166,42 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 32px;
+  margin-bottom: clamp(18px, 2.2vw, 32px);
 }
 
 .title-group h1 {
-  font-size: 72px;
+  font-size: clamp(32px, 5vw, 72px);
   font-weight: 900;
-  letter-spacing: -1.677px;
+  letter-spacing: clamp(-1.677px, -0.1vw, -0.8px);
   line-height: normal;
-  margin: 0 0 12px 0;
+  margin: 0 0 clamp(6px, 0.8vw, 12px) 0;
 }
 
 .title-group p {
   color: var(--host-text-muted);
-  font-size: 18px;
+  font-size: clamp(14px, 1.25vw, 18px);
   font-weight: 400;
-  line-height: 28px;
-  letter-spacing: -0.439px;
+  line-height: clamp(20px, 1.95vw, 28px);
+  letter-spacing: clamp(-0.439px, -0.03vw, -0.2px);
   margin: 0;
 }
 
 .stepper-group {
   display: flex;
-  gap: 12px;
+  gap: clamp(6px, 0.8vw, 12px);
   align-items: center;
 }
 
 .step-circle {
-  width: 44px;
-  height: 44px;
+  width: clamp(32px, 3.1vw, 44px);
+  height: clamp(32px, 3.1vw, 44px);
   border-radius: 50%;
   background: rgba(0,0,0,0.05);
   display: flex;
   justify-content: center;
   align-items: center;
   font-weight: 700;
-  font-size: 14px;
+  font-size: clamp(11px, 1vw, 14px);
   color: var(--host-text-muted);
   border: none;
   transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
@@ -230,47 +229,47 @@
 .section-bar {
   width: 100%;
   background: var(--host-brown-gradient);
-  border-radius: 24px;
-  padding: 28px 32px;
+  border-radius: clamp(14px, 1.7vw, 24px);
+  padding: clamp(16px, 2vw, 28px) clamp(18px, 2.2vw, 32px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  margin-bottom: 40px;
+  margin-bottom: clamp(20px, 2.8vw, 40px);
 }
 
 .section-bar-content {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: clamp(10px, 1.1vw, 16px);
 }
 
 .step-name {
   color: #FFF;
-  font-size: 30px;
+  font-size: clamp(18px, 2.1vw, 30px);
   font-weight: 700;
 }
 
 .progress-track {
   width: 100%;
-  height: 6px;
+  height: clamp(4px, 0.45vw, 6px);
   background: rgba(255,255,255,0.20);
-  border-radius: 25px;
+  border-radius: clamp(12px, 1.7vw, 25px);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
   background: #FFFFFF;
-  border-radius: 25px;
+  border-radius: clamp(12px, 1.7vw, 25px);
   transition: width 0.6s ease;
 }
 
 /* ── MAIN GRID ── */
 .form-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 32px;
+  grid-template-columns: 1fr clamp(240px, 22.8vw, 320px);
+  gap: clamp(16px, 2.2vw, 32px);
   align-items: start;
 }
 
@@ -294,7 +293,7 @@
   box-shadow: var(--precision-shadow);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: clamp(12px, 1.4vw, 20px);
   margin-bottom: var(--precision-gap);
 }
 

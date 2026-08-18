@@ -8,34 +8,14 @@ import {
   collection, query, getDocs, doc, updateDoc,
   orderBy, limit, serverTimestamp, addDoc,
 } from "firebase/firestore";
+import AdminNavbar from "../../components/AdminNavbar/AdminNavbar";
 import "./TransactionCenter.css";
-import HubverseLogo from "../../assets/Fotter_logo.png";
 
 // Logo now uses the real asset (see import above) instead of the old
 // figma.com/api/mcp/asset/... URL, which only resolved during a local
 // Figma Dev-Mode MCP session and 404'd everywhere else.
 
-// ── Nav icons — inline SVGs (stable, no expiring Figma links) ──
-// Kept in sync with HostManage.jsx / AdminConsole.jsx / Hub.jsx so every page's navbar matches exactly.
-const NavIcon = ({ size = 22, className, style, children }) => (
-  <svg
-    className={className}
-    style={style}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
-const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+
 
 // ── Firestore collections ─────────────────────────────────────────────────────
 const REGISTRATIONS_COL = "registrations";
@@ -122,10 +102,6 @@ export default function TransactionCenter({ embedded = false }) {
   const role      = (userData?.role || "").toLowerCase();
   const homeRoute = role === "master" ? "/master/console" : "/admin";
 
-  // ── Nav state ──────────────────────────────────────────────────────────────
-  const [openMenu, setOpenMenu]   = useState(null);
-  const [navSearch, setNavSearch] = useState("");
-  const navRef    = useRef(null);
   const filterRef = useRef(null);
 
   // ── Data ───────────────────────────────────────────────────────────────────
@@ -162,7 +138,6 @@ export default function TransactionCenter({ embedded = false }) {
   // ── Outside click handlers & Body Scroll Lock ──────────────────────────────
   useEffect(() => {
     const handler = (e) => {
-      if (navRef.current    && !navRef.current.contains(e.target))    setOpenMenu(null);
       if (filterRef.current && !filterRef.current.contains(e.target)) setShowFilterMenu(false);
     };
     document.addEventListener("mousedown", handler);
@@ -186,11 +161,7 @@ export default function TransactionCenter({ embedded = false }) {
     if (error)   { const t = setTimeout(() => setError(""),   4000); return () => clearTimeout(t); }
   }, [error]);
 
-  // ── Logout ─────────────────────────────────────────────────────────────────
-  const handleLogout = async () => {
-    try { await signOut(auth); } catch (_) {}
-    navigate("/login");
-  };
+
 
   // ── FETCH TRANSACTIONS FROM FIRESTORE ──────────────────────────────────────
   const fetchTransactions = useCallback(async () => {
@@ -517,94 +488,7 @@ export default function TransactionCenter({ embedded = false }) {
       )}
 
       {/* ════════════════════ NAVBAR ════════════════════ */}
-      {!embedded && (
-        <nav className="tc-navbar" ref={navRef}>
-          {/* Brand */}
-          <div className="tc-nav-brand" onClick={() => navigate(homeRoute)}>
-            <img
-              src={HubverseLogo} alt="Hubverse"
-              className="tc-nav-logo"
-            />
-            <span className="tc-nav-wordmark">HUBVERSE</span>
-          </div>
-
-          {/* Links */}
-          <div className="tc-nav-links">
-            <span className="tc-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-            <span className="tc-nav-link" onClick={() => navigate("/host/manage")}>Host</span>
-            <span className="tc-nav-link tc-nav-link--active">Transactions</span>
-            <span className="tc-nav-link" onClick={() => navigate("/hub")}>Hub</span>
-          </div>
-
-          {/* Icons */}
-          <div className="tc-nav-actions">
-            {/* Search */}
-            <div className="tc-nav-action-wrap">
-              <button
-                type="button"
-                className="tc-nav-icon-btn"
-                aria-label="Search"
-                aria-expanded={openMenu === "search"}
-                onClick={() => setOpenMenu(openMenu === "search" ? null : "search")}
-              >
-                <NavSearchIcon className="tc-nav-icon" />
-              </button>
-              {openMenu === "search" && (
-                <div className="tc-nav-dropdown tc-nav-search-box">
-                  <input
-                    autoFocus
-                    value={navSearch}
-                    onChange={(e) => setNavSearch(e.target.value)}
-                    placeholder="Search…"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Bell */}
-            <div className="tc-nav-action-wrap">
-              <button
-                type="button"
-                className="tc-nav-icon-btn tc-nav-bell-wrap"
-                aria-label="Notifications"
-                aria-expanded={openMenu === "bell"}
-                onClick={() => setOpenMenu(openMenu === "bell" ? null : "bell")}
-              >
-                <NavBellIcon className="tc-nav-icon" />
-                <span className="tc-nav-dot" />
-              </button>
-              {openMenu === "bell" && (
-                <div className="tc-nav-dropdown">
-                  <p className="tc-nav-dropdown-empty">No new notifications</p>
-                </div>
-              )}
-            </div>
-
-            {/* Profile */}
-            <div className="tc-nav-action-wrap">
-              <button
-                type="button"
-                className="tc-nav-icon-btn"
-                aria-label="Account menu"
-                aria-expanded={openMenu === "profile"}
-                onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
-              >
-                <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
-              </button>
-              {openMenu === "profile" && (
-                <div className="tc-nav-dropdown">
-                  <p className="tc-nav-dropdown-email">
-                    {currentUser?.email || "admin@hubverse.in"}
-                  </p>
-                  <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
-                    Log Out
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </nav>
-      )}
+      {!embedded && <AdminNavbar homeRoute={homeRoute} />}
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
       <div className="tc-body">

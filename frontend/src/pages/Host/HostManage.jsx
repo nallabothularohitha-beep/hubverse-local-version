@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ShareModal from '../../components/Host/ShareModal';
 import EliteBroadcaster from '../../components/Host/EliteBroadcaster';
 import DataCipher from '../../utils/DataCipher';
-import LogoImage from '../../assets/Fotter_logo.png';
+import AdminNavbar from '../../components/AdminNavbar/AdminNavbar';
 import './HostManage.css';
 
 // NOTE: This used to point at Figma-exported asset URLs (figma.com/api/mcp/asset/...).
@@ -47,9 +47,7 @@ const PeopleIcon = (p) => <Icon {...p}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 
 const ChartIcon = (p) => <Icon {...p}><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></Icon>;
 const MegaphoneIcon = (p) => <Icon {...p}><path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 9H4a1 1 0 0 0-1 1z" /><path d="M14 9.5a3 3 0 0 1 0 5" /><path d="M17 7a6.5 6.5 0 0 1 0 10" /></Icon>;
 const TargetIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></Icon>;
-const SearchIcon = (p) => <Icon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></Icon>;
-const BellIcon = (p) => <Icon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></Icon>;
-const ProfileIcon = (p) => <Icon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></Icon>;
+
 const WarningIcon = (p) => <Icon {...p}><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></Icon>;
 const StarIcon = (p) => <Icon {...p}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></Icon>;
 const ClockIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></Icon>;
@@ -60,8 +58,21 @@ const LayersIcon = (p) => <Icon {...p}><polygon points="12 2 2 7 12 12 22 7 12 2
 // ── Replacements for the icons that used to be ephemeral Figma asset URLs ──
 const PlusIcon = (p) => <Icon {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const ChevronDownIcon = (p) => <Icon {...p}><polyline points="6 9 12 15 18 9" /></Icon>;
-const CalendarIcon = (p) => <Icon {...p}><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></Icon>;
-const CheckCircleIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><polyline points="8.5 12.5 11 15 15.5 9" /></Icon>;
+const CalendarIcon = (p) => (
+    <Icon
+        {...p}
+        style={{
+            ...p.style,
+            width: 'clamp(20px, 1.25vw, 24px)',
+            height: 'clamp(20px, 1.25vw, 24px)',
+        }}
+    >
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <line x1="16" y1="2" x2="16" y2="6" />
+        <line x1="8" y1="2" x2="8" y2="6" />
+        <line x1="3" y1="10" x2="21" y2="10" />
+    </Icon>
+); const CheckCircleIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><polyline points="8.5 12.5 11 15 15.5 9" /></Icon>;
 const ArrowRightIcon = (p) => <Icon {...p}><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></Icon>;
 
 // ── Icons for the Resources / Budget / Volunteers / Insights quick-links row ──
@@ -118,17 +129,8 @@ const HostManage = () => {
     const [eventSearchTerm, setEventSearchTerm] = useState('');
     const filterRef = useRef(null);
 
-    // ── Nav UI state (search / bell / profile) ──
-    const [openMenu, setOpenMenu] = useState(null); // 'bell' | 'profile' | null
-    const [navSearchOpen, setNavSearchOpen] = useState(false);
-    const navActionsRef = useRef(null);
-
     useEffect(() => {
         const handleClickOutside = (e) => {
-            if (navActionsRef.current && !navActionsRef.current.contains(e.target)) {
-                setOpenMenu(null);
-                setNavSearchOpen(false);
-            }
             if (filterRef.current && !filterRef.current.contains(e.target)) {
                 setFilterOpen(false);
             }
@@ -214,12 +216,12 @@ const HostManage = () => {
                             }
 
                             if (isCompleted) {
-                                await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                                await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => { });
                             } else {
                                 volunteerEvents.push({ id: eSnap.id, ...eData, type: eSnap.ref.path.includes('fests') ? 'fest' : 'event', isVolunteerOnly: true });
                             }
                         } else {
-                            await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                            await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => { });
                         }
                     }
                     updateEventsState(volunteerEvents, 'volunteered');
@@ -434,73 +436,10 @@ const HostManage = () => {
     return (
         <div className="host-manage-page">
 
-            {/* ── NAVBAR ── */}
-            <nav className="hm-navbar">
-                <div className="hm-nav-brand">
-                    <img className="hm-nav-logo" src={LogoImage} alt="Hubverse" />
-                    <span className="hm-nav-wordmark">HUBVERSE</span>
-                </div>
-                <div className="hm-nav-links">
-                    <span className="hm-nav-link" onClick={() => navigate('/admin')}>Home</span>
-                    <span className="hm-nav-link active">Host</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>
-                </div>
-                <div className="hm-nav-actions" ref={navActionsRef}>
-                    <div className="hm-nav-action-wrap">
-                        <button
-                            type="button"
-                            className="hm-nav-icon-btn"
-                            aria-label="Search your events"
-                            aria-expanded={navSearchOpen}
-                            onClick={() => { setNavSearchOpen(o => !o); setOpenMenu(null); }}
-                        ><SearchIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} /></button>
-                        {navSearchOpen && (
-                            <div className="hm-nav-search-box">
-                                <input
-                                    autoFocus
-                                    type="text"
-                                    placeholder="Search your events…"
-                                    value={eventSearchTerm}
-                                    onChange={(e) => setEventSearchTerm(e.target.value)}
-                                />
-                            </div>
-                        )}
-                    </div>
-                    <div className="hm-nav-action-wrap">
-                        <button
-                            type="button"
-                            className="hm-nav-icon-btn hm-nav-bell-wrap"
-                            aria-label="Notifications"
-                            aria-expanded={openMenu === 'bell'}
-                            onClick={() => { setOpenMenu(m => (m === 'bell' ? null : 'bell')); setNavSearchOpen(false); }}
-                        >
-                            <BellIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} />
-                            <span className="hm-nav-dot" />
-                        </button>
-                        {openMenu === 'bell' && (
-                            <div className="hm-nav-dropdown">
-                                <p className="hm-nav-dropdown-empty">No new notifications</p>
-                            </div>
-                        )}
-                    </div>
-                    <div className="hm-nav-action-wrap">
-                        <button
-                            type="button"
-                            className="hm-nav-icon-btn"
-                            aria-label="Account menu"
-                            aria-expanded={openMenu === 'profile'}
-                            onClick={() => { setOpenMenu(m => (m === 'profile' ? null : 'profile')); setNavSearchOpen(false); }}
-                        ><ProfileIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} /></button>
-                        {openMenu === 'profile' && (
-                            <div className="hm-nav-dropdown hm-nav-dropdown--profile">
-                                <p className="hm-nav-dropdown-email">{auth.currentUser?.email || 'Host Account'}</p>
-                                <button className="hm-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </nav>
+            <AdminNavbar
+            // navSearch={eventSearchTerm}
+            // setNavSearch={setEventSearchTerm}
+            />
 
             {/* ── PAGE HEADER ── */}
             <div className="hm-page-header">
@@ -522,7 +461,7 @@ const HostManage = () => {
             {/* ── FILTER BAR ── */}
             <div className="hm-filter-bar" ref={filterRef}>
                 <span className="hm-filter-label">Filter:</span>
-                <div className="hm-nav-action-wrap">
+                <div className="hm-filter-wrap">
                     <div
                         className="hm-filter-select"
                         onClick={() => setFilterOpen(o => !o)}
@@ -611,7 +550,7 @@ const HostManage = () => {
                             animate={{ scale: 1, opacity: 1 }}
                             transition={{ delay: 0.1, type: 'spring', stiffness: 200, damping: 14 }}
                         >
-                            <CalendarIcon size={32} style={{ color: 'var(--hm-brown)' }} />
+                            <CalendarIcon className='calendar-svg' size={32} style={{ color: 'var(--hm-brown)' }} />
                         </motion.div>
                         <h3 className="hm-empty-title">No events yet</h3>
                         <p className="hm-empty-sub">You haven't created any events to manage.</p>
@@ -654,292 +593,292 @@ const HostManage = () => {
                 );
 
                 return (
-                <div className="hm-events-grid">
-                    <AnimatePresence>
-                        {filteredEvents.map((event, index) => {
-                            const regCount = event.registrationsCount || 0;
-                            const capacity = event.capacity || event.maxParticipants || 100;
-                            const progress = Math.min((regCount / capacity) * 100, 100);
-                            const isActive = event.is_active || event.registrationOpen || event.status === 'Active';
-                            const isRegClosed = !!event.registrationClosed;
+                    <div className="hm-events-grid">
+                        <AnimatePresence>
+                            {filteredEvents.map((event, index) => {
+                                const regCount = event.registrationsCount || 0;
+                                const capacity = event.capacity || event.maxParticipants || 100;
+                                const progress = Math.min((regCount / capacity) * 100, 100);
+                                const isActive = event.is_active || event.registrationOpen || event.status === 'Active';
+                                const isRegClosed = !!event.registrationClosed;
 
-                            // ── Has this event's deadline already passed? ──
-                            const rawDate = event.endDate || event.date || event.startDate;
-                            const rawTime = event.endTime || event.startTime || event.time;
-                            let isCompleted = false;
-                            if (rawDate) {
-                                const deadline = rawTime ? new Date(`${rawDate}T${rawTime}`) : new Date(rawDate);
-                                if (!isNaN(deadline)) {
-                                    // If only a date (no time) was given, treat end-of-day as the cutoff
-                                    if (!rawTime) deadline.setHours(23, 59, 59, 999);
-                                    isCompleted = deadline.getTime() < Date.now();
+                                // ── Has this event's deadline already passed? ──
+                                const rawDate = event.endDate || event.date || event.startDate;
+                                const rawTime = event.endTime || event.startTime || event.time;
+                                let isCompleted = false;
+                                if (rawDate) {
+                                    const deadline = rawTime ? new Date(`${rawDate}T${rawTime}`) : new Date(rawDate);
+                                    if (!isNaN(deadline)) {
+                                        // If only a date (no time) was given, treat end-of-day as the cutoff
+                                        if (!rawTime) deadline.setHours(23, 59, 59, 999);
+                                        isCompleted = deadline.getTime() < Date.now();
+                                    }
                                 }
-                            }
 
-                            return (
-                                <motion.div
-                                    key={event.id}
-                                    className={`hm-event-card ${isCompleted ? 'hm-card--completed' : ''}`}
-                                    initial={{ opacity: 0, y: 20 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -20 }}
-                                    transition={{ delay: index * 0.05 }}
-                                >
-                                    {/* Thumb */}
-                                    <div className="hm-event-thumb">
-                                        {event.posterUrl || event.poster || event.coverImage ? (
-                                            <img src={event.posterUrl || event.poster || event.coverImage} alt={event.title} />
-                                        ) : (
-                                            <div style={{ background: 'rgba(139,90,43,0.08)', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                <TargetIcon size={36} style={{ color: 'var(--hm-brown)', opacity: 0.5 }} />
-                                            </div>
-                                        )}
-                                        <span className={`hm-thumb-badge ${isCompleted ? 'completed' : (isRegClosed ? 'reg-closed' : (isActive ? 'active' : 'draft'))}`}>
-                                            {isCompleted ? 'Completed' : (isRegClosed ? 'Reg Closed' : (isActive ? 'Active' : 'Draft'))}
-                                        </span>
-                                        {event.category && (
-                                            <span className="hm-thumb-cat">{event.category}</span>
-                                        )}
-                                        {event.is_featured && !isCompleted && (
-                                            <span className="hm-thumb-featured">
-                                                <StarIcon size={11} style={{ marginRight: 4, verticalAlign: '-2px' }} />
-                                                Featured
+                                return (
+                                    <motion.div
+                                        key={event.id}
+                                        className={`hm-event-card ${isCompleted ? 'hm-card--completed' : ''}`}
+                                        initial={{ opacity: 0, y: 20 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -20 }}
+                                        transition={{ delay: index * 0.05 }}
+                                    >
+                                        {/* Thumb */}
+                                        <div className="hm-event-thumb">
+                                            {event.posterUrl || event.poster || event.coverImage ? (
+                                                <img src={event.posterUrl || event.poster || event.coverImage} alt={event.title} />
+                                            ) : (
+                                                <div style={{ background: 'rgba(139,90,43,0.08)', width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                    <TargetIcon size={36} style={{ color: 'var(--hm-brown)', opacity: 0.5 }} />
+                                                </div>
+                                            )}
+                                            <span className={`hm-thumb-badge ${isCompleted ? 'completed' : (isRegClosed ? 'reg-closed' : (isActive ? 'active' : 'draft'))}`}>
+                                                {isCompleted ? 'Completed' : (isRegClosed ? 'Reg Closed' : (isActive ? 'Active' : 'Draft'))}
                                             </span>
-                                        )}
-                                        {isCompleted && (
-                                            <span className="hm-completed-ribbon">
-                                                <CheckCircleIcon size={12} />
-                                                Event Wrapped
-                                            </span>
-                                        )}
-                                        {event.isDelegate && !event.isVolunteerOnly && (
-                                            <span style={{ position: 'absolute', bottom: 12, right: 12, padding: '4px 10px', background: 'rgba(139,90,43,0.8)', color: 'white', borderRadius: 8, fontSize: 10, fontWeight: 800 }}>
-                                                Delegate
-                                            </span>
-                                        )}
-                                        {event.isVolunteerOnly && (
-                                            <span style={{ position: 'absolute', bottom: 12, right: 12, padding: '4px 10px', background: '#2C1B12', color: 'white', borderRadius: 8, fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
-                                                🛡️ Volunteer Scanner
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Body */}
-                                    <div className="hm-card-body">
-                                        <h3 className="hm-card-title">{event.title}</h3>
-
-                                        {/* Stats: Registrations + Price */}
-                                        <div className="hm-stats-box">
-                                            <div className="hm-stat-col">
-                                                <span className="hm-stat-label">Registrations</span>
-                                                <p className="hm-stat-value">
-                                                    {regCount}<span className="hm-stat-value-muted"> / {capacity}</span>
-                                                </p>
-                                            </div>
-                                            <div className="hm-stat-divider" />
-                                            <div className="hm-stat-col">
-                                                <span className="hm-stat-label">Price</span>
-                                                <p className="hm-stat-value hm-stat-value--price">
-                                                    {event.isPaidEvent && event.eventFee ? `₹${event.eventFee}` : 'Free'}
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div className="hm-progress-bg">
-                                            <motion.div
-                                                className="hm-progress-fill"
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${progress}%` }}
-                                                transition={{ duration: 1.2, ease: "easeOut" }}
-                                            />
+                                            {event.category && (
+                                                <span className="hm-thumb-cat">{event.category}</span>
+                                            )}
+                                            {event.is_featured && !isCompleted && (
+                                                <span className="hm-thumb-featured">
+                                                    <StarIcon size={11} style={{ marginRight: 4, verticalAlign: '-2px' }} />
+                                                    Featured
+                                                </span>
+                                            )}
+                                            {isCompleted && (
+                                                <span className="hm-completed-ribbon">
+                                                    <CheckCircleIcon size={12} />
+                                                    Event Wrapped
+                                                </span>
+                                            )}
+                                            {event.isDelegate && !event.isVolunteerOnly && (
+                                                <span style={{ position: 'absolute', bottom: 12, right: 12, padding: '4px 10px', background: 'rgba(139,90,43,0.8)', color: 'white', borderRadius: 8, fontSize: 10, fontWeight: 800 }}>
+                                                    Delegate
+                                                </span>
+                                            )}
+                                            {event.isVolunteerOnly && (
+                                                <span style={{ position: 'absolute', bottom: 12, right: 12, padding: '4px 10px', background: '#2C1B12', color: 'white', borderRadius: 8, fontSize: 11, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                                    🛡️ Volunteer Scanner
+                                                </span>
+                                            )}
                                         </div>
 
-                                        {/* Date / time / venue */}
-                                        <div className="hm-meta-row">
-                                            <span className="hm-meta-item">
-                                                <CalendarIcon size={14} /> {formatDisplayDate(event.date || event.startDate)}
-                                            </span>
-                                            <span className="hm-meta-item">
-                                                <ClockIcon size={14} /> {formatDisplayTime(event.startTime || event.time)}
-                                            </span>
-                                        </div>
-                                        {event.venue && (
-                                            <div className="hm-meta-row hm-meta-row--venue">
+                                        {/* Body */}
+                                        <div className="hm-card-body">
+                                            <h3 className="hm-card-title">{event.title}</h3>
+
+                                            {/* Stats: Registrations + Price */}
+                                            <div className="hm-stats-box">
+                                                <div className="hm-stat-col">
+                                                    <span className="hm-stat-label">Registrations</span>
+                                                    <p className="hm-stat-value">
+                                                        {regCount}<span className="hm-stat-value-muted"> / {capacity}</span>
+                                                    </p>
+                                                </div>
+                                                <div className="hm-stat-divider" />
+                                                <div className="hm-stat-col">
+                                                    <span className="hm-stat-label">Price</span>
+                                                    <p className="hm-stat-value hm-stat-value--price">
+                                                        {event.isPaidEvent && event.eventFee ? `₹${event.eventFee}` : 'Free'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="hm-progress-bg">
+                                                <motion.div
+                                                    className="hm-progress-fill"
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${progress}%` }}
+                                                    transition={{ duration: 1.2, ease: "easeOut" }}
+                                                />
+                                            </div>
+
+                                            {/* Date / time / venue */}
+                                            <div className="hm-meta-row">
                                                 <span className="hm-meta-item">
-                                                    <PinIcon size={14} /> {event.venue}
+                                                    <CalendarIcon size={14} /> {formatDisplayDate(event.date || event.startDate)}
+                                                </span>
+                                                <span className="hm-meta-item">
+                                                    <ClockIcon size={14} /> {formatDisplayTime(event.startTime || event.time)}
                                                 </span>
                                             </div>
-                                        )}
-
-                                        {!event.isVolunteerOnly && (
-                                            <>
-                                                {/* Toggle switches */}
-                                                {!isSuperAdmin && (
-                                                    <div className="hm-switches-box">
-                                                        <div className="hm-switch-row">
-                                                            <span className="hm-switch-label"><QrIcon size={15} /> Scan QR</span>
-                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false)}
-                                                                    onChange={() => {
-                                                                        const currentVal = event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false);
-                                                                        handleToggleSetting(event.id, 'qrScanningEnabled', !currentVal);
-                                                                    }}
-                                                                />
-                                                                <span className="slider"></span>
-                                                            </label>
-                                                        </div>
-                                                        <div className="hm-switch-row">
-                                                            <span className="hm-switch-label"><UserCheckIcon size={15} /> Registration Open</span>
-                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed}
-                                                                    onChange={() => {
-                                                                        const currentVal = event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed;
-                                                                        handleToggleSetting(event.id, 'registrationEnabled', !currentVal);
-                                                                    }}
-                                                                />
-                                                                <span className="slider"></span>
-                                                            </label>
-                                                        </div>
-                                                        <div className="hm-switch-row">
-                                                            <span className="hm-switch-label"><FeedbackIcon size={15} /> Feedback</span>
-                                                            <label className="switch" onClick={(e) => e.stopPropagation()}>
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false)}
-                                                                    onChange={() => {
-                                                                        const currentVal = event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false);
-                                                                        handleToggleSetting(event.id, 'feedbackEnabled', !currentVal);
-                                                                    }}
-                                                                />
-                                                                <span className="slider"></span>
-                                                            </label>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {/* Action grid */}
-                                                <div className="hm-matrix-grid">
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
-                                                        <EditIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Edit</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/schedule/${event.id}`)}>
-                                                        <CalendarIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Schedule</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'link' })}>
-                                                        <LinkIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Link</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'qr' })}>
-                                                        <QrIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Reg QR</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'feedback' })}>
-                                                        <FeedbackIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">FB QR</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => alert("Certificates module coming soon...")}>
-                                                        <CertIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Cert</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => alert("Quiz module coming soon...")}>
-                                                        <QuizIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Quiz</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'sub' })}>
-                                                        <LayersIcon className="hm-matrix-btn-icon" />
-                                                        <span className="hm-matrix-btn-label">Sub</span>
-                                                    </motion.div>
-                                                    <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
-                                                        <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
-                                                        <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
-                                                    </motion.div>
+                                            {event.venue && (
+                                                <div className="hm-meta-row hm-meta-row--venue">
+                                                    <span className="hm-meta-item">
+                                                        <PinIcon size={14} /> {event.venue}
+                                                    </span>
                                                 </div>
+                                            )}
 
-                                                {/* Quick links: Resources / Budget / Volunteers / Insights / Attendance / Export */}
-                                                <div className="hm-quicklinks-row">
-                                                    <motion.span
-                                                        className="hm-quicklink"
-                                                        whileHover={{ y: -2, color: 'var(--hm-brown)' }}
-                                                        onClick={() => navigate(`/host/resources/${event.id}`)}
-                                                    >
-                                                        <FolderIcon size={13} /> Resources
-                                                    </motion.span>
-                                                    <motion.span
-                                                        className="hm-quicklink"
-                                                        whileHover={{ y: -2, color: 'var(--hm-brown)' }}
-                                                        onClick={() => navigate(`/host/budget/${event.id}`)}
-                                                    >
-                                                        <WalletIcon size={13} /> Budget
-                                                    </motion.span>
-                                                    <motion.span
-                                                        className="hm-quicklink"
-                                                        whileHover={{ y: -2, color: 'var(--hm-brown)' }}
-                                                        onClick={() => navigate(`/host/volunteers/${event.id}`)}
-                                                    >
-                                                        <UserCheckIcon size={13} /> Volunteers
-                                                    </motion.span>
-                                                    <motion.span
-                                                        className="hm-quicklink"
-                                                        whileHover={{ y: -2, color: 'var(--hm-brown)' }}
-                                                        onClick={() => navigate(`/host/feedback/${event.id}?view=analytics`)}
-                                                    >
-                                                        <InsightIcon size={13} /> Insights
-                                                    </motion.span>
-                                                    <motion.span
-                                                        className="hm-quicklink"
-                                                        whileHover={{ y: -2, color: 'var(--hm-brown)' }}
-                                                        onClick={() => handleExportEventCounts(event.id, event.title)}
-                                                    >
-                                                        <ChartIcon size={13} /> Export
-                                                    </motion.span>
-                                                </div>
-                                            </>
-                                        )}
-
-                                        {/* Footer actions */}
-                                        <div className="hm-card-footer">
-                                            {event.isVolunteerOnly ? (
-                                                <motion.button
-                                                    className="hm-footer-btn hm-btn-dark"
-                                                    onClick={() => navigate(`/host/attendees/${event.id}`)}
-                                                    whileHover={{ y: -2 }}
-                                                    whileTap={{ scale: 0.97 }}
-                                                    style={{ width: '100%', background: '#8B5A2B', color: 'white', fontWeight: 700 }}
-                                                >
-                                                    <PeopleIcon className="hm-footer-btn-icon" size={16} /> Open Check-In Scanner
-                                                </motion.button>
-                                            ) : (
+                                            {!event.isVolunteerOnly && (
                                                 <>
+                                                    {/* Toggle switches */}
+                                                    {!isSuperAdmin && (
+                                                        <div className="hm-switches-box">
+                                                            <div className="hm-switch-row">
+                                                                <span className="hm-switch-label"><QrIcon size={15} /> Scan QR</span>
+                                                                <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false)}
+                                                                        onChange={() => {
+                                                                            const currentVal = event.qrScanningEnabled !== undefined ? event.qrScanningEnabled : (event.qrScanning !== undefined ? !!event.qrScanning : false);
+                                                                            handleToggleSetting(event.id, 'qrScanningEnabled', !currentVal);
+                                                                        }}
+                                                                    />
+                                                                    <span className="slider"></span>
+                                                                </label>
+                                                            </div>
+                                                            <div className="hm-switch-row">
+                                                                <span className="hm-switch-label"><UserCheckIcon size={15} /> Registration Open</span>
+                                                                <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed}
+                                                                        onChange={() => {
+                                                                            const currentVal = event.registrationEnabled !== undefined ? event.registrationEnabled : !event.registrationClosed;
+                                                                            handleToggleSetting(event.id, 'registrationEnabled', !currentVal);
+                                                                        }}
+                                                                    />
+                                                                    <span className="slider"></span>
+                                                                </label>
+                                                            </div>
+                                                            <div className="hm-switch-row">
+                                                                <span className="hm-switch-label"><FeedbackIcon size={15} /> Feedback</span>
+                                                                <label className="switch" onClick={(e) => e.stopPropagation()}>
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false)}
+                                                                        onChange={() => {
+                                                                            const currentVal = event.feedbackEnabled !== undefined ? event.feedbackEnabled : (event.feedbackOpen !== undefined ? !!event.feedbackOpen : false);
+                                                                            handleToggleSetting(event.id, 'feedbackEnabled', !currentVal);
+                                                                        }}
+                                                                    />
+                                                                    <span className="slider"></span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    )}
+
+                                                    {/* Action grid */}
+                                                    <div className="hm-matrix-grid">
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/edit/${event.id}`)}>
+                                                            <EditIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Edit</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => navigate(`/host/schedule/${event.id}`)}>
+                                                            <CalendarIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Schedule</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'link' })}>
+                                                            <LinkIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Link</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'qr' })}>
+                                                            <QrIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Reg QR</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'feedback' })}>
+                                                            <FeedbackIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">FB QR</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => alert("Certificates module coming soon...")}>
+                                                            <CertIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Cert</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => alert("Quiz module coming soon...")}>
+                                                            <QuizIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Quiz</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => setShareModal({ isOpen: true, event, mode: 'sub' })}>
+                                                            <LayersIcon className="hm-matrix-btn-icon" />
+                                                            <span className="hm-matrix-btn-label">Sub</span>
+                                                        </motion.div>
+                                                        <motion.div className="hm-matrix-btn hm-matrix-btn--danger" whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.94 }} onClick={() => handleDeleteEvent(event.id, event.title)}>
+                                                            <TrashIcon className="hm-matrix-btn-icon" style={{ color: '#ef4444' }} />
+                                                            <span className="hm-matrix-btn-label" style={{ color: '#ef4444' }}>Delete</span>
+                                                        </motion.div>
+                                                    </div>
+
+                                                    {/* Quick links: Resources / Budget / Volunteers / Insights / Attendance / Export */}
+                                                    <div className="hm-quicklinks-row">
+                                                        <motion.span
+                                                            className="hm-quicklink"
+                                                            whileHover={{ y: -2, color: 'var(--hm-brown)' }}
+                                                            onClick={() => navigate(`/host/resources/${event.id}`)}
+                                                        >
+                                                            <FolderIcon size={13} /> Resources
+                                                        </motion.span>
+                                                        <motion.span
+                                                            className="hm-quicklink"
+                                                            whileHover={{ y: -2, color: 'var(--hm-brown)' }}
+                                                            onClick={() => navigate(`/host/budget/${event.id}`)}
+                                                        >
+                                                            <WalletIcon size={13} /> Budget
+                                                        </motion.span>
+                                                        <motion.span
+                                                            className="hm-quicklink"
+                                                            whileHover={{ y: -2, color: 'var(--hm-brown)' }}
+                                                            onClick={() => navigate(`/host/volunteers/${event.id}`)}
+                                                        >
+                                                            <UserCheckIcon size={13} /> Volunteers
+                                                        </motion.span>
+                                                        <motion.span
+                                                            className="hm-quicklink"
+                                                            whileHover={{ y: -2, color: 'var(--hm-brown)' }}
+                                                            onClick={() => navigate(`/host/feedback/${event.id}?view=analytics`)}
+                                                        >
+                                                            <InsightIcon size={13} /> Insights
+                                                        </motion.span>
+                                                        <motion.span
+                                                            className="hm-quicklink"
+                                                            whileHover={{ y: -2, color: 'var(--hm-brown)' }}
+                                                            onClick={() => handleExportEventCounts(event.id, event.title)}
+                                                        >
+                                                            <ChartIcon size={13} /> Export
+                                                        </motion.span>
+                                                    </div>
+                                                </>
+                                            )}
+
+                                            {/* Footer actions */}
+                                            <div className="hm-card-footer">
+                                                {event.isVolunteerOnly ? (
                                                     <motion.button
                                                         className="hm-footer-btn hm-btn-dark"
                                                         onClick={() => navigate(`/host/attendees/${event.id}`)}
                                                         whileHover={{ y: -2 }}
                                                         whileTap={{ scale: 0.97 }}
+                                                        style={{ width: '100%', background: '#8B5A2B', color: 'white', fontWeight: 700 }}
                                                     >
-                                                        <PeopleIcon className="hm-footer-btn-icon" size={16} /> Attendees
+                                                        <PeopleIcon className="hm-footer-btn-icon" size={16} /> Open Check-In Scanner
                                                     </motion.button>
-                                                    <motion.button
-                                                        className="hm-footer-btn hm-btn-dark"
-                                                        onClick={() => setAnnounceModal({ isOpen: true, eventId: event.id, title: event.title })}
-                                                        whileHover={{ y: -2 }}
-                                                        whileTap={{ scale: 0.97 }}
-                                                    >
-                                                        <MegaphoneIcon className="hm-footer-btn-icon" size={16} /> Announce
-                                                    </motion.button>
-                                                </>
-                                            )}
+                                                ) : (
+                                                    <>
+                                                        <motion.button
+                                                            className="hm-footer-btn hm-btn-dark"
+                                                            onClick={() => navigate(`/host/attendees/${event.id}`)}
+                                                            whileHover={{ y: -2 }}
+                                                            whileTap={{ scale: 0.97 }}
+                                                        >
+                                                            <PeopleIcon className="hm-footer-btn-icon" size={16} /> Attendees
+                                                        </motion.button>
+                                                        <motion.button
+                                                            className="hm-footer-btn hm-btn-dark"
+                                                            onClick={() => setAnnounceModal({ isOpen: true, eventId: event.id, title: event.title })}
+                                                            whileHover={{ y: -2 }}
+                                                            whileTap={{ scale: 0.97 }}
+                                                        >
+                                                            <MegaphoneIcon className="hm-footer-btn-icon" size={16} /> Announce
+                                                        </motion.button>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
-                                    </div>
-                                </motion.div>
-                            );
-                        })}
-                    </AnimatePresence>
-                </div>
+                                    </motion.div>
+                                );
+                            })}
+                        </AnimatePresence>
+                    </div>
                 );
             })()}
 

@@ -11,8 +11,13 @@ img {
   display: block;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
     'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
     sans-serif;
@@ -23,22 +28,30 @@ body {
 
 #root {
   width: 100%;
-  overflow-x: hidden;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
 }
 
 .App {
   width: 100%;
+  height: 100%;
 }
 
 .app-root {
-  min-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-section:not(.campus-pulse-section,.browse-content) {
+section:not(.campus-pulse-section, .browse-content) {
   padding-left: 36px;
 }
 
-section + section {
+section+section {
   margin-top: 0;
 }
 
@@ -77,8 +90,12 @@ a:not([class]):hover::after {
 }
 
 .main-content {
-  min-height: 100vh;
-  margin-top: 72px;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: 0;
 }
 
 .app-root.without-navbar .main-content {
@@ -118,24 +135,20 @@ a:not([class]):hover::after {
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--skeleton-bg) 25%,
-    var(--skeleton-shimmer) 50%,
-    var(--skeleton-bg) 75%
-  );
+  background: linear-gradient(90deg,
+      var(--skeleton-bg) 25%,
+      var(--skeleton-shimmer) 50%,
+      var(--skeleton-bg) 75%);
   background-size: 200% 100%;
   animation: skeleton-loading 1.5s infinite linear;
   border-radius: 8px;
 }
 
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    #eee 25%,
-    #f5f5f5 37%,
-    #eee 63%
-  );
+  background: linear-gradient(90deg,
+      #eee 25%,
+      #f5f5f5 37%,
+      #eee 63%);
   background-size: 400% 100%;
   animation: shimmer 1.2s infinite;
   border-radius: 12px;
@@ -145,6 +158,7 @@ a:not([class]):hover::after {
   0% {
     background-position: 100% 0;
   }
+
   100% {
     background-position: -100% 0;
   }
@@ -154,6 +168,7 @@ a:not([class]):hover::after {
   0% {
     background-position: 200% 0;
   }
+
   100% {
     background-position: -200% 0;
   }
@@ -164,4 +179,3 @@ a:not([class]):hover::after {
   cursor: pointer;
   filter: invert(36%) sepia(50%) saturate(674%) hue-rotate(344deg) brightness(92%) contrast(89%);
 }
-

@@ -1,6 +1,5 @@
 .superadmin-console-wrapper {
   background-color: var(--ah-bg, #E9DBCA);
-  min-height: 100vh;
   width: 100%;
   color: var(--ah-text, #1A1A1A);
   font-family: 'Inter', sans-serif;
@@ -2722,9 +2721,8 @@
   background: rgba(139,90,43,0.15) !important;
 }
 
-/* ── Wrap SuperAdminConsole content so it doesn't overlap the navbar ── */
 .admin-tabs {
-  margin-top: 70px; /* height of ah-navbar */
+  margin-top: 0;
 }
 
 /* ════════════════ QR SCANNER MODAL ════════════════ */

@@ -2,13 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
-import { signOut } from "firebase/auth";
 import { collection, query, where, getDocs, doc, updateDoc, getDoc, setDoc, writeBatch, serverTimestamp, limit, getCountFromServer, orderBy, onSnapshot, deleteDoc, addDoc, getDocsFromServer } from "firebase/firestore";
 import { COLLEGES, PATTERNS, JNTUH_BRANCHES } from "../../data/colleges";
 import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./AdminConsole.css";
-import HubverseLogo from "../../assets/Fotter_logo.png";
+import AdminNavbar from "../../components/AdminNavbar/AdminNavbar";
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -48,27 +47,7 @@ const ICON_SETTINGS  = (p) => <Icon {...p}><circle cx="12" cy="12" r="3.25" /><p
 const ICON_ACT1      = (p) => <Icon {...p}><rect x="3" y="4.5" width="18" height="16" rx="2" /><line x1="3" y1="9.5" x2="21" y2="9.5" /><line x1="8" y1="2.5" x2="8" y2="6.5" /><line x1="16" y1="2.5" x2="16" y2="6.5" /></Icon>;
 const ICON_ACT2      = (p) => <Icon {...p}><circle cx="9" cy="8" r="3.25" /><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" /><path d="M16 4.3c1.6.6 2.75 2.15 2.75 3.95 0 1.8-1.15 3.35-2.75 3.95" /><path d="M18.5 13.8c2.15.7 3.75 2.75 4 5.2" /></Icon>;
 const ICON_ACT3      = (p) => <Icon {...p}><rect x="2.5" y="5.5" width="19" height="13" rx="2.2" /><line x1="2.5" y1="9.5" x2="21.5" y2="9.5" /><line x1="6" y1="14.5" x2="10" y2="14.5" /></Icon>;
-// ── Nav icons — inline SVGs (stable, no expiring Figma links) ──
-// Kept in sync with HostManage.jsx's icon set so every page's navbar matches exactly.
-const NavIcon = ({ size = 22, className, style, children }) => (
-  <svg
-    className={className}
-    style={style}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
-const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+
 
 // ── HELPERS ──────────────────────────────────────────────────────────
 const timeAgo = (timestamp) => {
@@ -154,31 +133,12 @@ function AdminConsole() {
     return false;
   }, [currentUser]);
 
-  // ── Nav UI state ──
-  const [openMenu, setOpenMenu]         = useState(null);
   const [navSearch, setNavSearch]       = useState('');
-  const navActionsRef                   = useRef(null);
 
   // Dashboard stats for Figma landing panel
   const [dashStats, setDashStats]       = useState({ activeEvents: 0, registrations: 0, revenue: 'N/A', checkinsToday: 0 });
   const [txOverview, setTxOverview]     = useState({ revenue: '00.00', expenses: '00.00', profit: '00.00' });
   const [dashLoading, setDashLoading]   = useState(true);
-
-  // Close nav dropdowns on outside click
-  useEffect(() => {
-    const handler = (e) => {
-      if (navActionsRef.current && !navActionsRef.current.contains(e.target)) {
-        setOpenMenu(null);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  const handleLogout = async () => {
-    try { await signOut(auth); } catch (_) {}
-    navigate('/login');
-  };
 
   // New Filter States
   const [userSearchTerm, setUserSearchTerm] = useState("");
@@ -1370,86 +1330,12 @@ function AdminConsole() {
   return (
     <div className="admin-console-wrapper">
 
-      {/* ════════ FIGMA NAVBAR ════════ */}
-      <nav className="ah-navbar">
-        <div className="ah-nav-brand">
-          <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
-          <span className="ah-nav-wordmark">HUBVERSE</span>
-        </div>
-
-        <div className="ah-nav-links">
-          <span
-            className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
-            onClick={() => setActiveTab('pulse')}
-          >Home</span>
-          <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-          <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
-        </div>
-
-        <div className="ah-nav-actions" ref={navActionsRef}>
-          {/* Search */}
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn"
-              aria-label="Search activity"
-              aria-expanded={openMenu === 'search'}
-              onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
-            >
-              <NavSearchIcon className="ah-nav-icon" />
-            </button>
-            {openMenu === 'search' && (
-              <div className="ah-nav-search-box">
-                <input
-                  autoFocus
-                  value={navSearch}
-                  onChange={e => setNavSearch(e.target.value)}
-                  placeholder="Search activity…"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Bell */}
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn ah-nav-bell-wrap"
-              aria-label="Notifications"
-              aria-expanded={openMenu === 'bell'}
-              onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
-            >
-              <NavBellIcon className="ah-nav-icon" />
-              <span className="ah-nav-dot" />
-            </button>
-            {openMenu === 'bell' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-empty">No new notifications</p>
-              </div>
-            )}
-          </div>
-
-          {/* Profile */}
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn"
-              aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
-            >
-              <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
-            </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
+      <AdminNavbar
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        navSearch={navSearch}
+        setNavSearch={setNavSearch}
+      />
 
       {/* ════════ MASTER CONSOLE TABS (hidden when on pulse/home tab) ════════ */}
       {activeTab !== 'pulse' && (

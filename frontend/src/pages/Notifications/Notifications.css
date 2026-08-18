@@ -1,5 +1,5 @@
 .notifications-container {
-  min-height: 100vh;
+  width: 100%;
   background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.2), transparent), #E9DBCA;
   display: flex;
   justify-content: center;
