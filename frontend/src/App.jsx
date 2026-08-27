@@ -28,6 +28,7 @@ import logo from "./assets/Fotter_logo.png";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 const Login = lazy(() => import("./pages/Auth/Login"));
 const Register = lazy(() => import("./pages/Auth/Register"));
+const AdminLayout = lazy(() => import("./components/AdminLayout/AdminLayout"));
 const AdminConsole = lazy(() => import("./pages/AdminConsole/AdminConsole"));
 const SuperAdminConsole = lazy(() => import("./pages/SuperAdminConsole/SuperAdminConsole"));
 const HostCreate = lazy(() => import("./pages/Host/HostCreate"));
@@ -175,9 +176,9 @@ function Layout() {
     <div className={`app-root ${hideNavbar ? "without-navbar" : "with-navbar"}`}>
       <ScrollToTop />
       {showStepper ? (
-        <ProfileSetupStepper user={user} onComplete={() => {}} />
+        <ProfileSetupStepper user={user} onComplete={() => { }} />
       ) : showLegalUpdate ? (
-        <ProfileSetupStepper user={user} onComplete={() => {}} mode="legal_update" />
+        <ProfileSetupStepper user={user} onComplete={() => { }} mode="legal_update" />
       ) : (
         <DiscoveryTour />
       )}
@@ -225,56 +226,59 @@ function Layout() {
                     }
                   />
 
-                  <Route path="/login"    element={<PageTransition><Login /></PageTransition>} />
+                  <Route path="/login" element={<PageTransition><Login /></PageTransition>} />
                   <Route path="/register" element={<PageTransition><Register /></PageTransition>} />
 
-                  {/* ADMIN / MASTER */}
-                  <Route path="/admin"          element={<RoleGuard allowedRoles={['master', 'admin']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
-                  <Route path="/god-mode"       element={<RoleGuard allowedRoles={['master', 'admin']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
-                  <Route path="/master/console" element={<RoleGuard allowedRoles={['master']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
+                  {/* ADMIN / MASTER (Shared Admin Layout) */}
+                  <Route element={<AdminLayout />}>
+                    <Route path="/admin" element={<RoleGuard allowedRoles={['master', 'admin']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
+                    <Route path="/god-mode" element={<RoleGuard allowedRoles={['master', 'admin']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
+                    <Route path="/master/console" element={<RoleGuard allowedRoles={['master']}><PageTransition><AdminConsole /></PageTransition></RoleGuard>} />
+                    <Route path="/host/manage" element={<RoleGuard allowedRoles={['admin', 'host', 'master']}><PageTransition><HostManage /></PageTransition></RoleGuard>} />
+                    <Route path="/transactions" element={<RoleGuard allowedRoles={['master', 'admin', 'superadmin']}><PageTransition><TransactionCenter /></PageTransition></RoleGuard>} />
+                    <Route path="/hub" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><Hub /></PageTransition></RoleGuard>} />
+                  </Route>
+
                   <Route path="/master/refunds" element={<RoleGuard allowedRoles={['master']}><PageTransition><MasterRefunds /></PageTransition></RoleGuard>} />
-                  <Route path="/master/api"     element={<RoleGuard allowedRoles={['master']}><PageTransition><ApiDashboard /></PageTransition></RoleGuard>} />
+                  <Route path="/master/api" element={<RoleGuard allowedRoles={['master']}><PageTransition><ApiDashboard /></PageTransition></RoleGuard>} />
 
                   {/* SUPER ADMIN */}
-                  <Route path="/superadmin"     element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminConsole /></PageTransition></RoleGuard>} />
+                  <Route path="/superadmin" element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminConsole /></PageTransition></RoleGuard>} />
 
-                  <Route path="/browse"        element={<PageTransition><BrowsePage /></PageTransition>} />
-                  <Route path="/my-events"     element={<PageTransition><MyEvents /></PageTransition>} />
-                  <Route path="/networking"    element={<PageTransition><Networking /></PageTransition>} />
+                  <Route path="/browse" element={<PageTransition><BrowsePage /></PageTransition>} />
+                  <Route path="/my-events" element={<PageTransition><MyEvents /></PageTransition>} />
+                  <Route path="/networking" element={<PageTransition><Networking /></PageTransition>} />
                   <Route path="/notifications" element={<PageTransition><Notifications /></PageTransition>} />
 
                   <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                   <Route path="/event/register" element={<PageTransition><EventRegistration /></PageTransition>} />
 
                   {/* HOST */}
-                  <Route path="/host"                    element={<Navigate to="/host/manage" replace />} />
-                  <Route path="/host/create"             element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostCreate /></PageTransition></RoleGuard>} />
-                  <Route path="/host/edit/:eventId"      element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostCreate /></PageTransition></RoleGuard>} />
-                  <Route path="/host/manage"             element={<RoleGuard allowedRoles={['admin', 'host', 'master']}><PageTransition><HostManage /></PageTransition></RoleGuard>} />
-                  <Route path="/superadmin/host/manage"  element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminHostManage /></PageTransition></RoleGuard>} />
+                  <Route path="/host" element={<Navigate to="/host/manage" replace />} />
+                  <Route path="/host/create" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostCreate /></PageTransition></RoleGuard>} />
+                  <Route path="/host/edit/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostCreate /></PageTransition></RoleGuard>} />
+                  <Route path="/superadmin/host/manage" element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminHostManage /></PageTransition></RoleGuard>} />
                   <Route path="/host/attendees/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostAttendees /></PageTransition></RoleGuard>} />
-                  <Route path="/host/schedule/:eventId"  element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostScheduleManage /></PageTransition></RoleGuard>} />
+                  <Route path="/host/schedule/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostScheduleManage /></PageTransition></RoleGuard>} />
                   <Route path="/host/resources/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><ResourceVault /></PageTransition></RoleGuard>} />
-                  <Route path="/host/budget/:eventId"    element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><FinancialIntelligence /></PageTransition></RoleGuard>} />
+                  <Route path="/host/budget/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><FinancialIntelligence /></PageTransition></RoleGuard>} />
                   <Route path="/host/volunteers/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><VolunteersHub /></PageTransition></RoleGuard>} />
 
-                  <Route path="/transactions" element={<RoleGuard allowedRoles={['master', 'admin', 'superadmin']}><PageTransition><TransactionCenter /></PageTransition></RoleGuard>} />
-                  <Route path="/hub"          element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><Hub /></PageTransition></RoleGuard>} />
-                  <Route path="/h/:code"      element={<PageTransition><HubRedirect /></PageTransition>} />
+                  <Route path="/h/:code" element={<PageTransition><HubRedirect /></PageTransition>} />
 
                   {/* FEEDBACK */}
-                  <Route path="/host/feedback/:eventId"    element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostFeedbackCenter /></PageTransition></RoleGuard>} />
-                  <Route path="/host/attendance/:eventId"  element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
-                  <Route path="/feedback/:eventId"         element={<PageTransition><UserFeedbackPage /></PageTransition>} />
+                  <Route path="/host/feedback/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostFeedbackCenter /></PageTransition></RoleGuard>} />
+                  <Route path="/host/attendance/:eventId" element={<RoleGuard allowedRoles={['admin', 'host', 'master', 'superadmin']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
+                  <Route path="/feedback/:eventId" element={<PageTransition><UserFeedbackPage /></PageTransition>} />
                   <Route path="/feedback/:eventId/:dayKey" element={<PageTransition><UserFeedbackPage /></PageTransition>} />
 
                   {/* LEGAL */}
-                  <Route path="/privacy-policy"   element={<PageTransition><PrivacyPolicy /></PageTransition>} />
+                  <Route path="/privacy-policy" element={<PageTransition><PrivacyPolicy /></PageTransition>} />
                   <Route path="/terms-of-service" element={<PageTransition><Terms /></PageTransition>} />
-                  <Route path="/terms"            element={<PageTransition><Terms /></PageTransition>} />
-                  <Route path="/refund-policy"    element={<PageTransition><RefundPolicy /></PageTransition>} />
-                  <Route path="/contact-us"       element={<PageTransition><ContactUs /></PageTransition>} />
-                  <Route path="/shipping-policy"  element={<PageTransition><ShippingPolicy /></PageTransition>} />
+                  <Route path="/terms" element={<PageTransition><Terms /></PageTransition>} />
+                  <Route path="/refund-policy" element={<PageTransition><RefundPolicy /></PageTransition>} />
+                  <Route path="/contact-us" element={<PageTransition><ContactUs /></PageTransition>} />
+                  <Route path="/shipping-policy" element={<PageTransition><ShippingPolicy /></PageTransition>} />
 
                   <Route path="*" element={<PageTransition><NotFound /></PageTransition>} />
 

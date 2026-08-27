@@ -1,0 +1,53 @@
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <!-- Card outline -->
+  <rect
+    x="2.5"
+    y="2.5"
+    width="19"
+    height="19"
+    rx="3"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.5"
+  />
+
+  <!-- Top horizontal sections -->
+  <path
+    d="M3 7H21"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.5"
+  />
+
+  <path
+    d="M3 10H21"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.5"
+  />
+
+  <!-- Chip -->
+  <rect
+    x="5.5"
+    y="13"
+    width="5.5"
+    height="5.5"
+    rx="1.5"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.5"
+  />
+
+  <!-- Chip divisions -->
+  <path
+    d="M5.5 15H11M7.5 13V18.5"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.5"
+  />
+
+  <path
+    d="M7.5 15H9.5"
+    stroke="rgb(146, 114, 98)"
+    stroke-width="1.2"
+  />
+</svg>

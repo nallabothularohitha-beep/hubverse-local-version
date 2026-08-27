@@ -8,8 +8,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ShareModal from '../../components/Host/ShareModal';
 import EliteBroadcaster from '../../components/Host/EliteBroadcaster';
 import DataCipher from '../../utils/DataCipher';
-import AdminNavbar from '../../components/AdminNavbar/AdminNavbar';
 import './HostManage.css';
+
 
 // NOTE: This used to point at Figma-exported asset URLs (figma.com/api/mcp/asset/...).
 // Those links expire ~7 days after export, which is why stat icons, the Create Event
@@ -435,11 +435,6 @@ const HostManage = () => {
     // ── RENDER ──
     return (
         <div className="host-manage-page">
-
-            <AdminNavbar
-            // navSearch={eventSearchTerm}
-            // setNavSearch={setEventSearchTerm}
-            />
 
             {/* ── PAGE HEADER ── */}
             <div className="hm-page-header">

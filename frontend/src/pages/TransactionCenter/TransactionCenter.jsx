@@ -8,7 +8,6 @@ import {
   collection, query, getDocs, doc, updateDoc,
   orderBy, limit, serverTimestamp, addDoc,
 } from "firebase/firestore";
-import AdminNavbar from "../../components/AdminNavbar/AdminNavbar";
 import "./TransactionCenter.css";
 
 // Logo now uses the real asset (see import above) instead of the old
@@ -487,8 +486,6 @@ export default function TransactionCenter({ embedded = false }) {
         </div>
       )}
 
-      {/* ════════════════════ NAVBAR ════════════════════ */}
-      {!embedded && <AdminNavbar homeRoute={homeRoute} />}
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
       <div className="tc-body">

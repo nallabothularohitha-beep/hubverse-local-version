@@ -7,7 +7,6 @@ import {
 } from "firebase/firestore";
 import { db, auth } from "../../config/firebase";
 import { useAuth } from "../../context/AuthContext";
-import AdminNavbar from "../../components/AdminNavbar/AdminNavbar";
 
 import "../AdminConsole/AdminConsole.css";
 import "./Hub.css";
@@ -289,8 +288,6 @@ function Hub() {
       <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
       <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
       <div className="ah-blob ah-blob-5" />
-
-      <AdminNavbar homeRoute={homeRoute} />
 
       <div className="ah-body hub-body">
         {/* ── BACK TO DASHBOARD ── */}

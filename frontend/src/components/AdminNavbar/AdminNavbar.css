@@ -295,3 +295,9 @@
 .ah-nav-dropdown-logout:hover {
   opacity: 0.85;
 }
+
+@media (max-width: 767px) {
+  .ah-navbar {
+    display: none !important;
+  }
+}

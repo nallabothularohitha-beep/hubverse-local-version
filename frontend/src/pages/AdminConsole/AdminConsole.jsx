@@ -7,7 +7,6 @@ import { COLLEGES, PATTERNS, JNTUH_BRANCHES } from "../../data/colleges";
 import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./AdminConsole.css";
-import AdminNavbar from "../../components/AdminNavbar/AdminNavbar";
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -1329,13 +1328,6 @@ function AdminConsole() {
 
   return (
     <div className="admin-console-wrapper">
-
-      <AdminNavbar
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        navSearch={navSearch}
-        setNavSearch={setNavSearch}
-      />
 
       {/* ════════ MASTER CONSOLE TABS (hidden when on pulse/home tab) ════════ */}
       {activeTab !== 'pulse' && (
