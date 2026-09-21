@@ -4,7 +4,7 @@
 .hsp-page {
   background-color: #E9DBCA;
   min-height: 100vh;
-  padding: 118px 40px 96px 40px;
+  padding: 36px 40px 80px 40px;
   font-family: 'Inter', sans-serif;
   color: #1A1A1A;
   box-sizing: border-box;
@@ -219,6 +219,6 @@
 }
 
 @media (max-width: 768px) {
-  .hsp-page { padding: 100px 20px 48px 20px; }
+  .hsp-page { padding: 24px 20px 48px 20px; }
   .hsp-title { font-size: 36px; line-height: 42px; }
 }

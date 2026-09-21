@@ -1744,20 +1744,20 @@ const HostCreate = () => {
 
                             {formData.enableDirectRegistration !== false && (
                                 <div className="precision-section" style={{marginTop: '24px'}}>
-                                    <div className="form-section-title">Associate with a Fest (Optional)</div>
-                                    <div className="dropdown-wrap">
-                                        <select 
-                                            className="input-field" 
-                                            value={formData.parentEventId || ''} 
-                                            onChange={e => setFormData(prev => ({...prev, parentEventId: e.target.value}))}
-                                        >
-                                            <option value="">No Parent Fest</option>
-                                            {availableFests.map(fest => (
-                                                <option key={fest.id} value={fest.id}>{fest.title}</option>
-                                            ))}
-                                        </select>
-                                        <svg className="dropdown-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 12 15 18 9" /></svg>
-                                    </div>
+                                    <label className="input-label">Associate with a Fest (Optional)</label>
+                                    <SmoothSelect
+                                        id="input-parentEventId"
+                                        value={formData.parentEventId || ''}
+                                        onChange={val => setFormData(prev => ({ ...prev, parentEventId: val }))}
+                                        placeholder="No Parent Fest (Standalone Event)"
+                                        options={[
+                                            { value: '', label: 'No Parent Fest (Standalone Event)' },
+                                            ...availableFests.map(fest => ({
+                                                value: fest.id,
+                                                label: fest.title
+                                            }))
+                                        ]}
+                                    />
                                     {formData.parentEventId && availableFests.find(f => f.id === formData.parentEventId)?.requiresApprovalForSubEvents && (
                                         <div style={{marginTop: '12px', padding: '12px', background: 'rgba(255, 170, 0, 0.1)', border: '1px solid rgba(255, 170, 0, 0.3)', borderRadius: '8px', color: '#B37400', fontSize: '13px', display: 'flex', gap: '8px', alignItems: 'flex-start'}}>
                                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginTop: '2px', flexShrink: 0}}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>

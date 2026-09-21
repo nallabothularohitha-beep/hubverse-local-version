@@ -202,28 +202,29 @@ const ResourceVault = () => {
   return (
     <div className="hsp-page">
       {/* ── Header ── */}
-      <div className="hsp-header">
-        <button className="hsp-back-btn" onClick={() => navigate('/host/manage')}>
-          <BackIcon size={24} />
-        </button>
-        <div>
-          <h1 className="hsp-title">Resource Vault</h1>
-          <p className="hsp-subtitle">
-            Manage photos, documents, and media for {event?.title || '…'}
-          </p>
+      <div className="hsp-header" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+          <button className="hsp-back-btn" onClick={() => navigate('/host/manage')}>
+            <BackIcon size={24} />
+          </button>
+          <div>
+            <h1 className="hsp-title" style={{ lineHeight: '60px' }}>
+              Resource <span className="hsp-title-accent" style={{ fontSize: 20, fontWeight: 600, letterSpacing: 4, verticalAlign: 'middle' }}>VAULT</span>
+            </h1>
+            <p className="hsp-subtitle">
+              Manage photos, documents, and media for {event?.title || '…'}
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* ── Action toolbar ── */}
-      {!isSuperAdmin && (
-          <div className="hsp-card" style={{ padding: '24px', marginBottom: '32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button className="hsp-btn hsp-btn-soft" onClick={handleNotifyAttendees}>
-                <BellIcon size={16} />
-                Notify Attendees
-              </button>
-            </div>
-            <label style={{ cursor: 'pointer' }}>
+        {/* ── Actions ── */}
+        {!isSuperAdmin && (
+          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexShrink: 0, alignSelf: 'center' }}>
+            <button className="hsp-btn hsp-btn-soft" onClick={handleNotifyAttendees}>
+              <BellIcon size={16} />
+              Notify Attendees
+            </button>
+            <label style={{ cursor: 'pointer', margin: 0 }}>
               <input type="file" style={{ display: 'none' }} onChange={handleUpload} disabled={uploading} />
               <div className="hsp-btn hsp-btn-primary" style={{ pointerEvents: uploading ? 'none' : 'auto', opacity: uploading ? 0.6 : 1 }}>
                 <UploadIcon size={18} />
@@ -231,7 +232,8 @@ const ResourceVault = () => {
               </div>
             </label>
           </div>
-      )}
+        )}
+      </div>
 
       {/* ── Stat cards ── */}
       <div className="hsp-resource-stats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 32 }}>

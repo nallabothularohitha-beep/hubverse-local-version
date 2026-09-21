@@ -1,6 +1,26 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { db, checkIsAdmin, enrichUserProfile, DataCipher } = require("../helpers");
+const { db, checkIsAdmin, enrichUserProfile, DataCipher, FieldValue } = require("../helpers");
 const { logAuditEvent } = require("./audit");
+const admin = require("firebase-admin");
+
+/**
+ * Get user institute & verify superadmin/master permissions
+ */
+const getCallerContext = async (auth) => {
+  if (!auth) throw new HttpsError("unauthenticated", "Authentication required.");
+  const userDoc = await db.collection("users").doc(auth.uid).get();
+  if (!userDoc.exists) throw new HttpsError("not-found", "User profile not found.");
+  
+  const data = userDoc.data();
+  const role = (data.role || "").toUpperCase();
+  const instituteId = data.institute || data.institute_name || data.university || "VNRVJIET";
+
+  if (role !== "MASTER" && role !== "SUPERADMIN" && role !== "ADMIN" && role !== "HOST") {
+    throw new HttpsError("permission-denied", "Unauthorized access.");
+  }
+
+  return { uid: auth.uid, role, instituteId, data };
+};
 
 /**
  * Fetch paginated users (with role filtering)
@@ -127,7 +147,13 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
 
   // Enforce college isolation for SUPERADMIN
   if (callerRole === "SUPERADMIN") {
-    results = results.filter(u => getInstitute(u) === callerInst);
+    const normalizeVnr = (name) => {
+      const n = name.replace(/[^A-Z0-9]/g, "");
+      if (n.includes("VNR") || n.includes("VIGNANAJYOTHI") || n === "07" || n === "VNRVJIET") return "VNR";
+      return name;
+    };
+    const normCaller = normalizeVnr(callerInst);
+    results = results.filter(u => normalizeVnr(getInstitute(u)) === normCaller);
   }
 
   // Double check strict filtering out of Masters/SuperAdmins
@@ -229,9 +255,10 @@ exports.createUserIdentity = onCall({ cors: true }, async (request) => {
     });
 
     // 2. Set Custom Claims for Role
+    const finalInstitute = ctx.role === "SUPERADMIN" ? ctx.instituteId : (institute || ctx.instituteId);
     await admin.auth().setCustomUserClaims(userRecord.uid, {
       role: role.toLowerCase(),
-      institute: institute || ctx.instituteId
+      institute: finalInstitute
     });
 
     // 3. Encrypt sensitive fields before saving to Firestore
@@ -247,16 +274,20 @@ exports.createUserIdentity = onCall({ cors: true }, async (request) => {
       name,
       email,
       phone: phone || "",
-      institute: institute || ctx.instituteId,
+      institute: finalInstitute,
       role: role.toLowerCase(),
       is_active: true,
       source: "manual_admin_creation",
-      createdAt: admin.firestore.FieldValue.serverTimestamp(),
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
     });
 
     return { success: true, uid: userRecord.uid };
   } catch (err) {
+    console.error("Error in createUserIdentity:", err);
+    if (err.code === "auth/email-already-exists") {
+      throw new HttpsError("already-exists", "A user with this email already exists.");
+    }
     throw new HttpsError("internal", "Failed to create user identity: " + err.message);
   }
 });

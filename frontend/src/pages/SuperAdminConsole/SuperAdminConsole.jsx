@@ -2595,13 +2595,13 @@ function SuperAdminConsole() {
                         <div className="hoc-stat-col">
                           <div className="hoc-stat-label">REGISTRATIONS</div>
                           <div className="hoc-stat-value">
-                            <span className="hoc-count-primary">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 342).toLocaleString()}</span>
-                            <span className="hoc-count-max"> / {ev.capacity || 500}</span>
+                            <span className="hoc-count-primary">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 0).toLocaleString()}</span>
+                            {ev.capacity && <span className="hoc-count-max"> / {ev.capacity}</span>}
                           </div>
                         </div>
                         <div className="hoc-stat-col">
                           <div className="hoc-stat-label">PRICE</div>
-                          <div className="hoc-stat-price">{ev.price ? (typeof ev.price === 'number' ? `₹${ev.price}` : ev.price) : "₹199"}</div>
+                          <div className="hoc-stat-price">{ev.price ? (typeof ev.price === 'number' ? `₹${ev.price}` : ev.price) : "Free"}</div>
                         </div>
                       </div>
 
@@ -2610,11 +2610,11 @@ function SuperAdminConsole() {
                         <div className="hoc-meta-row">
                           <div className="hoc-meta-item">
                             <Calendar size={15} color="#8A5A44" />
-                            <span>{ev.startDate || "May 15"}</span>
+                            <span>{ev.startDate || "TBD"}</span>
                           </div>
                           <div className="hoc-meta-item">
                             <Clock size={15} color="#8A5A44" />
-                            <span>{ev.time || "9:00 AM"}</span>
+                            <span>{ev.time || "TBD"}</span>
                           </div>
                         </div>
                         <div className="hoc-meta-item hoc-location-item">
@@ -3670,10 +3670,11 @@ function SuperAdminConsole() {
                 <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Institute</label>
                 <input
                   type="text"
-                  placeholder="e.g. JNTUH"
-                  value={newUserManual.institute}
-                  onChange={(e) => setNewUserManual({...newUserManual, institute: e.target.value})}
-                  style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
+                  placeholder={localUser.role === 'master' ? "e.g. JNTUH" : (localUser.institute || localUser.college || "Your Institute")}
+                  disabled={localUser.role !== 'master'}
+                  value={localUser.role !== 'master' ? (localUser.institute || localUser.college || "") : newUserManual.institute}
+                  onChange={(e) => localUser.role === 'master' && setNewUserManual({...newUserManual, institute: e.target.value})}
+                  style={{ width: "100%", padding: "14px 16px", background: localUser.role !== 'master' ? "#EFEBE6" : "#FAF8F5", color: localUser.role !== 'master' ? "#8C7768" : "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none", cursor: localUser.role !== 'master' ? "not-allowed" : "text" }}
                 />
               </div>
             </div>
@@ -3849,7 +3850,7 @@ function SuperAdminConsole() {
 
       {qrModalData && createPortal(
         <div className="admin-modal-overlay" onClick={() => setQrModalData(null)}>
-          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '400px', textAlign: 'center', padding: '30px'}}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '400px', textAlign: 'center', padding: '30px', background: '#FFFFFF', borderRadius: '24px', boxShadow: '0 12px 32px rgba(0,0,0,0.15)'}}>
             <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', marginBottom: '8px'}}>{qrModalData.title}</h3>
             <p style={{fontSize: '13px', color: '#8C7768', marginBottom: '20px'}}>Scan QR Code to access event link</p>
             <div style={{background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #ECE0D4', display: 'inline-block', marginBottom: '20px'}}>

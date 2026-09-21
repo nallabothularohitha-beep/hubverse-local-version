@@ -37,6 +37,9 @@ const Icon = ({ size = 16, className, style, children }) => (
 const StarIcon = (p) => <Icon {...p}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></Icon>;
 const CheckIcon = (p) => <Icon {...p}><polyline points="20 6 9 17 4 12" /></Icon>;
 const BoltIcon = (p) => <Icon {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></Icon>;
+const FileTextIcon = (p) => <Icon {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></Icon>;
+const PlusIcon = (p) => <Icon {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
+const CheckCircleIcon = (p) => <Icon {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></Icon>;
 
 const escapeHtml = (unsafe) => {
     return (unsafe || "").toString()
@@ -58,6 +61,11 @@ const getBaseTicketPrice = (attendee) => {
 const HostAttendees = () => {
     const { eventId } = useParams();
     const navigate = useNavigate();
+
+    const storedUser = localStorage.getItem("user");
+    const localUser = storedUser ? JSON.parse(storedUser) : {};
+    const localRole = (localUser?.role || "").toLowerCase();
+    const isSuperAdmin = localRole === 'superadmin' || localRole === 'master';
 
     const [attendees, setAttendees] = useState([]);
     const [eventData, setEventData] = useState(null);
@@ -117,7 +125,7 @@ const HostAttendees = () => {
                     const userRole = (currentUser?.role || "USER").toUpperCase();
 
                     const isOwner = data.hostUid === uid || data.hostId === uid || data.creatorId === uid || data.organizerId === uid;
-                    const isAdmin = userRole === 'ADMIN' || userRole === 'MASTER';
+                    const isAdmin = userRole === 'ADMIN' || userRole === 'MASTER' || userRole === 'SUPERADMIN';
 
                     if (!isOwner && !isAdmin) {
                         let volAllowed = false;
