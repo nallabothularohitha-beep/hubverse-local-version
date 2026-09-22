@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import html2canvas from "html2canvas";
 import { db } from "../../config/firebase";
 import { getAuth } from "firebase/auth";
@@ -195,10 +195,37 @@ function QrModal({ event, onClose }) {
     try {
       const canvas = await html2canvas(ticketRef.current, { backgroundColor: "#FFFDFC", scale: 3, useCORS: true });
       const link = document.createElement("a");
-      link.download = `Hubverse_Pass_${event.name}.png`;
+      link.download = `Hubverse_Pass_${(event.name || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
       link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
       link.click();
-    } catch (error) { console.error("Save failed:", error); }
+      document.body.removeChild(link);
+    } catch (error) { 
+      console.error("Save failed, attempting direct QR canvas fallback:", error);
+      try {
+        const qrCanvas = ticketRef.current.querySelector('.qr-wrapper canvas');
+        if (qrCanvas) {
+          const padding = 20;
+          const exportCanvas = document.createElement('canvas');
+          exportCanvas.width = qrCanvas.width + padding * 2;
+          exportCanvas.height = qrCanvas.height + padding * 2;
+          const ctx = exportCanvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+            ctx.drawImage(qrCanvas, padding, padding);
+            const link = document.createElement("a");
+            link.download = `Hubverse_Pass_${(event.name || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+            link.href = exportCanvas.toDataURL("image/png");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          }
+        }
+      } catch (fallbackErr) {
+        console.error("Pass fallback download failed:", fallbackErr);
+      }
+    }
     finally { if (closeBtn) closeBtn.style.visibility = 'visible'; if (saveBtn) saveBtn.style.visibility = 'visible'; }
   };
 
@@ -229,47 +256,48 @@ function QrModal({ event, onClose }) {
         className={`${isOnline ? 'internship-dashboard-box' : 'physical-pass-box'} ${closing ? "ticket-close" : "ticket-open"}`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: '92%', maxWidth: '450px', background: THEME.bg, borderRadius: isOnline ? '40px' : '24px', padding: isOnline ? '30px' : '0', position: 'relative',
-          boxShadow: '0 30px 60px rgba(0,0,0,0.4)', overflowY: 'auto', maxHeight: '90vh', border: isOnline ? `1px solid ${THEME.light}` : 'none'
+          width: '92%', maxWidth: '440px', background: THEME.bg, borderRadius: isOnline ? '36px' : '24px', padding: isOnline ? '24px 20px' : '0', position: 'relative',
+          boxShadow: '0 30px 60px rgba(0,0,0,0.4)', overflowY: 'auto', maxHeight: '92vh', border: isOnline ? `1px solid ${THEME.light}` : 'none',
+          scrollbarWidth: 'none', msOverflowStyle: 'none'
         }}
       >
-        <button className="qr-close-btn" onClick={handleClose} style={{ position: 'absolute', top: isOnline ? '25px' : '15px', right: isOnline ? '25px' : '15px', background: 'rgba(0,0,0,0.05)', border: 'none', width: '36px', height: '36px', borderRadius: '50%', fontSize: '20px', cursor: 'pointer', zIndex: 10 }}>×</button>
+        <button className="qr-close-btn" onClick={handleClose} style={{ position: 'absolute', top: isOnline ? '20px' : '14px', right: isOnline ? '20px' : '14px', background: 'rgba(0,0,0,0.05)', border: 'none', width: '34px', height: '34px', borderRadius: '50%', fontSize: '18px', cursor: 'pointer', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
 
         {isOnline ? (
           /* 🛡️ RENDER VIRTUAL INTERNSHIP DASHBOARD (PRESTIGE BROWN THEME) */
           <div className="virtual-dashboard-view">
-             <div className="dash-branding" style={{ textAlign: 'center', marginBottom: '32px' }}>
-                <img src={hubLogo} alt="Hubverse" style={{ height: '32px', marginBottom: '16px' }} />
-                <h2 style={{ fontSize: '26px', fontWeight: '900', color: THEME.primary, margin: '0 0 6px' }}>{event.name}</h2>
-                <p style={{ fontSize: '11px', opacity: 0.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: '2px', color: THEME.accent }}>Virtual Internship Dashboard</p>
+             <div className="dash-branding" style={{ textAlign: 'center', marginBottom: '24px' }}>
+                <img src={hubLogo} alt="Hubverse" style={{ height: '28px', marginBottom: '12px' }} />
+                <h2 style={{ fontSize: '24px', fontWeight: '900', color: THEME.primary, margin: '0 0 4px' }}>{event.name}</h2>
+                <p style={{ fontSize: '10.5px', opacity: 0.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: '2px', color: THEME.accent }}>Virtual Internship Dashboard</p>
              </div>
 
-             <div className="progress-metrics-row" style={{ display: 'flex', gap: '15px', marginBottom: '32px' }}>
-                <div style={{ flex: 1, background: THEME.light, padding: '18px', borderRadius: '24px', textAlign: 'center', border: `1px solid rgba(139, 90, 43, 0.1)` }}>
-                   <p style={{ fontSize: '10px', fontWeight: '900', color: THEME.accent, opacity: 0.6, margin: '0 0 4px', textTransform: 'uppercase' }}>Focusing On</p>
-                   <h3 style={{ fontSize: '22px', fontWeight: '900', color: THEME.primary, margin: 0 }}>Day {day}</h3>
+             <div className="progress-metrics-row" style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
+                <div style={{ flex: 1, background: THEME.light, padding: '14px', borderRadius: '20px', textAlign: 'center', border: `1px solid rgba(139, 90, 43, 0.1)` }}>
+                   <p style={{ fontSize: '9.5px', fontWeight: '900', color: THEME.accent, opacity: 0.6, margin: '0 0 2px', textTransform: 'uppercase' }}>Focusing On</p>
+                   <h3 style={{ fontSize: '20px', fontWeight: '900', color: THEME.primary, margin: 0 }}>Day {day}</h3>
                 </div>
-                <div style={{ flex: 1, background: THEME.primary, padding: '18px', borderRadius: '24px', textAlign: 'center', color: 'white', boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}>
-                   <p style={{ fontSize: '10px', fontWeight: '900', opacity: 0.6, margin: '0 0 4px', textTransform: 'uppercase' }}>Milestones</p>
-                   <h3 style={{ fontSize: '22px', fontWeight: '900', margin: 0 }}>{Object.values(localAttendance).filter(a => a.status === 'present').length} / {sortedDates.length}</h3>
+                <div style={{ flex: 1, background: THEME.primary, padding: '14px', borderRadius: '20px', textAlign: 'center', color: 'white', boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}>
+                   <p style={{ fontSize: '9.5px', fontWeight: '900', opacity: 0.6, margin: '0 0 2px', textTransform: 'uppercase' }}>Milestones</p>
+                   <h3 style={{ fontSize: '20px', fontWeight: '900', margin: 0 }}>{Object.values(localAttendance).filter(a => a.status === 'present').length} / {sortedDates.length}</h3>
                 </div>
              </div>
 
-             <div className="mission-control-center" style={{ marginBottom: '32px' }}>
+             <div className="mission-control-center" style={{ marginBottom: '24px' }}>
                 {isAttendanceMarked ? (
-                   <div className="victory-card" style={{ background: THEME.success, color: 'white', padding: '32px', borderRadius: '30px', textAlign: 'center', boxShadow: '0 15px 35px rgba(42, 18, 6, 0.3)' }}>
-                      <div style={{ width: '64px', height: '64px', background: 'rgba(255,255,255,0.15)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', border: '2px solid rgba(255,255,255,0.2)' }}><CheckIcon /></div>
-                      <h3 style={{ fontSize: '22px', fontWeight: '900', margin: '0 0 6px' }}>ATTENDANCE VERIFIED</h3>
-                      <p style={{ fontSize: '11px', opacity: 0.6, fontWeight: '800', marginBottom: '16px' }}>RECORDED AT {validatedTime || 'RECENTLY'}</p>
-                      <p style={{ fontSize: '13px', lineHeight: '1.6', margin: 0 }}>Thank you, <strong>{user.name}</strong>. Your Day {day} attendance has been successfully recorded.</p>
+                   <div className="victory-card" style={{ background: THEME.success, color: 'white', padding: '24px', borderRadius: '24px', textAlign: 'center', boxShadow: '0 15px 35px rgba(42, 18, 6, 0.3)' }}>
+                      <div style={{ width: '52px', height: '52px', background: 'rgba(255,255,255,0.15)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px', border: '2px solid rgba(255,255,255,0.2)' }}><CheckIcon /></div>
+                      <h3 style={{ fontSize: '20px', fontWeight: '900', margin: '0 0 4px' }}>ATTENDANCE VERIFIED</h3>
+                      <p style={{ fontSize: '10.5px', opacity: 0.6, fontWeight: '800', marginBottom: '12px' }}>RECORDED AT {validatedTime || 'RECENTLY'}</p>
+                      <p style={{ fontSize: '12.5px', lineHeight: '1.5', margin: 0 }}>Thank you, <strong>{user.name}</strong>. Your Day {day} attendance has been successfully recorded.</p>
                    </div>
                 ) : (
-                   <div className="checkin-card" style={{ background: 'white', border: `2px solid ${THEME.light}`, padding: '28px', borderRadius: '30px', textAlign: 'center' }}>
-                      <p style={{ fontSize: '12px', fontWeight: '900', color: THEME.accent, marginBottom: '20px', textTransform: 'uppercase' }}>Verify Day {day} Attendance</p>
+                   <div className="checkin-card" style={{ background: 'white', border: `2px solid ${THEME.light}`, padding: '22px', borderRadius: '24px', textAlign: 'center' }}>
+                      <p style={{ fontSize: '11px', fontWeight: '900', color: THEME.accent, marginBottom: '14px', textTransform: 'uppercase' }}>Verify Day {day} Attendance</p>
                       {slot?.secretKey ? (
                         <>
                           <input type="text" placeholder="ENTER ATTENDANCE PASSCODE" maxLength={10} value={keyInput} onChange={(e) => setKeyInput(e.target.value.toUpperCase())}
-                             style={{ width: '100%', padding: '18px', borderRadius: '18px', border: `2.5px solid ${THEME.primary}`, textAlign: 'center', fontSize: '20px', fontWeight: '900', letterSpacing: '2px', color: THEME.primary, background: THEME.bg, marginBottom: '18px' }}
+                             style={{ width: '100%', padding: '14px', borderRadius: '14px', border: `2px solid ${THEME.primary}`, textAlign: 'center', fontSize: '18px', fontWeight: '900', letterSpacing: '2px', color: THEME.primary, background: THEME.bg, marginBottom: '14px' }}
                           />
                           <button disabled={isMarking || !keyInput} onClick={async () => {
                              if (keyInput !== slot.secretKey) { alert("⚠️ Invalid Passcode"); return; }
@@ -288,25 +316,25 @@ function QrModal({ event, onClose }) {
                                 alert(`✅ Attendance Verified!`); window.location.reload();
                              } catch (err) { console.error("Mark failed:", err); } finally { setIsMarking(false); }
                           }}
-                          style={{ width: '100%', padding: '18px', borderRadius: '18px', border: 'none', background: THEME.primary, color: 'white', fontWeight: '900', cursor: isMarking ? 'not-allowed' : 'pointer', opacity: isMarking ? 0.6 : 1, boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}
+                          style={{ width: '100%', padding: '14px', borderRadius: '14px', border: 'none', background: THEME.primary, color: 'white', fontWeight: '900', cursor: isMarking ? 'not-allowed' : 'pointer', opacity: isMarking ? 0.6 : 1, boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}
                           >{isMarking ? "⌛ VERIFYING..." : "✅ MARK ATTENDANCE"}</button>
                         </>
-                      ) : <p style={{ fontSize: '13px', opacity: 0.5 }}>Attendance passcode not released yet.</p>}
+                      ) : <p style={{ fontSize: '12px', opacity: 0.5 }}>Attendance passcode not released yet.</p>}
                    </div>
                 )}
              </div>
 
-             <div className="roadmap-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '12px' }}>
+             <div className="roadmap-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px' }}>
                 {sortedDates.map((d, i) => (
                    <button key={d} onClick={() => setDay((i + 1).toString())}
-                      style={{ aspectRatio: '1', borderRadius: '16px', border: 'none', fontSize: '14px', fontWeight: '900', cursor: 'pointer',
+                      style={{ aspectRatio: '1', borderRadius: '14px', border: 'none', fontSize: '13px', fontWeight: '900', cursor: 'pointer',
                         background: day === (i+1).toString() ? THEME.primary : (localAttendance?.[d]?.status === 'present' ? THEME.light : '#F7F7F7'),
                         color: day === (i+1).toString() ? 'white' : (localAttendance?.[d]?.status === 'present' ? THEME.primary : '#444'),
                         boxShadow: day === (i+1).toString() ? `0 8px 20px rgba(42, 18, 6, 0.2)` : 'none', position: 'relative'
                       }}
                    >
                       {i + 1}
-                      {localAttendance?.[d]?.status === 'present' && <div style={{ position: 'absolute', top: '-5px', right: '-5px', background: THEME.primary, color: 'white', width: '16px', height: '16px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid white' }}><CheckIcon /></div>}
+                      {localAttendance?.[d]?.status === 'present' && <div style={{ position: 'absolute', top: '-4px', right: '-4px', background: THEME.primary, color: 'white', width: '15px', height: '15px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid white' }}><CheckIcon /></div>}
                    </button>
                 ))}
              </div>
@@ -314,19 +342,19 @@ function QrModal({ event, onClose }) {
         ) : (
           /* 🛡️ RENDER PHYSICAL VENUE PASS (PRESTIGE BROWN THEME) */
           <div className="physical-pass-view">
-             <div className="pass-header" style={{ background: `linear-gradient(135deg, ${THEME.primary} 0%, #1a0a03 100%)`, padding: '30px 24px', borderRadius: '24px 24px 0 0', textAlign: 'center', color: 'white' }}>
-                <h2 style={{ fontSize: '20px', fontWeight: '900', margin: '0 0 8px' }}>{event.name}</h2>
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '15px', fontSize: '11px', opacity: 0.7, fontWeight: '700' }}>
+             <div className="pass-header" style={{ background: `linear-gradient(135deg, ${THEME.primary} 0%, #1a0a03 100%)`, padding: '24px 20px', borderRadius: '24px 24px 0 0', textAlign: 'center', color: 'white' }}>
+                <h2 style={{ fontSize: '19px', fontWeight: '900', margin: '0 0 6px' }}>{event.name}</h2>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '14px', fontSize: '11px', opacity: 0.7, fontWeight: '700' }}>
                    <span>{formattedDate}</span>
                    <span>{formattedTime}</span>
                 </div>
              </div>
              
-             <div style={{ padding: '24px' }}>
-                <div className="wallet-tabs" style={{ display: 'flex', background: '#f5f5f5', padding: '4px', borderRadius: '14px', marginBottom: '24px' }}>
+             <div style={{ padding: '20px 22px' }}>
+                <div className="wallet-tabs" style={{ display: 'flex', background: '#f5f5f5', padding: '4px', borderRadius: '14px', marginBottom: '16px' }}>
                    {['event', 'food', 'parking'].map(tab => (
                       (tab === 'event' || event.registration_data?.[`${tab}Choice`] || event.registration_data?.[`vehicleNo` || 'vehicleEntry']) && (
-                         <button key={tab} onClick={() => setActiveTab(tab)} style={{ flex: 1, padding: '12px', borderRadius: '10px', border: 'none', background: activeTab === tab ? 'white' : 'transparent', color: activeTab === tab ? THEME.primary : '#999', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                         <button key={tab} onClick={() => setActiveTab(tab)} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: activeTab === tab ? 'white' : 'transparent', color: activeTab === tab ? THEME.primary : '#999', fontSize: '11px', fontWeight: '900', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                             <WalletIcon type={tab} /> {tab.toUpperCase()}
                          </button>
                       )
@@ -334,27 +362,27 @@ function QrModal({ event, onClose }) {
                 </div>
 
                 {activeTab === 'event' && (
-                  <div className="mode-toggle" style={{ display: 'flex', gap: '10px', marginBottom: '24px', justifyContent: 'center' }}>
+                  <div className="mode-toggle" style={{ display: 'flex', gap: '10px', marginBottom: '16px', justifyContent: 'center' }}>
                      {['entry', 'exit'].map(m => (
-                        <button key={m} onClick={() => setMode(m)} style={{ flex: 1, padding: '12px', borderRadius: '14px', border: 'none', background: mode === m ? THEME.primary : '#f5f5f5', color: mode === m ? 'white' : THEME.primary, fontSize: '11px', fontWeight: '900', cursor: 'pointer' }}>{m.toUpperCase()}</button>
+                        <button key={m} onClick={() => setMode(m)} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', background: mode === m ? THEME.primary : '#f5f5f5', color: mode === m ? 'white' : THEME.primary, fontSize: '11px', fontWeight: '900', cursor: 'pointer' }}>{m.toUpperCase()}</button>
                      ))}
                   </div>
                 )}
 
-                <div className="qr-wrapper" style={{ textAlign: 'center', marginBottom: '24px' }}>
-                   <div style={{ background: 'white', padding: '20px', borderRadius: '24px', border: '1px solid #eee', display: 'inline-block', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
-                      <QRCodeSVG value={qrValue} size={210} level="H" imageSettings={{ src: hubLogo, height: 45, width: 45, excavate: true }} />
-                   </div>
-                   <p style={{ fontSize: '11px', opacity: 0.5, marginTop: '16px', fontWeight: '800', color: THEME.accent }}>{activeTab.toUpperCase()} PASS • {mode.toUpperCase()}</p>
+                <div className="qr-wrapper" style={{ textAlign: 'center', marginBottom: '18px' }}>
+                    <div style={{ background: 'white', padding: '16px', borderRadius: '20px', border: '1px solid #eee', display: 'inline-block', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
+                       <QRCodeCanvas value={qrValue} size={195} level="H" marginSize={1} imageSettings={{ src: hubLogo, height: 40, width: 40, excavate: true }} />
+                    </div>
+                   <p style={{ fontSize: '10.5px', opacity: 0.5, marginTop: '12px', fontWeight: '800', color: THEME.accent }}>{activeTab.toUpperCase()} PASS • {mode.toUpperCase()}</p>
                 </div>
 
-                <button className="save-pass-btn" onClick={handleSavePass} style={{ width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '18px', borderRadius: '18px', border: 'none', background: THEME.primary, color: 'white', fontWeight: '900', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}>SAVE TO PHONE</button>
+                <button className="save-pass-btn" onClick={handleSavePass} style={{ width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '15px', borderRadius: '16px', border: 'none', background: THEME.primary, color: 'white', fontWeight: '900', fontSize: '13.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}>SAVE TO PHONE</button>
              </div>
           </div>
         )}
 
-        <div className="dash-footer" style={{ padding: '20px 0', textAlign: 'center' }}>
-           <p style={{ fontSize: '10px', opacity: 0.3, fontWeight: '800', color: THEME.primary }}>HUBVERSE PRESTIGE ENGINE • V14 • {formattedDate}</p>
+        <div className="dash-footer" style={{ padding: '12px 0 16px', textAlign: 'center' }}>
+           <p style={{ fontSize: '9.5px', opacity: 0.3, fontWeight: '800', color: THEME.primary }}>HUBVERSE PRESTIGE ENGINE • V14 • {formattedDate}</p>
         </div>
       </div>
     </div>,

@@ -176,24 +176,40 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
   const callerData = callerDoc.data() || {};
   const callerRole = (callerData.role || "").toUpperCase();
   if (callerRole !== "MASTER" && callerRole !== "SUPERADMIN") {
-    throw new HttpsError("permission-denied", "Only Master/SuperAdmin can change roles.");
+    throw new HttpsError("permission-denied", "Only Master or SuperAdmin can change roles.");
   }
 
   const { uid, newRole } = request.data;
   if (!uid || !newRole) throw new HttpsError("invalid-argument", "UID and newRole required.");
 
+  if (uid === request.auth.uid) {
+    throw new HttpsError("permission-denied", "You cannot modify your own role.");
+  }
+
+  // STRICT PERMISSION BOUNDARY: Disallow any promotion to superadmin or master
+  const requestedRoleLower = String(newRole).trim().toLowerCase();
+  if (requestedRoleLower === "superadmin" || requestedRoleLower === "master") {
+    throw new HttpsError("permission-denied", "Promoting to SuperAdmin or Master is strictly forbidden through this endpoint.");
+  }
+
+  // Only allow valid target roles: 'admin' or 'user' (or 'student')
+  if (requestedRoleLower !== "admin" && requestedRoleLower !== "user" && requestedRoleLower !== "student") {
+    throw new HttpsError("invalid-argument", "Invalid role specified. Only 'admin' or 'user' roles are permitted.");
+  }
+
+  const requestedRole = requestedRoleLower === "admin" ? "admin" : "user";
+
   const targetDoc = await db.collection("users").doc(uid).get();
   if (!targetDoc.exists) throw new HttpsError("not-found", "User not found.");
 
   const targetData = targetDoc.data() || {};
-  
   const oldRole = (targetData.role || "USER").toUpperCase();
-  const requestedRole = newRole.toLowerCase() === "admin" ? "admin" : "USER";
 
-  if (uid === request.auth.uid) {
-    throw new HttpsError("permission-denied", "You cannot modify your own role.");
+  // Protect superadmin and master accounts from being modified or demoted through this endpoint
+  if (oldRole === "MASTER" || oldRole === "SUPERADMIN") {
+    throw new HttpsError("permission-denied", "SuperAdmin and Master accounts cannot be modified through this endpoint.");
   }
-  
+
   // Organization and Rank enforcement for SUPERADMIN
   if (callerRole === "SUPERADMIN") {
     const getInstitute = (u) => {
@@ -207,29 +223,63 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
     if (!callerInst || callerInst !== targetInst) {
       throw new HttpsError("permission-denied", "Super Admins can only change roles of users within their own organization.");
     }
-
-    if (oldRole === "MASTER" || oldRole === "SUPERADMIN") {
-      throw new HttpsError("permission-denied", "Super Admins cannot modify MASTER or SUPERADMIN accounts.");
-    }
   }
 
   // Prevent duplicate roles
-  if ((targetData.role || "USER").toLowerCase() === requestedRole.toLowerCase()) {
-    throw new HttpsError("already-exists", "User already has this role.");
+  if ((targetData.role || "user").toLowerCase() === requestedRole) {
+    throw new HttpsError("already-exists", `User already has the ${requestedRole} role.`);
   }
 
-  await db.collection("users").doc(uid).update({ role: requestedRole });
+  // 1. Update in Firestore with complete authorities and permissions
+  const isAdminRole = requestedRole === "admin";
+  const finalInstitute = targetData.institute || targetData.college || callerData.institute || callerData.college || "";
 
+  const updatePayload = {
+    role: requestedRole,
+    isAdmin: isAdminRole,
+    authorities: isAdminRole ? ["admin", "host", "scanner", "events_manage"] : ["user"],
+    permissions: {
+      canHost: isAdminRole,
+      canScan: isAdminRole,
+      canManageEvents: isAdminRole,
+      canViewTransactions: isAdminRole,
+      adminConsole: isAdminRole
+    },
+    updatedAt: FieldValue.serverTimestamp()
+  };
+
+  await db.collection("users").doc(uid).update(updatePayload);
+
+  // 2. Sync Firebase Auth Custom Claims for session token enforcement
+  try {
+    await admin.auth().setCustomUserClaims(uid, {
+      role: requestedRole,
+      isAdmin: isAdminRole,
+      institute: finalInstitute,
+      authorities: isAdminRole ? ["admin", "host", "scanner", "events_manage"] : ["user"]
+    });
+  } catch (claimsErr) {
+    console.warn("Could not sync custom user claims:", claimsErr.message);
+  }
+
+  // 3. Log Audit Event
   await logAuditEvent(
     "ROLE_UPDATED",
     "users",
     { uid: request.auth.uid, role: callerRole },
     { id: uid, type: "user" },
     { role: oldRole },
-    { role: newRole }
+    { role: requestedRole }
   );
 
-  return { success: true };
+  return { 
+    success: true, 
+    uid, 
+    role: requestedRole,
+    isAdmin: isAdminRole,
+    authorities: updatePayload.authorities,
+    permissions: updatePayload.permissions
+  };
 });
 
 /**

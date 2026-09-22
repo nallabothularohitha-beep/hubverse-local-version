@@ -1357,6 +1357,8 @@ const HostCreate = () => {
             const unifiedImage = formData.posterUrl || formData.imageUrl || formData.image || formData.poster || formData.banner_url || "";
             const finalPayload = {
                 ...formData,
+                venue: formData.venue || formData.location || (formData.isOnline ? "Online" : ""),
+                location: formData.venue || formData.location || (formData.isOnline ? "Online" : ""),
                 posterUrl: unifiedImage,
                 image: unifiedImage,
                 poster: unifiedImage,

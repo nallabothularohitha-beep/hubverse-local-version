@@ -1,16 +1,16 @@
 import React, { useRef, useState } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import html2canvas from 'html2canvas';
+import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import hubLogo from '../../assets/Logo.png';
 import './ShareModal.css';
 
 const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
     const qrRef = useRef(null);
     const [copied, setCopied] = useState(false);
+    const [downloading, setDownloading] = useState(false);
     if (!isOpen || !event) return null;
 
     const eventId = event.id;
-    const eventTitle = event.title || 'Event';
+    const eventTitle = event.title || event.name || 'Event';
     const regUrl = `https://hubverse.in/event/register?event=${eventId}&v=17.5`;
     const fbUrl = `https://hubverse.in/feedback/${eventId}/day1`;
 
@@ -20,21 +20,95 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handleDownloadQR = async (fileNamePrefix = 'Hubverse_QR_') => {
+    const handleDownloadQR = async (fileNamePrefix = 'Hubverse_Reg_QR_') => {
         if (!qrRef.current) return;
+        setDownloading(true);
         try {
-            const canvas = await html2canvas(qrRef.current, {
-                backgroundColor: '#FFFFFF',
-                scale: 4,
-                useCORS: true,
-                allowTaint: true
-            });
-            const link = document.createElement('a');
-            link.download = `${fileNamePrefix}${eventTitle.replace(/\s+/g, '_')}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
+            const cleanTitle = (eventTitle || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const fileName = `${fileNamePrefix}${cleanTitle}.png`;
+            const sourceCanvas = qrRef.current.querySelector('canvas');
+
+            if (sourceCanvas) {
+                // High-resolution padded export
+                const padding = 24;
+                const exportCanvas = document.createElement('canvas');
+                exportCanvas.width = sourceCanvas.width + padding * 2;
+                exportCanvas.height = sourceCanvas.height + padding * 2;
+                const ctx = exportCanvas.getContext('2d');
+                if (ctx) {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+                    ctx.drawImage(sourceCanvas, padding, padding);
+
+                    const dataUrl = exportCanvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.download = fileName;
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setDownloading(false);
+                    return;
+                }
+            }
+
+            // Fallback for SVG element if rendered as SVG
+            const svgEl = qrRef.current.querySelector('svg');
+            if (svgEl) {
+                const svgData = new XMLSerializer().serializeToString(svgEl);
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const URL = window.URL || window.webkitURL || window;
+                const blobURL = URL.createObjectURL(svgBlob);
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const padding = 24;
+                    canvas.width = (svgEl.clientWidth || 210) * 2 + padding * 2;
+                    canvas.height = (svgEl.clientHeight || 210) * 2 + padding * 2;
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, padding, padding, canvas.width - padding * 2, canvas.height - padding * 2);
+                        URL.revokeObjectURL(blobURL);
+                        const link = document.createElement('a');
+                        link.download = fileName;
+                        link.href = canvas.toDataURL('image/png');
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }
+                    setDownloading(false);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(blobURL);
+                    setDownloading(false);
+                    alert("❌ QR Download failed. Please try again.");
+                };
+                img.src = blobURL;
+                return;
+            }
         } catch (err) {
+            console.error("QR Download error:", err);
+            // Direct Canvas fallback if available
+            try {
+                const canvas = qrRef.current.querySelector('canvas');
+                if (canvas) {
+                    const link = document.createElement('a');
+                    link.download = `${fileNamePrefix}${(eventTitle || 'Event').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setDownloading(false);
+                    return;
+                }
+            } catch (e) {
+                console.error("Direct canvas export failed:", e);
+            }
             alert("❌ QR Download failed.");
+        } finally {
+            setDownloading(false);
         }
     };
 
@@ -90,11 +164,11 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
             return (
                 <>
                     <div ref={qrRef} className="qr-wrapper-prestige">
-                        <QRCodeSVG 
+                        <QRCodeCanvas 
                             value={fbUrl} 
-                            size={210} 
+                            size={220} 
                             level="H"
-                            includeMargin={true}
+                            marginSize={2}
                             imageSettings={{
                                 src: hubLogo,
                                 height: 38,
@@ -117,13 +191,13 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
                             {copied ? '✓ Copied' : 'Copy Link'}
                         </button>
                     </div>
-                    <button onClick={() => handleDownloadQR('Hubverse_Feedback_QR_')} className="prestige-qr-download-btn">
+                    <button onClick={() => handleDownloadQR('Hubverse_Feedback_QR_')} className="prestige-qr-download-btn" disabled={downloading}>
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                             <polyline points="7 10 12 15 17 10" />
                             <line x1="12" y1="15" x2="12" y2="3" />
                         </svg>
-                        <span>Download QR</span>
+                        <span>{downloading ? 'Downloading...' : 'Download QR'}</span>
                     </button>
                 </>
             );
@@ -174,11 +248,11 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
         return (
             <>
                 <div ref={qrRef} className="qr-wrapper-prestige">
-                    <QRCodeSVG 
+                    <QRCodeCanvas 
                         value={regUrl} 
-                        size={210} 
+                        size={220} 
                         level="H"
-                        includeMargin={true}
+                        marginSize={2}
                         imageSettings={{
                             src: hubLogo,
                             height: 38,
@@ -189,13 +263,13 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
                 </div>
                 <h3 className="qr-modal-title">Event Registration QR</h3>
                 <p className="qr-modal-description">Scan this QR code to register for the event.</p>
-                <button onClick={() => handleDownloadQR('Hubverse_Reg_QR_')} className="prestige-qr-download-btn">
+                <button onClick={() => handleDownloadQR('Hubverse_Reg_QR_')} className="prestige-qr-download-btn" disabled={downloading}>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                         <polyline points="7 10 12 15 17 10" />
                         <line x1="12" y1="15" x2="12" y2="3" />
                     </svg>
-                    <span>Download QR</span>
+                    <span>{downloading ? 'Downloading...' : 'Download QR'}</span>
                 </button>
             </>
         );

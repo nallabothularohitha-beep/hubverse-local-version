@@ -16,7 +16,7 @@ const checkIsAdmin = async (uid) => {
   const doc = await db.collection('users').doc(uid).get();
   if (!doc.exists) return false;
   const role = (doc.data().role || "").toUpperCase();
-  return role === "ADMIN" || role === "MASTER" || role === "HOST";
+  return role === "ADMIN" || role === "MASTER" || role === "HOST" || role === "SUPERADMIN";
 };
 
 const cleanPrice = (val) => parseFloat(String(val || 0).replace(/[^\d.]/g, '')) || 0;

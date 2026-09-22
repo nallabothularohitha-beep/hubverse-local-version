@@ -212,7 +212,18 @@
 .tc-body {
   width: 100%;
   margin: 0;
-  padding: calc(70px + 36px) clamp(24px, 3.5vw, 72px) 80px;
+  padding: calc(70px + 24px) clamp(24px, 3.5vw, 72px) 80px;
+}
+
+/* Embedded inside SuperAdmin Console / Admin Parent tabs */
+.tc-page--embedded {
+  background: transparent !important;
+  min-height: auto !important;
+}
+
+.tc-page--embedded .tc-body {
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 /* ── Back button — no border ── */

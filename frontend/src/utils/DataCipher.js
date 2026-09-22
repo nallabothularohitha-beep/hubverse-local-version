@@ -9,18 +9,21 @@ class DataCipher {
      */
     static async decrypt(token) {
         if (!token) return "";
-        const tokenStr = String(token);
-        if (!tokenStr.startsWith("v1:") && !tokenStr.startsWith("v2:")) return token;
+        const tokenStr = String(token).trim();
+        if (!tokenStr.startsWith("v1:") && !tokenStr.startsWith("v2:") && !tokenStr.startsWith("gAAAAA")) {
+            return tokenStr;
+        }
         
         // 🚀 Optimization: Return from cache
         if (this._cache.has(tokenStr)) return this._cache.get(tokenStr);
 
         // 🛡️ LOCAL DECRYPT (v2-XOR): Standard Hubverse Scramble
-        // If it doesn't contain colons after the prefix, it's a local XOR
         if (tokenStr.startsWith("v2:") && !tokenStr.substring(3).includes(":")) {
             const decrypted = this.localDecrypt(tokenStr);
-            this._cache.set(tokenStr, decrypted);
-            return decrypted;
+            if (decrypted && decrypted !== tokenStr && !decrypted.startsWith("v2:")) {
+                this._cache.set(tokenStr, decrypted);
+                return decrypted;
+            }
         }
 
         // ☁️ CLOUD DECRYPT (v1 or v2-AES): High-Security Fallback
@@ -28,11 +31,12 @@ class DataCipher {
             const user = JSON.parse(localStorage.getItem("user") || "{}");
             const role = (user.role || "").toLowerCase();
             
-            // 🛡️ SECURITY GATE: Only Admins/Masters/Hosts can call cloud decryption
-            if (!['admin', 'master', 'host'].includes(role)) {
-                // For students, if local decrypt failed, we return a cleaned version 
-                // to prevent raw hex strings from leaking in the UI
-                if (tokenStr.startsWith("v2:")) return "Secure Data";
+            // 🛡️ SECURITY GATE: Admins/SuperAdmins/Masters/Hosts can call cloud decryption
+            if (!['admin', 'superadmin', 'master', 'host', 'super_admin'].includes(role)) {
+                if (tokenStr.startsWith("v2:")) {
+                    const fallback = this.localDecrypt(tokenStr);
+                    return fallback && !fallback.startsWith("v2:") ? fallback : "Secure Data";
+                }
                 return tokenStr; 
             }
 
@@ -40,38 +44,90 @@ class DataCipher {
             const decryptBatchFn = httpsCallable(functions, 'decryptBatch');
             const result = await decryptBatchFn({ tokens: [tokenStr] });
             
-            const decrypted = result.data.results[0];
+            const decrypted = result.data?.results?.[0] || tokenStr;
             this._cache.set(tokenStr, decrypted);
             return decrypted;
         } catch (err) {
-            console.warn("Decryption Restricted.");
-            return tokenStr.startsWith("v2:") ? "Secure Data" : tokenStr;
+            console.warn("Cloud Decryption Fallback:", err);
+            const fallback = this.localDecrypt(tokenStr);
+            return fallback && !fallback.startsWith("v2:") ? fallback : tokenStr;
         }
     }
 
     /**
-     * Efficiently decrypts multiple tokens.
+     * Efficiently decrypts multiple tokens in one pass.
      */
     static async decryptBatch(tokens) {
         if (!tokens || tokens.length === 0) return [];
         
-        // Resolve locally if possible
-        const resolved = await Promise.all(tokens.map(t => this.decrypt(t)));
-        return resolved;
+        const uncachedTokens = [];
+
+        // 1. Resolve local tokens or cache first
+        for (const t of tokens) {
+            if (!t) continue;
+            const tokenStr = String(t).trim();
+            if (this._cache.has(tokenStr)) continue;
+
+            if (tokenStr.startsWith("v2:") && !tokenStr.substring(3).includes(":")) {
+                const dec = this.localDecrypt(tokenStr);
+                if (dec && dec !== tokenStr && !dec.startsWith("v2:")) {
+                    this._cache.set(tokenStr, dec);
+                    continue;
+                }
+            }
+
+            if (tokenStr.startsWith("v1:") || tokenStr.startsWith("v2:") || tokenStr.startsWith("gAAAAA")) {
+                uncachedTokens.push(tokenStr);
+            }
+        }
+
+        // 2. Batch decrypt remaining via Cloud Function
+        if (uncachedTokens.length > 0) {
+            try {
+                const functions = getFunctions();
+                const decryptBatchFn = httpsCallable(functions, 'decryptBatch');
+                const result = await decryptBatchFn({ tokens: uncachedTokens });
+                const results = result.data?.results || [];
+                uncachedTokens.forEach((tok, idx) => {
+                    if (results[idx] && results[idx] !== "N/A") {
+                        this._cache.set(tok, results[idx]);
+                    } else {
+                        const localFall = this.localDecrypt(tok);
+                        this._cache.set(tok, localFall && !localFall.startsWith("v2:") ? localFall : tok);
+                    }
+                });
+            } catch (err) {
+                console.warn("Cloud Batch Decryption Error:", err);
+                uncachedTokens.forEach(tok => {
+                    const localFall = this.localDecrypt(tok);
+                    this._cache.set(tok, localFall && !localFall.startsWith("v2:") ? localFall : tok);
+                });
+            }
+        }
+
+        return tokens.map(t => {
+            if (!t) return "";
+            const tokenStr = String(t).trim();
+            return this._cache.get(tokenStr) || this.localDecrypt(tokenStr) || tokenStr;
+        });
     }
 
     /**
-     * Inverse of the XOR scramble
+     * Inverse of the XOR scramble with UTF-8 support
      */
     static localDecrypt(token) {
         try {
-            if (!token.startsWith("v2:")) return token;
+            if (!token || typeof token !== "string" || !token.startsWith("v2:")) return token;
             const scrambled = token.substring(3);
             const decoded = atob(scrambled);
-            const decrypted = Array.from(decoded)
-                .map(char => String.fromCharCode(char.charCodeAt(0) ^ 0x42))
-                .join('');
-            return decrypted;
+            const bytes = new Uint8Array(decoded.length);
+            for (let i = 0; i < decoded.length; i++) {
+                bytes[i] = decoded.charCodeAt(i) ^ 0x42;
+            }
+            let text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+            // Clean control/garbage characters if any
+            text = text.replace(/[\x00-\x1F\x7F-\x9F\uFFFD]/g, "").trim();
+            return text || token;
         } catch (e) {
             return token;
         }
@@ -82,7 +138,8 @@ class DataCipher {
         try {
             const encoder = new TextEncoder();
             const data = encoder.encode(message);
-            const scrambled = btoa(Array.from(data).map(b => String.fromCharCode(b ^ 0x42)).join(''));
+            const bytes = Array.from(data).map(b => String.fromCharCode(b ^ 0x42)).join('');
+            const scrambled = btoa(bytes);
             return `v2:${scrambled}`;
         } catch (err) {
             console.error("Local Encryption failed:", err.message);

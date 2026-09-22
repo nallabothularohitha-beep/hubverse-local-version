@@ -1,7 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import hubLogo from "../../assets/Logo.png";
 import "./BrowseEventCard.css";
 import {
   getEventCategory,
@@ -40,6 +39,7 @@ export const formatEventDate = (event) => {
 
 const BrowseEventCard = ({ event, isRegistered, regStatus = {} }) => {
   const navigate = useNavigate();
+  const [logoFailed, setLogoFailed] = useState(false);
   const baseUrl = import.meta.env.VITE_API_URL || "";
   const motionSource = "browse-card";
 
@@ -48,7 +48,18 @@ const BrowseEventCard = ({ event, isRegistered, regStatus = {} }) => {
   const category = getEventCategory(event);
   const venue = getEventVenue(event);
   const dateStr = formatEventDate(event);
-  const hostLogo = event.clubLogo || event.hostLogo || event.organizerLogo || event.logo || hubLogo;
+  
+  // Extract host/club logo uploaded during event creation
+  const rawLogo = (
+    event.logoUrl ||
+    event.logo ||
+    event.clubLogo ||
+    event.hostLogo ||
+    event.organizerLogo ||
+    ""
+  ).trim();
+
+  const hasLogo = rawLogo && rawLogo !== "undefined" && rawLogo !== "null";
 
   const handleNavigate = () => {
     navigate(`/event/register?event=${event.id}&title=${encodeURIComponent(title)}`, {
@@ -89,16 +100,16 @@ const BrowseEventCard = ({ event, isRegistered, regStatus = {} }) => {
         {/* Event Image */}
         <img src={imageUrl} alt={title} loading="lazy" />
 
-        {/* Floating Host / Club Logo */}
-        <div className="card-host-avatar" title={event.clubName || event.hostName || "Host"}>
-          <img
-            src={hostLogo}
-            alt={event.clubName || event.hostName || "Club"}
-            onError={(e) => {
-              e.target.src = hubLogo;
-            }}
-          />
-        </div>
+        {/* Floating Host / Club Logo - only shown when a logo was uploaded */}
+        {hasLogo && !logoFailed && (
+          <div className="card-host-avatar" title={event.clubName || event.hostName || "Host"}>
+            <img
+              src={rawLogo}
+              alt={event.clubName || event.hostName || "Club Logo"}
+              onError={() => setLogoFailed(true)}
+            />
+          </div>
+        )}
       </div>
 
       {/* ── CARD BODY ── */}

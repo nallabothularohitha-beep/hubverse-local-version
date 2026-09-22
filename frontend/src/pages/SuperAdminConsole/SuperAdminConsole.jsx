@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, functions } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
@@ -9,9 +10,15 @@ import { COLLEGES, PATTERNS, JNTUH_BRANCHES } from "../../data/colleges";
 import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./SuperAdminConsole.css";
+import "../Host/HostManage.css";
+import ShareModal from "../../components/Host/ShareModal";
+import EliteBroadcaster from "../../components/Host/EliteBroadcaster";
+import HostEventManagementCard from "../../components/Host/HostEventManagementCard";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import AcademicManagement from "./AcademicManagement";
+import IdentityService from "../../services/IdentityService";
 import TransactionCenter from "../TransactionCenter/TransactionCenter";
+import { QRCodeCanvas } from "qrcode.react";
 import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield, BookOpen, Briefcase, GraduationCap, Calendar, Pause, Play, MoreHorizontal, Clock, MapPin, UserCheck, FileText, Link, Award, PlusCircle, Megaphone, Check, X, Code, Gamepad2, Coffee, Mic, CheckCircle2, XCircle, AlertCircle, Filter } from 'lucide-react';
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
@@ -116,12 +123,28 @@ function SuperAdminConsole() {
   const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics
 
   useEffect(() => {
+    setError("");
+    setSuccess("");
     if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
     else if (['events', 'approvals', 'transactions'].includes(activeTab)) setActiveGroup('events');
     else if (['academic'].includes(activeTab)) setActiveGroup('academic');
     else if (['users', 'admins'].includes(activeTab)) setActiveGroup('users');
     else if (['analytics', 'audit'].includes(activeTab)) setActiveGroup('analytics');
   }, [activeTab]);
+
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => setSuccess(""), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(""), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
   const [users, setUsers] = useState([]);
   const [admins, setAdmins] = useState([]);
   const [fetchingUsers, setFetchingUsers] = useState(false);
@@ -215,6 +238,62 @@ function SuperAdminConsole() {
   const [activeEventMoreMenu, setActiveEventMoreMenu] = useState(null);
   const [activeModuleModal, setActiveModuleModal] = useState(null);
   const [qrModalData, setQrModalData] = useState(null);
+
+  // Host Operations / Manage Events States (Figma HostManage Matched)
+  const [shareModal, setShareModal] = useState({ isOpen: false, event: null, mode: 'share' });
+  const [announceModal, setAnnounceModal] = useState({ isOpen: false, eventId: null, title: '' });
+  const [deleteModal, setDeleteModal] = useState({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
+  const [filterMonth, setFilterMonth] = useState('All months');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterRef = useRef(null);
+
+  // Deriving available months from actual events
+  const availableMonths = React.useMemo(() => {
+    const set = new Set();
+    (allEvents || []).forEach(e => {
+      const raw = e.date || e.startDate || e.start_date;
+      if (!raw) return;
+      const d = new Date(raw?.seconds ? raw.seconds * 1000 : raw);
+      if (isNaN(d.getTime())) return;
+      set.add(d.toLocaleString('default', { month: 'long', year: 'numeric' }));
+    });
+    return ['All months', ...Array.from(set)];
+  }, [allEvents]);
+
+  const handleDeleteEvent = (eventId, title) => {
+    setDeleteModal({ isOpen: true, eventId, title, confirmText: '', reason: '' });
+  };
+
+  const confirmDeleteEvent = async () => {
+    const { eventId, title, confirmText, reason } = deleteModal;
+    if (confirmText.toLowerCase() !== 'delete') { alert("Type 'delete' to confirm."); return; }
+    if (!reason || reason.trim().length < 5) { alert("Please provide a valid reason for deletion."); return; }
+    try {
+      const event = (allEvents || []).find(e => e.id === eventId);
+      await deleteDoc(doc(db, event?.type === 'fest' ? 'fests' : 'events', eventId));
+      
+      // Clean up all registrations belonging to this event
+      getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId))).then(snap => {
+        snap.docs.forEach(rDoc => {
+          const rData = rDoc.data();
+          deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+          if (rData.uid) {
+            deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+          }
+        });
+      }).catch(() => {});
+
+      await addDoc(collection(db, "audit_logs"), {
+        action: "EVENT_DELETED",
+        details: `Admin deleted event: ${title} (${eventId}). Reason: ${reason}`,
+        college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
+        performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
+        timestamp: serverTimestamp()
+      });
+      setDeleteModal({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
+      fetchAllEvents();
+    } catch (err) { console.error(err); alert("Failed to delete event."); }
+  };
 
   // Sub-Event Approvals States
   const [approvalSearchTerm, setApprovalSearchTerm] = useState("");
@@ -347,10 +426,9 @@ function SuperAdminConsole() {
     fetchPulse();
   }, []); 
 
-  // 🕒 Lazy Loading: Fetch heavy lists only when the corresponding tab is active
+  // 🕒 Lazy Loading: Fetch heavy lists when the corresponding tab is active
   useEffect(() => {
-    if (activeTab === 'users' && users.length === 0) fetchUsers();
-    if (activeTab === 'admins' && admins.length === 0) fetchUsers();
+    if (activeTab === 'users' || activeTab === 'admins') fetchUsers();
     if (activeTab === 'institutes' && institutes.length === 0) fetchInstitutes();
     if (activeTab === 'analytics' && analyticsData.registrationTrend.length === 0) fetchAnalytics();
   }, [activeTab]);
@@ -471,10 +549,110 @@ function SuperAdminConsole() {
     }
   };
 
-  // 🛡️ Note: renderData is no longer needed for table cells as we now decrypt during fetch.
-  // We keep it as a fallback for ad-hoc strings if needed.
+  const getCleanVal = (val) => {
+    if (!val) return "";
+    let str = String(val).trim();
+    if (str.startsWith("v1:") || str.startsWith("v2:") || str.startsWith("gAAAAA")) {
+      const dec = DataCipher._cache.get(str) || DataCipher.localDecrypt(str);
+      if (dec && !dec.startsWith("v2:") && !dec.startsWith("v1:") && !dec.startsWith("gAAAAA")) {
+        str = dec;
+      } else {
+        return "";
+      }
+    }
+    // Clean any non-printable ASCII, unicode replacement or control garbage
+    str = str.replace(/[\x00-\x1F\x7F-\x9F\uFFFD]/g, "").trim();
+    return str;
+  };
+
+  const getUserAcademicInfo = (u) => {
+    if (!u) return { roll: "N/A", branch: "N/A", year: "N/A", branchYear: "N/A", phone: "-", regs: 0, institute: "N/A" };
+    const profile = decryptedProfiles[u.id] || {};
+    let roll = getCleanVal(profile.roll_no || u.roll_no || profile.rollNumber || u.rollNumber || profile.rollNo || u.rollNo || "");
+    let branch = getCleanVal(profile.branch || u.branch || profile.department || u.department || "");
+    let year = getCleanVal(profile.year || u.year || profile.academic_year || u.academic_year || "");
+    let phone = getCleanVal(profile.phone || u.phone || profile.mobile || u.mobile || profile.contact || u.contact || "");
+    let institute = getCleanVal(profile.institute || u.institute || profile.college || u.college || profile.university || u.university || "");
+    const regs = u.registrationsCount ?? u.registeredEvents?.length ?? u.registrations?.length ?? 0;
+
+    // Normalize Year format
+    let yearNum = "1";
+    if (year) {
+      const yearMatch = year.match(/([1-4])/);
+      if (yearMatch) {
+        yearNum = yearMatch[1];
+        year = `${yearNum}${yearNum === '1' ? 'st' : yearNum === '2' ? 'nd' : yearNum === '3' ? 'rd' : 'th'} Year`;
+      }
+    }
+
+    // Short branch abbreviation (e.g. "Computer Science Engineering (CSE)" -> "CSE", "Data Science (CSD)" -> "CSD", "AIML / CSM" -> "CSM")
+    let shortBranch = branch;
+    if (branch && branch !== "N/A") {
+      const matchParen = branch.match(/\((.*?)\)/);
+      if (matchParen && matchParen[1]) {
+        const inside = matchParen[1].trim();
+        shortBranch = inside.includes('/') ? inside.split('/')[1].trim() : inside;
+      }
+    }
+
+    // Dynamic auto-enrichment via IdentityService if branch or year is missing
+    if ((!branch || branch === "N/A" || !year || year === "N/A") && roll && roll !== "N/A") {
+      try {
+        const memoKey = `details_${u.institute_id || "1"}_${roll.toUpperCase()}`;
+        const cached = IdentityService.memo?.get(memoKey);
+        if (cached && (cached.branch !== "N/A" || cached.year !== "N/A")) {
+          if (!branch || branch === "N/A") branch = cached.branch;
+          if (!year || year === "N/A") {
+            year = cached.year;
+            const yM = year.match(/([1-4])/);
+            if (yM) yearNum = yM[1];
+          }
+          if (cached.branch) {
+            const mP = cached.branch.match(/\((.*?)\)/);
+            if (mP && mP[1]) {
+              const ins = mP[1].trim();
+              shortBranch = ins.includes('/') ? ins.split('/')[1].trim() : ins;
+            }
+          }
+        } else {
+          IdentityService.getDetails(roll, u.institute_id || "1").then(res => {
+            if (res && (res.branch !== "N/A" || res.year !== "N/A")) {
+              setDecryptedProfiles(prev => {
+                if (prev[u.id]?.branch === res.branch && prev[u.id]?.year === res.year) return prev;
+                return {
+                  ...prev,
+                  [u.id]: {
+                    ...(prev[u.id] || {}),
+                    branch: prev[u.id]?.branch || res.branch,
+                    year: prev[u.id]?.year || res.year
+                  }
+                };
+              });
+            }
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    const branchYear = (shortBranch && shortBranch !== "N/A") 
+      ? `${shortBranch} • ${yearNum}` 
+      : (branch && branch !== "N/A") ? `${branch} • ${yearNum}` : (u.role === 'master' ? "Sample • 1" : "N/A");
+
+    return {
+      roll: roll || (u.role === 'master' || !roll ? "N/A" : roll),
+      branch: branch || "N/A",
+      shortBranch: shortBranch || "N/A",
+      year: year || "N/A",
+      yearNum: yearNum,
+      branchYear: branchYear,
+      phone: phone || "-",
+      regs: regs,
+      institute: institute || "N/A"
+    };
+  };
+
   const renderData = (val) => {
-    return val || "N/A";
+    return getCleanVal(val) || "N/A";
   };
 
   const fetchUsers = async () => {
@@ -494,18 +672,75 @@ function SuperAdminConsole() {
       rawList.forEach(u => {
         if (u.name) allTokens.push(u.name);
         if (u.phone) allTokens.push(u.phone);
+        if (u.mobile) allTokens.push(u.mobile);
+        if (u.contact) allTokens.push(u.contact);
         if (u.institute) allTokens.push(u.institute);
+        if (u.college) allTokens.push(u.college);
+        if (u.university) allTokens.push(u.university);
+        if (u.institute_name) allTokens.push(u.institute_name);
+        if (u.roll_no) allTokens.push(u.roll_no);
+        if (u.rollNumber) allTokens.push(u.rollNumber);
+        if (u.rollNo) allTokens.push(u.rollNo);
+        if (u.branch) allTokens.push(u.branch);
+        if (u.department) allTokens.push(u.department);
+        if (u.year) allTokens.push(u.year);
+        if (u.academic_year) allTokens.push(u.academic_year);
       });
 
-      await DataCipher.decryptBatch(allTokens);
+      if (allTokens.length > 0) {
+        await DataCipher.decryptBatch([...new Set(allTokens.filter(Boolean))]);
+      }
 
-      const decryptedList = rawList.map(u => ({
-        ...u,
-        name: DataCipher._cache.get(u.name) || u.name,
-        phone: DataCipher._cache.get(u.phone) || u.phone,
-        institute: DataCipher._cache.get(u.institute) || u.institute
+      const newProfiles = {};
+      const decryptedList = await Promise.all(rawList.map(async u => {
+        const name = getCleanVal(u.name) || u.name || "Unnamed User";
+        const phone = getCleanVal(u.phone || u.mobile || u.contact);
+        const institute = getCleanVal(u.institute || u.college || u.university || u.institute_name);
+        let roll_no = getCleanVal(u.roll_no || u.rollNumber || u.rollNo);
+        let branch = getCleanVal(u.branch || u.department);
+        let year = getCleanVal(u.year || u.academic_year);
+
+        if (year) {
+          const yearMatch = year.match(/([1-4])(?:st|nd|rd|th)?/i);
+          if (yearMatch) {
+            const num = yearMatch[1];
+            const s = num === '1' ? '1st' : num === '2' ? '2nd' : num === '3' ? '3rd' : '4th';
+            year = `${s} Year`;
+          }
+        }
+
+        if ((!branch || branch === "N/A" || !year || year === "N/A") && roll_no) {
+          try {
+            const enriched = await IdentityService.getDetails(roll_no, u.institute_id || "1");
+            if (!branch || branch === "N/A") branch = enriched?.branch || "";
+            if (!year || year === "N/A") year = enriched?.year || "";
+          } catch (_) {}
+        }
+
+        newProfiles[u.id] = {
+          name,
+          phone,
+          institute,
+          roll_no,
+          branch,
+          year
+        };
+
+        return {
+          ...u,
+          name,
+          phone,
+          institute,
+          roll_no,
+          rollNumber: roll_no,
+          branch,
+          department: branch,
+          year
+        };
       }));
       
+      setDecryptedProfiles(prev => ({ ...prev, ...newProfiles }));
+
       if (activeTab === 'admins') {
         setAdmins(decryptedList);
       } else {
@@ -936,36 +1171,6 @@ function SuperAdminConsole() {
     setSuccess(`Event link copied to clipboard: ${url}`);
   };
 
-  const handleApproveSubEvent = async (subEv) => {
-    try {
-      await updateDoc(doc(db, "events", subEv.id), { status: 'approved' });
-    } catch (err) {
-      console.log("Firestore approval updated locally or document newly initialized:", err);
-    }
-    setAllEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'approved' } : e));
-    setCustomSubEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'approved' } : e));
-    createAuditLog('SUB_EVENT_APPROVED', `Approved sub-event: ${subEv.title || subEv.name} (${subEv.id}) under ${subEv.parentEventTitle || subEv.parentEventId}`);
-    setSuccess(`Sub-event "${subEv.title || subEv.name}" approved and published successfully!`);
-  };
-
-  const handleConfirmRejectSubEvent = async () => {
-    if (!rejectionModalData || !rejectionModalData.reason?.trim()) {
-      setError("Please provide a rejection reason.");
-      return;
-    }
-    const { subEv, reason } = rejectionModalData;
-    try {
-      await updateDoc(doc(db, "events", subEv.id), { status: 'rejected', rejectionReason: reason });
-    } catch (err) {
-      console.log("Firestore rejection updated locally or document newly initialized:", err);
-    }
-    setAllEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'rejected', rejectionReason: reason } : e));
-    setCustomSubEvents(prev => prev.map(e => e.id === subEv.id ? { ...e, status: 'rejected', rejectionReason: reason } : e));
-    createAuditLog('SUB_EVENT_REJECTED', `Rejected sub-event: ${subEv.title || subEv.name} (${subEv.id}). Reason: ${reason}`);
-    setSuccess(`Sub-event "${subEv.title || subEv.name}" has been rejected.`);
-    setRejectionModalData(null);
-  };
-
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
       if (adminSearchQuery.length > 2) {
@@ -1044,8 +1249,8 @@ function SuperAdminConsole() {
     setLoading(true);
     try {
       const sensitiveFields = [
-        'phone', 'roll_no', 'branch', 'year', 'bio', 
-        'linkedin', 'instagram', 'job_title', 'company', 'state', 'name', 'address', 'pincode'
+        'phone', 'mobile', 'contact', 'roll_no', 'rollNumber', 'rollNo', 'branch', 'department', 'year', 'academic_year', 'bio', 
+        'linkedin', 'instagram', 'job_title', 'company', 'state', 'name', 'address', 'pincode', 'institute', 'college'
       ];
       
       const decrypted = { ...u };
@@ -1054,6 +1259,20 @@ function SuperAdminConsole() {
           decrypted[field] = await DataCipher.decrypt(u[field]);
         }
       }));
+
+      decrypted.roll_no = decrypted.roll_no || decrypted.rollNumber || decrypted.rollNo || u.roll_no || u.rollNumber || u.rollNo || "";
+      decrypted.branch = decrypted.branch || decrypted.department || u.branch || u.department || "";
+      decrypted.year = decrypted.year || decrypted.academic_year || u.year || "";
+      decrypted.phone = decrypted.phone || decrypted.mobile || decrypted.contact || u.phone || u.mobile || "";
+      decrypted.institute = decrypted.institute || decrypted.college || u.institute || u.college || "";
+
+      if ((!decrypted.branch || decrypted.branch === "N/A" || !decrypted.year || decrypted.year === "N/A") && decrypted.roll_no) {
+        try {
+          const enriched = await IdentityService.getDetails(decrypted.roll_no, u.institute_id || "1");
+          if (!decrypted.branch || decrypted.branch === "N/A") decrypted.branch = enriched?.branch || "";
+          if (!decrypted.year || decrypted.year === "N/A") decrypted.year = enriched?.year || "";
+        } catch (_) {}
+      }
 
       setDecryptedProfiles(prev => ({ ...prev, [u.id]: decrypted }));
       setExpandedUserId(u.id);
@@ -1146,9 +1365,16 @@ function SuperAdminConsole() {
   const toggleRole = async (u) => {
     if (!u) return;
     
-    // UI Validation overrides
-    if (u.role === 'master' || u.role === 'superadmin') {
-      setError("Cannot modify Master or Super Admin accounts.");
+    const roleLower = (u.role || "").toLowerCase();
+
+    // UI Validation overrides: Neither Master nor SuperAdmin can be promoted/demoted via this action
+    if (roleLower === 'master') {
+      setError("Cannot modify Master Admin accounts.");
+      return;
+    }
+
+    if (roleLower === 'superadmin') {
+      setError("Cannot modify Super Admin accounts.");
       return;
     }
     
@@ -1157,8 +1383,9 @@ function SuperAdminConsole() {
       return;
     }
 
-    const newRole = u.role === 'admin' ? 'USER' : 'admin';
-    const actionText = newRole === 'admin' ? "promote this user to Admin" : "demote this Admin to User";
+    const isCurrentlyAdmin = roleLower === 'admin';
+    const newRole = isCurrentlyAdmin ? 'user' : 'admin';
+    const actionText = isCurrentlyAdmin ? "demote this Admin to User" : "promote this User to Admin";
     
     if (!window.confirm(`Are you sure you want to ${actionText}?`)) {
       return;
@@ -1169,26 +1396,58 @@ function SuperAdminConsole() {
     setSuccess("");
 
     try {
-      const updateUserRoleFn = httpsCallable(functions, "updateUserRole");
-      await updateUserRoleFn({ uid: u.id, newRole });
+      const isAdminRole = newRole === 'admin';
+      try {
+        const updateUserRoleFn = httpsCallable(functions, "updateUserRole");
+        await updateUserRoleFn({ uid: u.id, newRole });
+      } catch (fnErr) {
+        console.warn("Cloud function updateUserRole failed, attempting direct Firestore update fallback:", fnErr?.message);
+        const userRef = doc(db, "users", u.id);
+        await updateDoc(userRef, {
+          role: newRole,
+          isAdmin: isAdminRole,
+          authorities: isAdminRole ? ["admin", "host", "scanner", "events_manage"] : ["user"],
+          permissions: {
+            canHost: isAdminRole,
+            canScan: isAdminRole,
+            canManageEvents: isAdminRole,
+            canViewTransactions: isAdminRole,
+            adminConsole: isAdminRole
+          },
+          updatedAt: serverTimestamp()
+        });
+      }
       
+      // Update foundUser state if currently filtered/searched
       if (foundUser && foundUser.id === u.id) {
-        setFoundUser(prev => ({ ...prev, role: newRole }));
+        setFoundUser(prev => ({ 
+          ...prev, 
+          role: newRole, 
+          isAdmin: isAdminRole,
+          authorities: isAdminRole ? ["admin", "host", "scanner", "events_manage"] : ["user"] 
+        }));
       }
       
+      const updatedUserObj = { 
+        ...u, 
+        role: newRole, 
+        isAdmin: isAdminRole,
+        authorities: isAdminRole ? ["admin", "host", "scanner", "events_manage"] : ["user"]
+      };
+
       if (newRole === 'admin') {
-        // Move from users to admins
+        // Move from users list to admins list immediately
         setUsers(prev => prev.filter(user => user.id !== u.id));
-        setAdmins(prev => [{ ...u, role: newRole }, ...prev]);
+        setAdmins(prev => [updatedUserObj, ...prev.filter(user => user.id !== u.id)]);
       } else {
-        // Move from admins to users
+        // Move from admins list to users list immediately
         setAdmins(prev => prev.filter(user => user.id !== u.id));
-        setUsers(prev => [{ ...u, role: newRole }, ...prev]);
+        setUsers(prev => [updatedUserObj, ...prev.filter(user => user.id !== u.id)]);
       }
       
-      setSuccess(`${u.name || 'User'} successfully ${newRole === 'admin' ? 'promoted to Admin' : 'demoted to User'}.`);
+      setSuccess(`${u.name || 'User'} successfully ${newRole === 'admin' ? 'promoted to Admin with full permissions' : 'demoted to User'}.`);
     } catch (err) {
-      console.error(err);
+      console.error("Role update error:", err);
       setError(err.message || "Failed to update role. You may not have authorization.");
     } finally {
       setLoading(false);
@@ -1457,14 +1716,134 @@ function SuperAdminConsole() {
     }
   }, [activeTab]);
 
-  useEffect(() => {
-    if (showAddForm) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
+  const logAuditAction = async (action, details) => {
+    try {
+      const user = auth.currentUser || currentUser;
+      await addDoc(collection(db, "audit_logs"), {
+        action,
+        details,
+        performed_by: {
+          uid: user?.uid,
+          email: user?.email || "superadmin@hubverse.in",
+          name: user?.displayName || "Super Admin"
+        },
+        timestamp: serverTimestamp()
+      });
+    } catch (e) {
+      console.warn("Audit log write failed:", e);
     }
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [showAddForm]);
+  };
+
+  const handleApproveSubEvent = async (subEv) => {
+    try {
+      if (!subEv) return;
+      const subId = subEv.id;
+      
+      // Update local state immediately for instant UI response
+      setCustomSubEvents(prev => {
+        const filtered = prev.filter(p => p.id !== subId);
+        return [{ ...subEv, status: 'approved' }, ...filtered];
+      });
+
+      // Update in Firestore
+      try {
+        const eventRef = doc(db, "events", subId);
+        const eventSnap = await getDoc(eventRef);
+        if (eventSnap.exists()) {
+          await updateDoc(eventRef, {
+            status: 'Active',
+            approvalStatus: 'approved',
+            is_active: true,
+            published: true,
+            approvedAt: serverTimestamp(),
+            approvedBy: auth.currentUser?.email || 'superadmin'
+          });
+        } else {
+          const festRef = doc(db, "fests", subId);
+          const festSnap = await getDoc(festRef);
+          if (festSnap.exists()) {
+            await updateDoc(festRef, {
+              status: 'Active',
+              approvalStatus: 'approved',
+              is_active: true,
+              published: true,
+              approvedAt: serverTimestamp(),
+              approvedBy: auth.currentUser?.email || 'superadmin'
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Firestore sub-event update skipped or failed:", err);
+      }
+
+      await logAuditAction("SUB_EVENT_APPROVED", `Approved sub-event "${subEv.title || subEv.name}" (${subId}) under "${subEv.parentEventTitle || 'Parent Fest'}"`);
+      setSuccess(`Sub-event "${subEv.title || subEv.name}" approved and published successfully.`);
+      if (subEventViewModalData?.id === subId) {
+        setSubEventViewModalData(prev => ({ ...prev, status: 'approved' }));
+      }
+    } catch (err) {
+      console.error("Approve Sub-Event Error:", err);
+      setError("Failed to approve sub-event: " + err.message);
+    }
+  };
+
+  const handleConfirmRejectSubEvent = async () => {
+    if (!rejectionModalData?.subEv) return;
+    try {
+      const subEv = rejectionModalData.subEv;
+      const reason = rejectionModalData.reason || 'Not approved by admin';
+      const subId = subEv.id;
+
+      // Update local state immediately
+      setCustomSubEvents(prev => {
+        const filtered = prev.filter(p => p.id !== subId);
+        return [{ ...subEv, status: 'rejected', rejectionReason: reason }, ...filtered];
+      });
+
+      // Update in Firestore
+      try {
+        const eventRef = doc(db, "events", subId);
+        const eventSnap = await getDoc(eventRef);
+        if (eventSnap.exists()) {
+          await updateDoc(eventRef, {
+            status: 'rejected',
+            approvalStatus: 'rejected',
+            is_active: false,
+            published: false,
+            rejectionReason: reason,
+            rejectedAt: serverTimestamp(),
+            rejectedBy: auth.currentUser?.email || 'superadmin'
+          });
+        } else {
+          const festRef = doc(db, "fests", subId);
+          const festSnap = await getDoc(festRef);
+          if (festSnap.exists()) {
+            await updateDoc(festRef, {
+              status: 'rejected',
+              approvalStatus: 'rejected',
+              is_active: false,
+              published: false,
+              rejectionReason: reason,
+              rejectedAt: serverTimestamp(),
+              rejectedBy: auth.currentUser?.email || 'superadmin'
+            });
+          }
+        }
+      } catch (err) {
+        console.warn("Firestore sub-event reject skipped or failed:", err);
+      }
+
+      await logAuditAction("SUB_EVENT_REJECTED", `Rejected sub-event "${subEv.title || subEv.name}" (${subId}). Reason: ${reason}`);
+      setSuccess(`Sub-event "${subEv.title || subEv.name}" marked as rejected.`);
+      setRejectionModalData(null);
+      if (subEventViewModalData?.id === subId) {
+        setSubEventViewModalData(prev => ({ ...prev, status: 'rejected', rejectionReason: reason }));
+      }
+    } catch (err) {
+      console.error("Reject Sub-Event Error:", err);
+      setError("Failed to reject sub-event: " + err.message);
+    }
+  };
 
   // ── QR SCANNER STATE ──
   const [showQRScanner, setShowQRScanner] = React.useState(false);
@@ -1865,122 +2244,61 @@ function SuperAdminConsole() {
       )}
 
       {activeTab === 'approvals' && (() => {
-        const DEFAULT_SUB_EVENT_REQUESTS = [
-          {
-            id: "SUB-2026-00087",
-            title: "Code Sprint",
-            category: "Coding Competition",
-            parentEventTitle: "TechVerse 2026",
-            parentEventId: "EVT-2026-001234",
-            submittedDate: "10 Nov 2026",
-            submittedTime: "02:45 PM",
-            status: "pending",
-            coordinatorName: "Rahul Sharma",
-            club: "Tech Club",
-            email: "rahul@jntuh.ac.in",
-            description: "A fast-paced 3-hour competitive coding challenge testing algorithms, data structures, and rapid problem-solving skills.",
-            venue: "Computer Lab 3, IT Block",
-            iconType: "code"
-          },
-          {
-            id: "SUB-2026-00086",
-            title: "Bug Bounty Battle",
-            category: "Cyber Security",
-            parentEventTitle: "TechVerse 2026",
-            parentEventId: "EVT-2026-001234",
-            submittedDate: "09 Nov 2026",
-            submittedTime: "11:10 AM",
-            status: "pending",
-            coordinatorName: "Sneha Reddy",
-            club: "Tech Club",
-            email: "sneha@jntuh.ac.in",
-            description: "Capture the flag style ethical hacking competition focusing on web security vulnerabilities, reverse engineering, and cryptography.",
-            venue: "Cyber Security Lab, CS Building",
-            iconType: "gamepad"
-          },
-          {
-            id: "SUB-2026-00085",
-            title: "Treasure Hunt",
-            category: "Fun Event",
-            parentEventTitle: "Zenith Fest 2026",
-            parentEventId: "EVT-2026-001210",
-            submittedDate: "08 Nov 2026",
-            submittedTime: "09:30 AM",
-            status: "pending",
-            coordinatorName: "Kavya Nair",
-            club: "Zenith Committee",
-            email: "kavya@cbit.ac.in",
-            description: "Campus-wide cryptic treasure hunt with QR code clues hidden across academic blocks, library, and cafeteria.",
-            venue: "Main Campus Grounds",
-            iconType: "coffee"
-          },
-          {
-            id: "SUB-2026-00084",
-            title: "Design Duel",
-            category: "Design Competition",
-            parentEventTitle: "Design Carnival",
-            parentEventId: "EVT-2026-001232",
-            submittedDate: "07 Nov 2026",
-            submittedTime: "04:20 PM",
-            status: "pending",
-            coordinatorName: "Amit Kumar",
-            club: "Design Club",
-            email: "amit@vnrvjiet.ac.in",
-            description: "UI/UX & Product Design hackathon where participants create responsive mobile web prototypes within 4 hours.",
-            venue: "Design Studio, Block B",
-            iconType: "pencil"
-          },
-          {
-            id: "SUB-2026-00083",
-            title: "Pitch Perfect",
-            category: "Startup Pitch",
-            parentEventTitle: "InnovateX Summit",
-            parentEventId: "EVT-2026-001198",
-            submittedDate: "06 Nov 2026",
-            submittedTime: "01:15 PM",
-            status: "pending",
-            coordinatorName: "Vikram Patel",
-            club: "E-Cell",
-            email: "vikram@gitam.edu",
-            description: "Entrepreneurship pitch competition presenting business models, financial projections, and prototype demos before venture capitalist judges.",
-            venue: "Auditorium Hall A",
-            iconType: "mic"
-          }
-        ];
+        // Gather real sub-events from allEvents
+        const realSubEvents = allEvents.filter(e => 
+          e.is_sub_event || 
+          e.isSubEvent || 
+          e.parentEventId || 
+          e.parentFestId || 
+          e.festId || 
+          e.approvalStatus === 'pending' || 
+          e.status === 'pending_approval' ||
+          (e.status && ['pending', 'pending_approval', 'approved', 'rejected'].includes(e.status.toLowerCase()) && (e.parentEventId || e.parentFest || e.parentEventTitle))
+        );
+        
+        let combined = [];
 
-        // Gather real sub-events from allEvents or fallback to default sample requests
-        const realSubEvents = allEvents.filter(e => e.isSubEvent || e.parentEventId || e.status === 'pending_approval');
-        
-        let combined = [...DEFAULT_SUB_EVENT_REQUESTS];
-        
+        if (realSubEvents.length > 0) {
+          realSubEvents.forEach(r => {
+            const parentEv = r.parentEventId ? allEvents.find(p => p.id === r.parentEventId) : null;
+            const parentTitle = r.parentEventTitle || r.parentFest || parentEv?.title || parentEv?.name || (r.parentEventId ? `Event #${r.parentEventId}` : "Parent Event");
+            
+            let dateStr = "Recently";
+            if (r.submittedDate) dateStr = r.submittedDate;
+            else if (r.startDate) dateStr = r.startDate;
+            else if (r.createdAt?.toDate) dateStr = r.createdAt.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            else if (r.created_at?.toDate) dateStr = r.created_at.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+            let timeStr = "";
+            if (r.submittedTime) timeStr = r.submittedTime;
+            else if (r.time) timeStr = r.time;
+            else if (r.createdAt?.toDate) timeStr = r.createdAt.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            else if (r.created_at?.toDate) timeStr = r.created_at.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            combined.push({
+              id: r.id,
+              title: r.title || r.name || "Untitled Sub-Event",
+              category: r.category || r.type || "Sub-Event",
+              parentEventTitle: parentTitle,
+              parentEventId: r.parentEventId || r.festId || parentEv?.id || "N/A",
+              submittedDate: dateStr,
+              submittedTime: timeStr,
+              status: r.approvalStatus || r.status || "pending",
+              coordinatorName: r.coordinatorName || r.organizer || r.authorName || r.contactName || "Club Coordinator",
+              club: r.club || r.department || r.organization || "Student Club",
+              email: r.email || r.createdBy || r.contactEmail || "",
+              description: r.description || r.about || "No description provided.",
+              venue: r.venue || r.location || "TBD",
+              iconType: r.iconType || r.category || "code",
+              rejectionReason: r.rejectionReason || ""
+            });
+          });
+        }
+
         if (customSubEvents.length > 0) {
           customSubEvents.forEach(updated => {
             const idx = combined.findIndex(c => c.id === updated.id);
             if (idx >= 0) combined[idx] = { ...combined[idx], ...updated };
-            else combined.unshift(updated);
-          });
-        }
-
-        if (realSubEvents.length > 0) {
-          realSubEvents.forEach(r => {
-            if (!combined.some(c => c.id === r.id)) {
-              combined.push({
-                id: r.id || `SUB-2026-${Math.floor(10000 + Math.random() * 90000)}`,
-                title: r.title || r.name || "Sub-Event Request",
-                category: r.category || "General Competition",
-                parentEventTitle: r.parentEventTitle || r.parentFest || "TechVerse 2026",
-                parentEventId: r.parentEventId || "EVT-2026-001234",
-                submittedDate: r.submittedDate || r.startDate || "10 Nov 2026",
-                submittedTime: r.submittedTime || r.time || "02:45 PM",
-                status: r.status || "pending",
-                coordinatorName: r.coordinatorName || r.organizer || "Rahul Sharma",
-                club: r.club || "Tech Club",
-                email: r.email || r.createdBy || "rahul@jntuh.ac.in",
-                description: r.description || "Sub-event submitted for admin approval.",
-                venue: r.venue || r.location || "Campus Hall",
-                iconType: "code"
-              });
-            }
           });
         }
 
@@ -2098,10 +2416,10 @@ function SuperAdminConsole() {
               <button 
                 type="button"
                 className="sea-refresh-btn"
-                onClick={() => { fetchAllEvents(); setSuccess("Approval requests refreshed."); }}
+                onClick={() => { fetchPulse(); setSuccess("Approval requests refreshed."); }}
                 title="Refresh Requests"
               >
-                <RotateCw size={16} color="#5C3D2E" className={fetchingEvents ? "animate-spin" : ""} />
+                <RotateCw size={16} color="#5C3D2E" className={fetchingPulse ? "animate-spin" : ""} />
               </button>
             </div>
 
@@ -2283,458 +2601,201 @@ function SuperAdminConsole() {
       })()}
 
       {activeTab === 'events' && (() => {
-        const DEFAULT_SAMPLE_EVENTS = [
-          {
-            id: "EVT-2026-001234",
-            title: "TechVerse 2026",
-            category: "Tech Summit",
-            banner_url: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=300&auto=format&fit=crop&q=80",
-            startDate: "12 Dec 2026",
-            endDate: "14 Dec 2026",
-            duration: "3 Days",
-            status: "Active",
-            registrationOpen: true,
-            delegatesCount: 1245,
-          },
-          {
-            id: "EVT-2026-001233",
-            title: "Code Conquerors 2.0",
-            category: "Coding Competition",
-            banner_url: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300&auto=format&fit=crop&q=80",
-            startDate: "05 Dec 2026",
-            endDate: "",
-            duration: "1 Day",
-            status: "Active",
-            registrationOpen: true,
-            delegatesCount: 678,
-          },
-          {
-            id: "EVT-2026-001232",
-            title: "Design Carnival",
-            category: "Design Fest",
-            banner_url: "https://images.unsplash.com/photo-1561070791-2526d30994b5?w=300&auto=format&fit=crop&q=80",
-            startDate: "28 Nov 2026",
-            endDate: "29 Nov 2026",
-            duration: "2 Days",
-            status: "Draft",
-            registrationOpen: false,
-            delegatesCount: 532,
-          },
-          {
-            id: "EVT-2026-001231",
-            title: "Robotics Arena",
-            category: "Robotics Championship",
-            banner_url: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=300&auto=format&fit=crop&q=80",
-            startDate: "20 Nov 2026",
-            endDate: "",
-            duration: "1 Day",
-            status: "Completed",
-            registrationOpen: false,
-            delegatesCount: 318,
-          },
-          {
-            id: "EVT-2026-001230",
-            title: "AI Hackathon 2026",
-            category: "Hackathon",
-            banner_url: "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=300&auto=format&fit=crop&q=80",
-            startDate: "15 Nov 2026",
-            endDate: "16 Nov 2026",
-            duration: "2 Days",
-            status: "Active",
-            registrationOpen: true,
-            delegatesCount: 892,
-          }
-        ];
+        let filteredEvents = allEvents || [];
+        if (eventSearchTerm.trim()) {
+          const q = eventSearchTerm.toLowerCase().trim();
+          filteredEvents = filteredEvents.filter(e => 
+            (e.title || e.name || '').toLowerCase().includes(q) ||
+            (e.id || '').toLowerCase().includes(q) ||
+            (e.category || e.type || '').toLowerCase().includes(q)
+          );
+        }
 
-        const sourceEvents = allEvents && allEvents.length > 0 ? allEvents : DEFAULT_SAMPLE_EVENTS;
+        if (filterMonth !== 'All months') {
+          filteredEvents = filteredEvents.filter(e => {
+            const raw = e.date || e.startDate || e.start_date;
+            if (!raw) return false;
+            const d = new Date(raw?.seconds ? raw.seconds * 1000 : raw);
+            if (isNaN(d.getTime())) return false;
+            return d.toLocaleString('default', { month: 'long', year: 'numeric' }) === filterMonth;
+          });
+        }
 
-        let filtered = sourceEvents.filter(ev => {
-          const searchLower = eventSearchTerm.toLowerCase().trim();
-          const matchTitle = (ev.title || ev.name || "").toLowerCase().includes(searchLower);
-          const matchId = (ev.id || "").toLowerCase().includes(searchLower);
-          const matchCategory = (ev.category || ev.type || "").toLowerCase().includes(searchLower);
-          const matchesSearch = !searchLower || matchTitle || matchId || matchCategory;
-
-          let matchesStatus = true;
-          if (eventStatusFilter !== "ALL") {
-            const rawStatus = (ev.status || (ev.isSuspended ? "Suspended" : ev.registrationOpen ? "Active" : "Completed")).toLowerCase();
-            matchesStatus = rawStatus === eventStatusFilter.toLowerCase();
-          }
-
-          let matchesDate = true;
-          if (eventDateFilter) {
-            const dStr = (ev.startDate || ev.date || "").toLowerCase();
-            matchesDate = dStr.includes(eventDateFilter.toLowerCase());
-          }
-
-          return matchesSearch && matchesStatus && matchesDate;
-        });
-
-        const totalPages = Math.max(1, Math.ceil(filtered.length / eventRowsPerPage));
-        const startIndex = (eventPage - 1) * eventRowsPerPage;
-        const paginated = filtered.slice(startIndex, startIndex + eventRowsPerPage);
-
-        const getStatusBadge = (ev) => {
-          if (ev.isSuspended || (ev.status && ev.status.toLowerCase() === 'suspended')) {
-            return <span className="pe-status-badge suspended">Suspended</span>;
-          }
-          if (ev.status && ev.status.toLowerCase() === 'draft') {
-            return <span className="pe-status-badge draft">Draft</span>;
-          }
-          if (ev.status && ev.status.toLowerCase() === 'completed') {
-            return <span className="pe-status-badge completed">Completed</span>;
-          }
-          if (ev.registrationOpen === false && ev.status && ev.status.toLowerCase() !== 'active') {
-            return <span className="pe-status-badge completed">Completed</span>;
-          }
-          return <span className="pe-status-badge active">Active</span>;
-        };
+        const total = (allEvents || []).length;
+        const active = (allEvents || []).filter(e => e.status === 'Active' || e.is_active || e.registrationOpen !== false).length;
+        const totalRegs = (allEvents || []).reduce((acc, curr) => acc + (curr.registrationsCount || curr.delegatesCount || curr.registeredCount || 0), 0);
 
         return (
-          <div className="pe-container">
-            {/* Header & Primary Action */}
-            <div className="pe-header-row">
-              <div>
-                <h1 className="pe-title">Host Operations</h1>
-                <p className="pe-subtitle">Global host operations & event management console.</p>
+          <div className="hm-admin-events-container" style={{ width: '100%', animation: 'fadeUp 0.4s ease-out both' }}>
+            {/* ── PAGE HEADER ── */}
+            <div className="hm-page-header">
+              <div className="hm-header-left">
+                <h1 className="hm-page-title">Manage Events</h1>
+                <p className="hm-page-subtitle">Track registrations, manage resources, and oversee your events.</p>
               </div>
-              <button type="button" className="pe-create-announcement-btn" onClick={() => setShowCreateModal(true)}>
-                <Plus size={16} strokeWidth={2.5} /> Create Announcement
-              </button>
+              <motion.button
+                type="button"
+                className="hm-create-btn"
+                onClick={() => navigate('/host/create')}
+                whileHover={{ y: -3, filter: 'brightness(1.1)' }}
+                whileTap={{ scale: 0.96 }}
+              >
+                <Plus size={22} className="hm-create-btn-icon" />
+                Create Event
+              </motion.button>
             </div>
 
-            {/* Search + Filter Control Toolbar */}
-            <div className="pe-control-bar">
-              <div className="pe-search-box">
-                <Search size={18} color="#8A5A44" className="pe-search-icon" />
+            {/* ── FILTER BAR ── */}
+            <div className="hm-filter-bar" ref={filterRef} style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+              <span className="hm-filter-label">Filter:</span>
+              <div className="hm-nav-action-wrap" style={{ position: 'relative' }}>
+                <div
+                  className="hm-filter-select"
+                  onClick={() => setFilterOpen(o => !o)}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <span>{filterMonth}</span>
+                  <ChevronDown
+                    className="hm-filter-chevron"
+                    size={16}
+                    style={{ transform: filterOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', marginLeft: 'auto' }}
+                  />
+                </div>
+                <AnimatePresence>
+                  {filterOpen && (
+                    <motion.div
+                      className="hm-filter-dropdown"
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.18 }}
+                    >
+                      {availableMonths.map(m => (
+                        <div
+                          key={m}
+                          className={`hm-filter-option ${filterMonth === m ? 'active' : ''}`}
+                          onClick={() => { setFilterMonth(m); setFilterOpen(false); }}
+                        >
+                          {m}
+                        </div>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <div className="sea-search-box" style={{ maxWidth: '340px', margin: 0, background: '#FFFFFF', border: '0.75px solid rgba(75, 54, 33, 0.2)', borderRadius: '10px', height: '41px' }}>
+                <Search size={16} color="#8A5A44" className="sea-search-icon" />
                 <input 
                   type="text" 
-                  placeholder="Search by event name or event ID..." 
+                  placeholder="Search events by title..." 
                   value={eventSearchTerm}
-                  onChange={e => { setEventSearchTerm(e.target.value); setEventPage(1); }}
+                  onChange={e => setEventSearchTerm(e.target.value)}
+                  style={{ border: 'none', background: 'transparent' }}
                 />
               </div>
 
-              <div className="pe-controls-right">
-                <select className="pe-filter-control" value={eventStatusFilter} onChange={e => { setEventStatusFilter(e.target.value); setEventPage(1); }}>
-                  <option value="ALL">All Status</option>
-                  <option value="Active">Active</option>
-                  <option value="Draft">Draft</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Suspended">Suspended</option>
-                </select>
-
-                <div className="pe-filter-control pe-date-picker-wrap">
-                  <span className="pe-date-label">{eventDateFilter ? eventDateFilter : "Date Range"}</span>
-                  <Calendar size={16} color="#8A5A44" />
-                  <input type="date" value={eventDateFilter} onChange={e => { setEventDateFilter(e.target.value); setEventPage(1); }} className="pe-hidden-date-input" />
-                </div>
-
-                <button type="button" className="pe-refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents} title="Refresh Events">
-                  {fetchingEvents ? "..." : <RotateCw size={18} color="#7D4C33" />}
-                </button>
-
-                <div className="pe-view-toggle">
-                  <button type="button" className={`pe-view-toggle-btn ${eventViewMode === 'grid' ? 'active' : ''}`} onClick={() => setEventViewMode('grid')}>
-                    <LayoutGrid size={16} />
-                  </button>
-                  <button type="button" className={`pe-view-toggle-btn ${eventViewMode === 'list' ? 'active' : ''}`} onClick={() => setEventViewMode('list')}>
-                    <List size={16} />
-                  </button>
-                </div>
-              </div>
+              <button 
+                type="button" 
+                className="sea-refresh-btn" 
+                onClick={fetchAllEvents} 
+                disabled={fetchingEvents} 
+                title="Refresh Events"
+                style={{ marginLeft: 'auto' }}
+              >
+                {fetchingEvents ? "..." : <RotateCw size={18} color="#7D4C33" />}
+              </button>
             </div>
 
-            {/* Main Content: Table List or Grid */}
-            {filtered.length === 0 ? (
-              <div className="pe-empty-state">
-                <div className="pe-empty-icon">🔍</div>
-                <h3>No events found</h3>
-                <p>Try adjusting your search or filters.</p>
-              </div>
-            ) : eventViewMode === 'list' ? (
-              <div className="pe-table-container">
-                <table className="pe-events-table">
-                  <thead>
-                    <tr>
-                      <th className="pe-th-identity">EVENT IDENTITY</th>
-                      <th className="pe-th-date">DATE <span className="pe-sort-icon">↕</span></th>
-                      <th className="pe-th-status">STATUS</th>
-                      <th className="pe-th-delegates">DELEGATES</th>
-                      <th className="pe-th-actions">ACTIONS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginated.map(ev => (
-                      <tr key={ev.id} className="pe-event-row">
-                        <td>
-                          <div className="pe-event-identity-cell">
-                            <img 
-                              src={ev.banner_url || ev.poster || ev.posterUrl || ev.imageUrl || ev.image || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=300&auto=format&fit=crop&q=80"} 
-                              alt={ev.title || ev.name} 
-                              className="pe-event-banner" 
-                            />
-                            <div className="pe-event-info">
-                              <div className="pe-event-title">{ev.title || ev.name}</div>
-                              <div className="pe-event-id">{ev.id}</div>
-                              <div className="pe-event-category">{ev.category || ev.type || "Technical Event"}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="pe-date-cell">
-                            <div className="pe-date-range">
-                              <Calendar size={14} color="#8A5A44" style={{marginRight: '6px', flexShrink: 0}} />
-                              {ev.startDate || 'TBA'} {ev.endDate ? `- ${ev.endDate}` : ''}
-                            </div>
-                            <div className="pe-date-duration">{ev.duration || '1 Day'}</div>
-                          </div>
-                        </td>
-                        <td>
-                          {getStatusBadge(ev)}
-                        </td>
-                        <td>
-                          <div className="pe-delegates-cell">
-                            <div className="pe-delegates-count">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 0).toLocaleString()}</div>
-                            <div className="pe-delegates-sub">Registered</div>
-                          </div>
-                        </td>
-                        <td>
-                          <div className="pe-actions-cell">
-                            <button type="button" className="pe-action-circle-btn" onClick={() => setShowAdminModal(ev)} title="View Event Info">
-                              <Eye size={16} color="#7D4C33" />
-                            </button>
-                            <button type="button" className="pe-action-circle-btn" onClick={() => navigate(`/superadmin/host/manage/${ev.id}`)} title="Edit Event">
-                              <Pencil size={16} color="#7D4C33" />
-                            </button>
-                            <button type="button" className="pe-action-circle-btn" onClick={() => handleTogglePauseRegistration(ev)} title={ev.registrationOpen !== false ? "Pause Registrations" : "Resume Registrations"}>
-                              {ev.registrationOpen !== false ? <Pause size={16} color="#7D4C33" /> : <Play size={16} color="#7D4C33" />}
-                            </button>
-                            <div className="pe-more-wrap">
-                              <button type="button" className="pe-action-circle-btn" onClick={() => setActiveEventMoreMenu(activeEventMoreMenu === ev.id ? null : ev.id)} title="More Options">
-                                <MoreHorizontal size={16} color="#7D4C33" />
-                              </button>
-                              {activeEventMoreMenu === ev.id && (
-                                <div className="pe-more-dropdown">
-                                  <div className="pe-more-item" onClick={() => { setActiveEventMoreMenu(null); handleExportEventCounts(ev.id, ev.title); }}>
-                                    Export Attendees CSV
-                                  </div>
-                                  <div className="pe-more-item" onClick={() => { setActiveEventMoreMenu(null); navigate(`/host/attendance/${ev.id}`); }}>
-                                    Scan QR Entry
-                                  </div>
-                                  <div className="pe-more-item danger" onClick={() => { setActiveEventMoreMenu(null); handleMasterDeleteEvent(ev.id, ev.title); }}>
-                                    Purge Event
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-
-                {/* Pagination Footer */}
-                <div className="pe-pagination-bar">
-                  <div className="pe-pagination-left">
-                    <span>Rows per page:</span>
-                    <select value={eventRowsPerPage} onChange={e => { setEventRowsPerPage(Number(e.target.value)); setEventPage(1); }} className="pe-rows-select">
-                      <option value={10}>10</option>
-                      <option value={25}>25</option>
-                      <option value={50}>50</option>
-                    </select>
-                  </div>
-                  <div className="pe-pagination-right">
-                    <button type="button" className="pe-page-nav-btn" onClick={() => setEventPage(p => Math.max(1, p - 1))} disabled={eventPage === 1}>
-                      &lt;
-                    </button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).slice(0, 5).map(pageNum => (
-                      <button 
-                        type="button"
-                        key={pageNum} 
-                        className={`pe-page-num-btn ${eventPage === pageNum ? 'active' : ''}`}
-                        onClick={() => setEventPage(pageNum)}
-                      >
-                        {pageNum}
-                      </button>
-                    ))}
-                    {totalPages > 5 && <span className="pe-page-dots">...</span>}
-                    {totalPages > 5 && (
-                      <button 
-                        type="button"
-                        className={`pe-page-num-btn ${eventPage === totalPages ? 'active' : ''}`}
-                        onClick={() => setEventPage(totalPages)}
-                      >
-                        {totalPages}
-                      </button>
-                    )}
-                    <button type="button" className="pe-page-nav-btn" onClick={() => setEventPage(p => Math.min(totalPages, p + 1))} disabled={eventPage === totalPages}>
-                      &gt;
-                    </button>
-                  </div>
+            {/* ── STATS ROW ── */}
+            <div className="hm-stats-row">
+              <motion.div
+                className="hm-stat-card"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+                whileHover={{ y: -4, boxShadow: '0px 16px 30px rgba(139,90,43,0.14)' }}
+              >
+                <div className="hm-stat-icon-wrap">
+                  <Calendar size={24} style={{ color: 'var(--hm-brown, #8B5A2B)' }} />
                 </div>
-              </div>
+                <p className="hm-stat-value">{total}</p>
+                <p className="hm-stat-label">Total Events</p>
+              </motion.div>
+
+              <motion.div
+                className="hm-stat-card"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 }}
+                whileHover={{ y: -4, boxShadow: '0px 16px 30px rgba(139,90,43,0.14)' }}
+              >
+                <div className="hm-stat-icon-wrap">
+                  <CheckCircle2 size={24} style={{ color: 'var(--hm-brown, #8B5A2B)' }} />
+                </div>
+                <p className="hm-stat-value">{active}</p>
+                <p className="hm-stat-label">Active</p>
+              </motion.div>
+
+              <motion.div
+                className="hm-stat-card"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15 }}
+                whileHover={{ y: -4, boxShadow: '0px 16px 30px rgba(139,90,43,0.14)' }}
+              >
+                <div className="hm-stat-icon-wrap">
+                  <Users size={24} style={{ color: 'var(--hm-brown, #8B5A2B)' }} />
+                </div>
+                <p className="hm-stat-value">{totalRegs}</p>
+                <p className="hm-stat-label">Registrations</p>
+              </motion.div>
+            </div>
+
+            {/* ── EVENTS: EMPTY STATE OR GRID ── */}
+            {fetchingEvents && filteredEvents.length === 0 ? (
+              <div className="hm-loading" style={{ textAlign: 'center', padding: '60px', color: '#8A5A44', fontWeight: 600 }}>Loading events...</div>
+            ) : filteredEvents.length === 0 ? (
+              <motion.div
+                className="hm-empty-state"
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+              >
+                <div className="hm-empty-icon-wrap">
+                  <Search size={28} style={{ color: 'var(--hm-brown, #8B5A2B)' }} />
+                </div>
+                <h3 className="hm-empty-title">No events found</h3>
+                <p className="hm-empty-sub">
+                  {eventSearchTerm.trim()
+                    ? `No events match "${eventSearchTerm}".`
+                    : `No events available in ${filterMonth}.`}
+                </p>
+                {(eventSearchTerm.trim() || filterMonth !== 'All months') && (
+                  <button
+                    type="button"
+                    className="hm-empty-cta"
+                    onClick={() => { setEventSearchTerm(''); setFilterMonth('All months'); }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </motion.div>
             ) : (
-              <div className="hoc-grid-container">
-                {paginated.map(ev => (
-                  <div key={ev.id} className="hoc-card">
-                    {/* 1. Top Banner Image */}
-                    <div className="hoc-banner-wrap">
-                      <img 
-                        src={ev.banner_url || ev.poster || ev.posterUrl || ev.imageUrl || ev.image || "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&auto=format&fit=crop&q=80"} 
-                        alt={ev.title || ev.name} 
-                        className="hoc-banner-img" 
-                      />
-                    </div>
-
-                    {/* Card Content Wrapper */}
-                    <div className="hoc-card-content">
-                      {/* 2. Registrations & Price Stat Box */}
-                      <div className="hoc-stats-box">
-                        <div className="hoc-stat-col">
-                          <div className="hoc-stat-label">REGISTRATIONS</div>
-                          <div className="hoc-stat-value">
-                            <span className="hoc-count-primary">{(ev.delegatesCount || ev.registrationsCount || ev.attendees?.length || 0).toLocaleString()}</span>
-                            {ev.capacity && <span className="hoc-count-max"> / {ev.capacity}</span>}
-                          </div>
-                        </div>
-                        <div className="hoc-stat-col">
-                          <div className="hoc-stat-label">PRICE</div>
-                          <div className="hoc-stat-price">{ev.price ? (typeof ev.price === 'number' ? `₹${ev.price}` : ev.price) : "Free"}</div>
-                        </div>
-                      </div>
-
-                      {/* 3. Date, Time & Venue Details */}
-                      <div className="hoc-meta-section">
-                        <div className="hoc-meta-row">
-                          <div className="hoc-meta-item">
-                            <Calendar size={15} color="#8A5A44" />
-                            <span>{ev.startDate || "TBD"}</span>
-                          </div>
-                          <div className="hoc-meta-item">
-                            <Clock size={15} color="#8A5A44" />
-                            <span>{ev.time || "TBD"}</span>
-                          </div>
-                        </div>
-                        <div className="hoc-meta-item hoc-location-item">
-                          <MapPin size={15} color="#8A5A44" />
-                          <span>{ev.venue || ev.location || "Convention Center, Hall A"}</span>
-                        </div>
-                      </div>
-
-                      {/* 4. Operational Switches Box */}
-                      <div className="hoc-switches-box">
-                        <div className="hoc-switch-row">
-                          <div className="hoc-switch-label">
-                            <QrCode size={16} color="#5C3D2E" />
-                            <span>Scan QR</span>
-                          </div>
-                          <label className="hoc-toggle">
-                            <input 
-                              type="checkbox" 
-                              checked={ev.scanQrEnabled !== false} 
-                              onChange={() => handleToggleScanQr(ev)} 
-                            />
-                            <span className="hoc-toggle-slider"></span>
-                          </label>
-                        </div>
-
-                        <div className="hoc-switch-row">
-                          <div className="hoc-switch-label">
-                            <UserCheck size={16} color="#5C3D2E" />
-                            <span>Reg. Open</span>
-                          </div>
-                          <label className="hoc-toggle">
-                            <input 
-                              type="checkbox" 
-                              checked={ev.registrationOpen !== false} 
-                              onChange={() => handleTogglePauseRegistration(ev)} 
-                            />
-                            <span className="hoc-toggle-slider"></span>
-                          </label>
-                        </div>
-
-                        <div className="hoc-switch-row">
-                          <div className="hoc-switch-label">
-                            <FileText size={16} color="#5C3D2E" />
-                            <span>Feedback</span>
-                          </div>
-                          <label className="hoc-toggle">
-                            <input 
-                              type="checkbox" 
-                              checked={ev.feedbackEnabled === true} 
-                              onChange={() => handleToggleFeedback(ev)} 
-                            />
-                            <span className="hoc-toggle-slider"></span>
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* 5. Quick Action Grid (2 rows x 4 cols = 8 Action Tiles) */}
-                      <div className="hoc-actions-grid">
-                        <button type="button" className="hoc-tile" onClick={() => navigate(`/superadmin/host/manage/${ev.id}`)}>
-                          <Pencil size={18} color="#7D4C33" />
-                          <span>Edit</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => handleCopyEventLink(ev)}>
-                          <Link size={18} color="#7D4C33" />
-                          <span>Link</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => setQrModalData({ title: `Registration QR — ${ev.title || ev.name}`, url: `${window.location.origin}/register/${ev.id}` })}>
-                          <QrCode size={18} color="#7D4C33" />
-                          <span>Reg QR</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => setQrModalData({ title: `Feedback QR — ${ev.title || ev.name}`, url: `${window.location.origin}/feedback/${ev.id}` })}>
-                          <FileText size={18} color="#7D4C33" />
-                          <span>FB QR</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Certificate Generator', event: ev })}>
-                          <Award size={18} color="#7D4C33" />
-                          <span>Cert</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Quiz & Contest Module', event: ev })}>
-                          <LayoutGrid size={18} color="#7D4C33" />
-                          <span>Quiz</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile" onClick={() => setActiveModuleModal({ type: 'Sub-Events Manager', event: ev })}>
-                          <PlusCircle size={18} color="#7D4C33" />
-                          <span>Sub</span>
-                        </button>
-
-                        <button type="button" className="hoc-tile hoc-tile-danger" onClick={() => handleMasterDeleteEvent(ev.id, ev.title)}>
-                          <Trash2 size={18} color="#EF4444" />
-                          <span>Delete</span>
-                        </button>
-                      </div>
-
-                      {/* 6. Sub-Modules Links Row */}
-                      <div className="hoc-links-row">
-                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Resources Ledger', event: ev })}>Resources</span>
-                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Event Budget Intelligence', event: ev })}>Budget</span>
-                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Volunteer Task Board', event: ev })}>Volunteers</span>
-                        <span className="hoc-link" onClick={() => setActiveModuleModal({ type: 'Analytics Insights', event: ev })}>Insights</span>
-                      </div>
-
-                      {/* 7. Bottom Action Buttons */}
-                      <div className="hoc-bottom-btn-row">
-                        <button type="button" className="hoc-primary-btn" onClick={() => setShowAdminModal(ev)}>
-                          <Users size={16} /> Attendees
-                        </button>
-
-                        <button type="button" className="hoc-primary-btn" onClick={() => setShowCreateModal(true)}>
-                          <Megaphone size={16} /> Announce
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+              <div className="hm-events-grid">
+                <AnimatePresence>
+                  {filteredEvents.map((event) => (
+                    <HostEventManagementCard
+                      key={event.id}
+                      event={event}
+                      onShare={(ev, mode) => setShareModal({ isOpen: true, event: ev, mode })}
+                      onAnnounce={(ev) => setAnnounceModal({ isOpen: true, eventId: ev.id, title: ev.title || ev.name })}
+                      onDelete={(id, title) => handleDeleteEvent(id, title)}
+                      onExportStats={(id, title) => handleExportEventCounts(id, title)}
+                    />
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </div>
@@ -3002,7 +3063,9 @@ function SuperAdminConsole() {
                   <thead>
                     <tr>
                       <th>Identity</th>
+                      <th>Roll Number</th>
                       <th>Contact</th>
+                      <th>Branch & Year</th>
                       <th>Institute</th>
                       <th>Role</th>
                       <th>Actions</th>
@@ -3027,8 +3090,29 @@ function SuperAdminConsole() {
                               </div>
                             </div>
                           </td>
-                          <td>{decryptedProfiles[u.id]?.phone || u.phone || "No Phone"}</td>
-                          <td>{decryptedProfiles[u.id]?.branch ? `${decryptedProfiles[u.id].branch} • ${decryptedProfiles[u.id].year || 'N/A'}` : (u.institute || "N/A")}</td>
+                          <td>
+                            {(() => {
+                              const info = getUserAcademicInfo(u);
+                              return (
+                                <span style={{fontFamily: 'monospace', fontWeight: '700', color: '#7D4C33', background: '#F8F4F0', padding: '4px 8px', borderRadius: '6px', fontSize: '12px'}}>
+                                  {info.roll}
+                                </span>
+                              );
+                            })()}
+                          </td>
+                          <td>{getUserAcademicInfo(u).phone}</td>
+                          <td>
+                            {(() => {
+                              const info = getUserAcademicInfo(u);
+                              return info.branch !== "N/A" ? (
+                                <span>
+                                  <strong>{info.branch}</strong>
+                                  {info.year !== "N/A" ? ` • ${info.year}` : ''}
+                                </span>
+                              ) : "N/A";
+                            })()}
+                          </td>
+                          <td>{getUserAcademicInfo(u).institute}</td>
                           <td>
                             <span className={`um-role-badge ${u.role?.toLowerCase()}`}>
                               {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
@@ -3038,7 +3122,7 @@ function SuperAdminConsole() {
                           </td>
                           <td>
                             <div className="um-card-actions">
-                              {u.role === 'master' ? (
+                              {u.role?.toLowerCase() === 'master' ? (
                                 <>
                                   <button className="um-action-btn" onClick={() => handleViewProfile(u)} title="View Activity">
                                     <Eye size={16} />
@@ -3049,8 +3133,23 @@ function SuperAdminConsole() {
                                   }} title="Edit Profile">
                                     <Pencil size={16} />
                                   </button>
-                                  <button className="um-action-btn master-badge" disabled title="Master Admin">
-                                    <ShieldOff size={16} strokeWidth={2}/> -Master
+                                  <button className="um-action-btn master-badge" disabled title="Master Admin Account">
+                                    <ShieldOff size={16} strokeWidth={2}/> Master
+                                  </button>
+                                </>
+                              ) : u.role?.toLowerCase() === 'superadmin' ? (
+                                <>
+                                  <button className="um-action-btn" onClick={() => handleViewProfile(u)} title="View Activity">
+                                    <Eye size={16} />
+                                  </button>
+                                  <button className="um-action-btn" onClick={() => {
+                                    handleViewProfile(u);
+                                    setUserViewMode('list');
+                                  }} title="Edit Profile">
+                                    <Pencil size={16} />
+                                  </button>
+                                  <button className="um-action-btn master-badge" disabled title="Super Admin Account" style={{ background: '#7D4C33', color: '#fff' }}>
+                                    <Shield size={16} strokeWidth={2}/> SuperAdmin
                                   </button>
                                 </>
                               ) : (
@@ -3065,12 +3164,12 @@ function SuperAdminConsole() {
                                     <Pencil size={16} />
                                   </button>
                                   <button 
-                                    className="um-action-btn promote" 
+                                    className={`um-action-btn ${u.role?.toLowerCase() === 'admin' ? 'demote' : 'promote'}`} 
                                     onClick={() => toggleRole(u)} 
-                                    disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
-                                    title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
+                                    disabled={loading || u.id === localUser?.uid || u.id === currentUser?.uid} 
+                                    title={u.role?.toLowerCase() === 'admin' ? "Demote to User" : "Promote to Admin"}
                                   >
-                                    {u.role === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
+                                    {u.role?.toLowerCase() === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
                                   </button>
                                   <button className="um-action-btn warn" title="Send Warning">
                                     <Flag size={16} color="#f97316" />
@@ -3088,7 +3187,7 @@ function SuperAdminConsole() {
                         </tr>
                         {expandedUserId === u.id && (
                         <tr className="profile-detail-row">
-                          <td colSpan="5">
+                          <td colSpan="7">
                             <div className="profile-detail-panel">
                               <div className="detail-grid">
                                 <div className="detail-group">
@@ -3124,7 +3223,7 @@ function SuperAdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'roll_no', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.roll_no || "N/A"}</p>
+                                    <p>{getUserAcademicInfo(u).roll}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -3143,7 +3242,7 @@ function SuperAdminConsole() {
                                       />
                                     </div>
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.branch} - {decryptedProfiles[u.id]?.year}</p>
+                                    <p>{getUserAcademicInfo(u).branch} - {getUserAcademicInfo(u).year}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -3155,7 +3254,7 @@ function SuperAdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'phone', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.phone || "N/A"}</p>
+                                    <p>{getUserAcademicInfo(u).phone}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -3167,7 +3266,7 @@ function SuperAdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'institute', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{u.institute}</p>
+                                    <p>{getUserAcademicInfo(u).institute}</p>
                                   )}
                                 </div>
                                 <div className="detail-group full-width">
@@ -3294,11 +3393,11 @@ function SuperAdminConsole() {
                                   <div className="view-mode-actions">
                                     <button className="master-edit-btn" onClick={() => setEditingUserId(u.id)}>Master Edit Mode</button>
                                     <button 
-                                      className={`admin-action-btn ${u.role === 'admin' ? 'demote' : 'promote'}`}
+                                      className={`admin-action-btn ${u.role?.toLowerCase() === 'admin' ? 'demote' : 'promote'}`}
                                       onClick={() => toggleRole(u)}
-                                      disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid}
+                                      disabled={loading || u.role?.toLowerCase() === 'master' || u.role?.toLowerCase() === 'superadmin' || u.id === localUser?.uid || u.id === currentUser?.uid}
                                     >
-                                      {u.role === 'master' || u.role === 'superadmin' ? 'Locked' : u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
+                                      {u.role?.toLowerCase() === 'master' ? 'Locked (Master)' : u.role?.toLowerCase() === 'superadmin' ? 'Locked (SuperAdmin)' : u.role?.toLowerCase() === 'admin' ? 'Demote to User' : 'Promote to Admin'}
                                     </button>
                                     <button 
                                       className={`admin-action-btn ban ${u.banned ? 'unban' : ''}`}
@@ -3348,40 +3447,47 @@ function SuperAdminConsole() {
                         <div className="um-user-details">
                           <div className="um-name">{u.name || "Unnamed User"}</div>
                           <div className="um-email">{u.email}</div>
-                          <span className={`um-role-badge ${u.role?.toLowerCase()}`} style={{marginTop: '4px', display: 'inline-block'}}>
-                            {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
-                             u.role?.toLowerCase() === 'superadmin' ? 'Super Admin' :
-                             u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
+                          <span className={`um-role-badge ${u.role?.toLowerCase() || 'user'}`}>
+                            {u.role?.toLowerCase() === 'master' ? 'MASTER ADMIN' : 
+                             u.role?.toLowerCase() === 'superadmin' ? 'SUPER ADMIN' :
+                             u.role?.toLowerCase() === 'admin' ? 'ADMIN' : 'USER'}
                           </span>
                         </div>
                       </div>
                     </div>
 
                     <div className="um-card-body">
-                      <div className="um-stat-row">
-                        <div className="um-stat-col">
-                          <label>BRANCH / YEAR</label>
-                          <span>{decryptedProfiles[u.id]?.branch ? `${decryptedProfiles[u.id].branch} • ${decryptedProfiles[u.id].year || 'N/A'}` : 'N/A'}</span>
-                        </div>
-                        <div className="um-stat-col">
-                          <label>ROLL NO</label>
-                          <span>{decryptedProfiles[u.id]?.roll_no || 'N/A'}</span>
-                        </div>
-                      </div>
-                      <div className="um-stat-row">
-                        <div className="um-stat-col">
-                          <label>REGS</label>
-                          <span>{userRegistrations[u.id]?.list?.length || 0}</span>
-                        </div>
-                        <div className="um-stat-col">
-                          <label>PHONE</label>
-                          <span>{decryptedProfiles[u.id]?.phone || u.phone || '-'}</span>
-                        </div>
-                      </div>
+                      {(() => {
+                        const info = getUserAcademicInfo(u);
+                        return (
+                          <>
+                            <div className="um-stat-row">
+                              <div className="um-stat-col">
+                                <label>BRANCH / YEAR</label>
+                                <span>{info.branchYear}</span>
+                              </div>
+                              <div className="um-stat-col">
+                                <label>ROLL NO</label>
+                                <span>{info.roll}</span>
+                              </div>
+                            </div>
+                            <div className="um-stat-row">
+                              <div className="um-stat-col">
+                                <label>REGS</label>
+                                <span>{info.regs}</span>
+                              </div>
+                              <div className="um-stat-col">
+                                <label>PHONE</label>
+                                <span>{info.phone}</span>
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <div className="um-card-actions">
-                      {u.role === 'master' ? (
+                      {u.role?.toLowerCase() === 'master' ? (
                         <>
                           <button className="um-action-btn" onClick={() => { handleViewProfile(u); setUserViewMode('list'); }} title="View Activity">
                             <Eye size={16} />
@@ -3392,8 +3498,23 @@ function SuperAdminConsole() {
                           }} title="Edit Profile">
                             <Pencil size={16} />
                           </button>
-                          <button className="um-action-btn master-badge" disabled title="Master Admin">
-                            <ShieldOff size={16} strokeWidth={2} /> -Master
+                          <button className="um-action-btn master-badge" disabled title="Master Admin Account">
+                            <ShieldOff size={16} strokeWidth={2} /> Master
+                          </button>
+                        </>
+                      ) : u.role?.toLowerCase() === 'superadmin' ? (
+                        <>
+                          <button className="um-action-btn" onClick={() => { handleViewProfile(u); setUserViewMode('list'); }} title="View Activity">
+                            <Eye size={16} />
+                          </button>
+                          <button className="um-action-btn" onClick={() => {
+                            handleViewProfile(u);
+                            setUserViewMode('list');
+                          }} title="Edit Profile">
+                            <Pencil size={16} />
+                          </button>
+                          <button className="um-action-btn master-badge" disabled title="Super Admin Account" style={{ background: '#7D4C33', color: '#fff' }}>
+                            <Shield size={16} strokeWidth={2} /> SuperAdmin
                           </button>
                         </>
                       ) : (
@@ -3408,12 +3529,12 @@ function SuperAdminConsole() {
                             <Pencil size={16} />
                           </button>
                           <button 
-                            className="um-action-btn promote" 
+                            className={`um-action-btn ${u.role?.toLowerCase() === 'admin' ? 'demote' : 'promote'}`} 
                             onClick={() => toggleRole(u)} 
-                            disabled={loading || u.role === 'master' || u.role === 'superadmin' || u.id === localUser?.uid} 
-                            title={u.role === 'admin' ? "Demote to User" : "Promote to Admin"}
+                            disabled={loading || u.id === localUser?.uid || u.id === currentUser?.uid} 
+                            title={u.role?.toLowerCase() === 'admin' ? "Demote to User" : "Promote to Admin"}
                           >
-                            {u.role === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
+                            {u.role?.toLowerCase() === 'admin' ? <ArrowDown size={16} color="#ef4444" /> : <ArrowUp size={16} color="#22c55e" />}
                           </button>
                           <button className="um-action-btn warn" title="Send Warning">
                             <Flag size={16} color="#f97316" />
@@ -3769,22 +3890,28 @@ function SuperAdminConsole() {
 
       {/* ── ALL ACTIVITY HISTORY MODAL ── */}
       {showAllActivityModal && createPortal(
-        <div className="admin-modal-overlay" onClick={() => setShowAllActivityModal(false)}>
-          <div className="admin-modal-container" style={{maxWidth: '750px', width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column'}} onClick={e => e.stopPropagation()}>
-            <div className="admin-modal-header" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '16px', marginBottom: '16px'}}>
-              <div>
-                <h3 className="admin-modal-title" style={{margin: 0, fontSize: '20px'}}>
+        <div className="admin-activity-modal-overlay" onClick={() => setShowAllActivityModal(false)}>
+          <div className="admin-activity-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="admin-activity-modal-header">
+              <div className="admin-activity-modal-title-group">
+                <h3 className="admin-activity-modal-title">
                   {JSON.parse(localStorage.getItem('user') || "{}")?.role === 'master' ? 'Global Activity History' : 'College Activity History'}
                 </h3>
-                <p style={{margin: '4px 0 0 0', fontSize: '13px', opacity: 0.6}}>
+                <p className="admin-activity-modal-subtitle">
                   {JSON.parse(localStorage.getItem('user') || "{}")?.role === 'master' ? 'Showing all administrative actions across all colleges.' : 'Showing all administrative actions performed within your college.'}
                 </p>
               </div>
-              <button className="admin-modal-close" onClick={() => setShowAllActivityModal(false)} style={{background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer'}}>×</button>
+              <button 
+                className="admin-activity-modal-close" 
+                onClick={() => setShowAllActivityModal(false)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
             </div>
 
             <div 
-              style={{overflowY: 'auto', flex: 1, paddingRight: '6px'}}
+              className="admin-activity-modal-scroll"
               onScroll={(e) => {
                 const { scrollTop, scrollHeight, clientHeight } = e.target;
                 if (scrollHeight - scrollTop <= clientHeight + 100) {
@@ -3797,28 +3924,33 @@ function SuperAdminConsole() {
               {(() => {
                 if (paginatedActivity.length === 0 && !fetchingActivity) {
                   return (
-                    <div style={{textAlign: 'center', padding: '60px 20px', color: '#888'}}>
-                      <div style={{fontSize: '32px', marginBottom: '10px'}}>🕒</div>
-                      <p>No activity history recorded yet.</p>
+                    <div className="admin-activity-empty">
+                      <div style={{fontSize: '36px', marginBottom: '12px'}}>🕒</div>
+                      <p style={{margin: 0, fontWeight: '700', color: '#2C1B12', fontSize: '15px'}}>No activity history recorded yet</p>
+                      <p style={{margin: '6px 0 0 0', fontSize: '12.5px', color: '#7D5A44'}}>Administrative activities will appear here in chronological order.</p>
                     </div>
                   );
                 }
                 return (
-                  <div className="ah-activity-list" style={{gap: '16px', display: 'flex', flexDirection: 'column'}}>
+                  <>
                     {paginatedActivity.map((item) => {
                       const meta = getActivityMeta(item.action);
                       return (
-                        <div key={item.id} className="ah-activity-item" style={{background: '#FAF6F0', padding: '14px 16px', borderRadius: '12px', border: '1px solid #E2D7C8', display: 'flex', gap: '14px', alignItems: 'flex-start'}}>
-                          <div className="ah-activity-icon-wrap" style={{background: '#F0E6D8', width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
-                            <meta.icon className="ah-activity-icon" style={{width: '20px', height: '20px', color: '#5C3A21'}} />
+                        <div key={item.id} className="admin-activity-row">
+                          <div className="admin-activity-icon-container">
+                            <meta.icon style={{width: '20px', height: '20px'}} />
                           </div>
-                          <div className="ah-activity-body" style={{flex: 1}}>
-                            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px'}}>
-                              <p className="ah-activity-title" style={{margin: 0, fontWeight: '700', color: '#2C1B12', fontSize: '14px'}}>{meta.title}</p>
-                              <span style={{fontSize: '11px', opacity: 0.6, fontWeight: '600'}}>{item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString() : timeAgo(item.timestamp)}</span>
+                          <div className="admin-activity-details">
+                            <div className="admin-activity-top">
+                              <p className="admin-activity-item-title">{meta.title}</p>
+                              <span className="admin-activity-item-time">
+                                {item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : timeAgo(item.timestamp)}
+                              </span>
                             </div>
-                            <p className="ah-activity-desc" style={{margin: 0, fontSize: '13px', color: '#5C3A21', lineHeight: '1.4'}}>{typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}</p>
-                            <p style={{margin: '4px 0 0 0', fontSize: '11px', opacity: 0.5, fontWeight: '500'}}>
+                            <p className="admin-activity-item-desc">
+                              {typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}
+                            </p>
+                            <p style={{margin: '4px 0 0 0', fontSize: '11px', color: '#8C6D58', fontWeight: '600'}}>
                               By: {item.performed_by?.email || 'Unknown Admin'}
                             </p>
                           </div>
@@ -3826,22 +3958,28 @@ function SuperAdminConsole() {
                       );
                     })}
                     {loadingMoreActivity && (
-                      <div style={{textAlign: 'center', padding: '16px', color: '#888', fontSize: '13px', fontWeight: '500'}}>
+                      <div style={{textAlign: 'center', padding: '16px', color: '#8C6D58', fontSize: '13px', fontWeight: '600'}}>
                         Loading older activity...
                       </div>
                     )}
                     {!hasMoreActivity && paginatedActivity.length > 0 && (
-                      <div style={{textAlign: 'center', padding: '16px', color: '#aaa', fontSize: '12px'}}>
+                      <div style={{textAlign: 'center', padding: '16px', color: '#A08573', fontSize: '12px'}}>
                         End of activity history.
                       </div>
                     )}
-                  </div>
+                  </>
                 );
               })()}
             </div>
 
-            <div style={{marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'flex-end'}}>
-              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setShowAllActivityModal(false)} style={{padding: '8px 20px', borderRadius: '8px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff', fontWeight: '600'}}>Close</button>
+            <div className="admin-activity-modal-footer">
+              <button 
+                type="button"
+                className="admin-activity-modal-btn-close" 
+                onClick={() => setShowAllActivityModal(false)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>,
@@ -3850,18 +3988,56 @@ function SuperAdminConsole() {
 
       {qrModalData && createPortal(
         <div className="admin-modal-overlay" onClick={() => setQrModalData(null)}>
-          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '400px', textAlign: 'center', padding: '30px', background: '#FFFFFF', borderRadius: '24px', boxShadow: '0 12px 32px rgba(0,0,0,0.15)'}}>
+          <div className="admin-modal-card" onClick={e => e.stopPropagation()} style={{maxWidth: '420px', textAlign: 'center', padding: '30px', background: '#FFFFFF', borderRadius: '24px', boxShadow: '0 12px 32px rgba(0,0,0,0.15)'}}>
             <h3 style={{fontSize: '20px', fontWeight: '800', color: '#4E3E34', marginBottom: '8px'}}>{qrModalData.title}</h3>
             <p style={{fontSize: '13px', color: '#8C7768', marginBottom: '20px'}}>Scan QR Code to access event link</p>
-            <div style={{background: '#FFFFFF', padding: '20px', borderRadius: '16px', border: '1px solid #ECE0D4', display: 'inline-block', marginBottom: '20px'}}>
-              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrModalData.url)}`} alt="QR Code" style={{width: '180px', height: '180px', display: 'block'}} />
+            <div id="admin-qr-modal-canvas-wrapper" style={{background: '#FFFFFF', padding: '16px', borderRadius: '16px', border: '1px solid #ECE0D4', display: 'inline-block', marginBottom: '20px'}}>
+              <QRCodeCanvas 
+                value={qrModalData.url} 
+                size={200} 
+                level="H"
+                marginSize={2}
+              />
             </div>
             <div style={{fontSize: '12px', wordBreak: 'break-all', color: '#7D4C33', background: '#FAF3EC', padding: '10px 14px', borderRadius: '10px', marginBottom: '20px'}}>
               {qrModalData.url}
             </div>
-            <button className="admin-modal-btn admin-modal-btn--confirm" onClick={() => setQrModalData(null)} style={{width: '100%', padding: '12px', borderRadius: '12px', background: '#845238', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}>
-              Close QR Preview
-            </button>
+            <div style={{display: 'flex', gap: '10px'}}>
+              <button 
+                type="button" 
+                onClick={() => {
+                  const canvas = document.querySelector('#admin-qr-modal-canvas-wrapper canvas');
+                  if (canvas) {
+                    const padding = 20;
+                    const exportCanvas = document.createElement('canvas');
+                    exportCanvas.width = canvas.width + padding * 2;
+                    exportCanvas.height = canvas.height + padding * 2;
+                    const ctx = exportCanvas.getContext('2d');
+                    if (ctx) {
+                      ctx.fillStyle = '#FFFFFF';
+                      ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+                      ctx.drawImage(canvas, padding, padding);
+                      const link = document.createElement('a');
+                      link.download = `${(qrModalData.title || 'Event_QR').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+                      link.href = exportCanvas.toDataURL('image/png');
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                    }
+                  }
+                }}
+                style={{flex: 1, padding: '12px', borderRadius: '12px', background: '#845238', color: '#fff', border: 'none', fontWeight: '700', cursor: 'pointer'}}
+              >
+                Download QR
+              </button>
+              <button 
+                className="admin-modal-btn admin-modal-btn--confirm" 
+                onClick={() => setQrModalData(null)} 
+                style={{flex: 1, padding: '12px', borderRadius: '12px', background: '#F0E6DD', color: '#4E3E34', border: 'none', fontWeight: '700', cursor: 'pointer'}}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>,
         document.body
@@ -3981,6 +4157,87 @@ function SuperAdminConsole() {
             </div>
           </div>
         </div>,
+        document.body
+      )}
+
+      {/* ── SHARE MODAL ── */}
+      <ShareModal
+        isOpen={shareModal.isOpen}
+        onClose={() => setShareModal({ ...shareModal, isOpen: false })}
+        event={shareModal.event}
+        mode={shareModal.mode}
+      />
+
+      {/* ── ANNOUNCE MODAL ── */}
+      <EliteBroadcaster
+        isOpen={announceModal.isOpen}
+        onClose={() => setAnnounceModal({ ...announceModal, isOpen: false })}
+        eventId={announceModal.eventId}
+        eventTitle={announceModal.title}
+      />
+
+      {/* ── DELETE CONFIRMATION MODAL ── */}
+      {createPortal(
+        <AnimatePresence>
+          {deleteModal.isOpen && (
+            <div
+              className="elite-overlay"
+              onClick={() => setDeleteModal({ ...deleteModal, isOpen: false })}
+            >
+              <motion.div
+                className="elite-container"
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.9, opacity: 0 }}
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="delete-warning-icon"><AlertCircle size={32} /></div>
+                <h2 style={{ color: '#ef4444', marginBottom: 8, fontFamily: 'Inter', fontWeight: 900 }}>
+                  Critical Security Check
+                </h2>
+                <p style={{ marginBottom: 24, opacity: 0.7, lineHeight: 1.5 }}>
+                  You are about to permanently erase <strong>{deleteModal.title}</strong>.
+                  All registration data and logs will be lost.
+                </p>
+
+                <div className="elite-field-group">
+                  <label className="elite-label">Type "delete" to continue</label>
+                  <input
+                    className="elite-input"
+                    type="text"
+                    placeholder="delete"
+                    value={deleteModal.confirmText}
+                    onChange={e => setDeleteModal({ ...deleteModal, confirmText: e.target.value })}
+                  />
+                </div>
+
+                <div className="elite-field-group">
+                  <label className="elite-label">Deletion Reason (Required)</label>
+                  <textarea
+                    className="elite-input elite-textarea"
+                    placeholder="Why are you removing this event?"
+                    rows={2}
+                    value={deleteModal.reason}
+                    onChange={e => setDeleteModal({ ...deleteModal, reason: e.target.value })}
+                  />
+                </div>
+
+                <div className="elite-footer">
+                  <button className="elite-cancel" onClick={() => setDeleteModal({ ...deleteModal, isOpen: false })}>
+                    Keep Event
+                  </button>
+                  <button
+                    className="elite-send delete-execute-btn"
+                    disabled={deleteModal.confirmText.toLowerCase() !== 'delete' || !deleteModal.reason || deleteModal.reason.length < 5}
+                    onClick={confirmDeleteEvent}
+                  >
+                    <Trash2 size={15} style={{ marginRight: 6, verticalAlign: '-3px' }} />Confirm Erase
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>,
         document.body
       )}
     </div>

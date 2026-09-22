@@ -420,6 +420,18 @@ const HostManage = () => {
         try {
             const event = events.find(e => e.id === eventId);
             await deleteDoc(doc(db, event?.type === 'fest' ? 'fests' : 'events', eventId));
+            
+            // Clean up all registrations belonging to this event
+            getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId))).then(snap => {
+                snap.docs.forEach(rDoc => {
+                    const rData = rDoc.data();
+                    deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+                    if (rData.uid) {
+                        deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+                    }
+                });
+            }).catch(() => {});
+
             await addDoc(collection(db, "audit_logs"), {
                 action: "EVENT_DELETED",
                 details: `Host deleted event: ${title} (${eventId}). Reason: ${reason}`,

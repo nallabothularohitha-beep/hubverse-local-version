@@ -10,87 +10,100 @@ const RoleGuard = ({ children, allowedRoles }) => {
   const requiredRoles = (allowedRoles || []).map((role) => role?.toLowerCase?.() || role);
 
   useEffect(() => {
+    let unsubSnapshot = () => {};
+
     const checkAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        try {
-          const userDoc = await getDoc(doc(db, "users", user.uid));
-          if (userDoc.exists()) {
-            const data = userDoc.data();
-            const role = data.role?.toLowerCase() || 'user';
+        unsubSnapshot = onSnapshot(doc(db, "users", user.uid), async (snap) => {
+          try {
+            if (snap.exists()) {
+              const data = snap.data();
+              const role = data.role?.toLowerCase() || (data.isAdmin ? 'admin' : 'user');
 
-            if (requiredRoles.length === 0 || requiredRoles.includes(role)) {
-              setAuthorized(true);
-              return;
-            } else if (location.pathname.startsWith('/host/')) {
-              // 🛡️ VOLUNTEER GUARD: Check if user is an active volunteer for scanning on allowed events
-              const vSnap = await getDocs(query(collection(db, "event_volunteers"), where("email", "==", user.email.toLowerCase())));
-              if (!vSnap.empty) {
-                let hasValidVolunteerRoute = false;
-                for (const vDoc of vSnap.docs) {
-                  const vData = vDoc.data();
-                  const eventId = vData.eventId;
-                  let eSnap = await getDoc(doc(db, "events", eventId));
-                  if (!eSnap.exists()) eSnap = await getDoc(doc(db, "fests", eventId));
+              // 🔄 Synchronize cache immediately so guarded child components read the updated role
+              const updatedLocalUser = { id: snap.id, uid: snap.id, ...data };
+              localStorage.setItem("user", JSON.stringify(updatedLocalUser));
 
-                  if (eSnap.exists()) {
-                    const eData = eSnap.data();
-                    const rawDate = eData.endDate || eData.date || eData.startDate;
-                    const rawTime = eData.endTime || eData.startTime || eData.time;
-                    let isCompleted = false;
-                    if (rawDate) {
-                      const deadline = rawTime ? new Date(`${rawDate}T${rawTime}`) : new Date(rawDate);
-                      if (!isNaN(deadline)) {
-                        if (!rawTime) deadline.setHours(23, 59, 59, 999);
-                        isCompleted = deadline.getTime() < Date.now();
+              if (requiredRoles.length === 0 || requiredRoles.includes(role) || (data.isAdmin && requiredRoles.includes('admin'))) {
+                setAuthorized(true);
+                return;
+              } else if (location.pathname.startsWith('/host/')) {
+                // 🛡️ VOLUNTEER GUARD: Check if user is an active volunteer for scanning on allowed events
+                const vSnap = await getDocs(query(collection(db, "event_volunteers"), where("email", "==", user.email.toLowerCase())));
+                if (!vSnap.empty) {
+                  let hasValidVolunteerRoute = false;
+                  for (const vDoc of vSnap.docs) {
+                    const vData = vDoc.data();
+                    const eventId = vData.eventId;
+                    let eSnap = await getDoc(doc(db, "events", eventId));
+                    if (!eSnap.exists()) eSnap = await getDoc(doc(db, "fests", eventId));
+
+                    if (eSnap.exists()) {
+                      const eData = eSnap.data();
+                      const rawDate = eData.endDate || eData.date || eData.startDate;
+                      const rawTime = eData.endTime || eData.startTime || eData.time;
+                      let isCompleted = false;
+                      if (rawDate) {
+                        const deadline = rawTime ? new Date(`${rawDate}T${rawTime}`) : new Date(rawDate);
+                        if (!isNaN(deadline)) {
+                          if (!rawTime) deadline.setHours(23, 59, 59, 999);
+                          isCompleted = deadline.getTime() < Date.now();
+                        }
                       }
-                    }
 
-                    if (isCompleted) {
-                      // 🛡️ Expire and remove volunteer access upon event completion
-                      await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                      if (isCompleted) {
+                        // 🛡️ Expire and remove volunteer access upon event completion
+                        await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                      } else {
+                        // Active event: check if path is checkin scanning for this event
+                        if (
+                          location.pathname === `/host/attendees/${eventId}` ||
+                          location.pathname === `/host/attendance/${eventId}`
+                        ) {
+                          hasValidVolunteerRoute = true;
+                        }
+                      }
                     } else {
-                      // Active event: check if path is checkin scanning for this event
-                      if (
-                        location.pathname === `/host/attendees/${eventId}` ||
-                        location.pathname === `/host/attendance/${eventId}`
-                      ) {
-                        hasValidVolunteerRoute = true;
-                      }
+                      // Event deleted: remove volunteer record
+                      await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
                     }
-                  } else {
-                    // Event deleted: remove volunteer record
-                    await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                  }
+
+                  if (hasValidVolunteerRoute) {
+                    setAuthorized(true);
+                    return;
                   }
                 }
-
-                if (hasValidVolunteerRoute) {
+              }
+              setAuthorized(false);
+            } else {
+              // 🛡️ FALLBACK: If doc is missing, check for hardcoded Master promotion
+              if (user.email === 'mrpk@ieee.org' || user.email?.endsWith('@ieee.org')) {
+                const role = 'master';
+                if (requiredRoles.length === 0 || requiredRoles.includes(role)) {
                   setAuthorized(true);
                   return;
                 }
               }
+              setAuthorized(false);
             }
-            setAuthorized(false);
-          } else {
-            // 🛡️ FALLBACK: If doc is missing, check for hardcoded Master promotion
-            if (user.email === 'mrpk@ieee.org' || user.email.endsWith('@ieee.org')) {
-                const role = 'master';
-                if (requiredRoles.length === 0 || requiredRoles.includes(role)) {
-                    setAuthorized(true);
-                    return;
-                }
-            }
+          } catch (e) {
+            console.error("Security Guard Failure:", e);
             setAuthorized(false);
           }
-        } catch (e) {
-          console.error("Security Guard Failure:", e);
+        }, (err) => {
+          console.error("Security Guard Snapshot Failure:", err);
           setAuthorized(false);
-        }
+        });
       } else {
         setAuthorized(false);
       }
     });
 
-    return () => checkAuth();
+    return () => {
+      checkAuth();
+      unsubSnapshot();
+    };
   }, [requiredRoles, location.pathname]);
 
   if (authorized === null) {

@@ -507,7 +507,7 @@ export default function TransactionCenter({ embedded = false }) {
   //  RENDER
   // ══════════════════════════════════════════════════════════════════════════
   return (
-    <div className="tc-page">
+    <div className={`tc-page ${embedded ? "tc-page--embedded" : ""}`}>
 
       {/* ── TOAST ── */}
       {(success || error) && (
@@ -608,13 +608,6 @@ export default function TransactionCenter({ embedded = false }) {
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
       <div className="tc-body">
-
-        {/* Back button — no border */}
-        {!embedded && (
-          <button className="tc-back-btn" onClick={() => navigate(homeRoute)}>
-            ← Back to Dashboard
-          </button>
-        )}
 
         {/* Eyebrow */}
         <div className="tc-page-eyebrow">

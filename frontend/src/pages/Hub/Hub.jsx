@@ -390,12 +390,6 @@ function Hub() {
       </nav>
 
       <div className="ah-body hub-body">
-        {/* ── BACK TO DASHBOARD ── */}
-        <div className="hub-back-link" onClick={() => navigate(homeRoute)}>
-          <IconBack className="hub-back-icon" />
-          <span>Back to Dashboard</span>
-        </div>
-
         {/* ── HERO ── */}
         <div className="hub-hero">
           <div className="hub-eyebrow-pill">

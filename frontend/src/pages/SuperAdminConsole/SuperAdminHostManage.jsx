@@ -466,6 +466,19 @@ const SuperAdminHostManage = () => {
             console.error("Delete failed:", err); 
             alert(`Failed to delete event: ${err.message}`);
         });
+
+        // Cascade delete all attendee registrations for this event
+        getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId)))
+            .then(regSnap => {
+                regSnap.docs.forEach(rDoc => {
+                    const rData = rDoc.data();
+                    deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+                    if (rData && rData.uid) {
+                        deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+                    }
+                });
+            })
+            .catch(() => {});
         
         addDoc(collection(db, "audit_logs"), {
             action: "EVENT_DELETED",

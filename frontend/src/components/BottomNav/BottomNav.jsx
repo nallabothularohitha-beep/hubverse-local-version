@@ -11,14 +11,27 @@ import {
   HiCreditCard, HiOutlineCreditCard,
   HiGlobeAsiaAustralia, HiOutlineGlobeAsiaAustralia
 } from "react-icons/hi2";
+import { useAuth } from '../../context/AuthContext';
 import { auth, db } from '../../config/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 
 const BottomNav = () => {
   const location = useLocation();
+  const { user: authUser, userData } = useAuth();
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [userRole, setUserRole] = React.useState(null);
+
+  React.useEffect(() => {
+    if (authUser && userData) {
+      const role = userData.role?.toLowerCase() || (userData.isAdmin ? 'admin' : 'student');
+      setUserRole(role);
+      setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin' || userData.isAdmin === true);
+    } else if (!authUser) {
+      setIsAdmin(false);
+      setUserRole(null);
+    }
+  }, [authUser, userData]);
 
   React.useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -26,9 +39,10 @@ const BottomNav = () => {
         try {
           const userDoc = await getDoc(doc(db, "users", user.uid));
           if (userDoc.exists()) {
-            const role = userDoc.data().role?.toLowerCase() || 'student';
+            const data = userDoc.data();
+            const role = data.role?.toLowerCase() || (data.isAdmin ? 'admin' : 'student');
             setUserRole(role);
-            setIsAdmin(role === 'admin' || role === 'host' || role === 'master');
+            setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin' || data.isAdmin === true);
           }
         } catch (e) {
           console.error("BottomNav Auth Failure:", e);
@@ -50,7 +64,15 @@ const BottomNav = () => {
 
   const adminItems = [
     { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
-    { name: 'Host', path: '/host/manage', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Admin', path: '/admin', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Host', path: '/host/manage', Icon: HiOutlineCalendarDays, ActiveIcon: HiCalendarDays },
+    { name: 'Profile', path: '/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
+  ];
+
+  const superAdminItems = [
+    { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
+    { name: 'SuperAdmin', path: '/superadmin', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Host', path: '/superadmin/host/manage', Icon: HiOutlineCalendarDays, ActiveIcon: HiCalendarDays },
     { name: 'Profile', path: '/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
   ];
 
@@ -62,7 +84,7 @@ const BottomNav = () => {
     { name: 'Profile', path: '/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
   ];
 
-  const navItems = userRole === 'master' ? masterItems : (isAdmin ? adminItems : studentItems);
+  const navItems = userRole === 'master' ? masterItems : (userRole === 'superadmin' ? superAdminItems : (isAdmin ? adminItems : studentItems));
 
   return (
     <nav className="bottom-nav">

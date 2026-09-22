@@ -87,7 +87,8 @@ function RoleBasedHome() {
 
   // Fast path: localStorage is synchronous, always ready on mount
   const localRole = getStoredRole();
-  if (localRole === "master" || localRole === "admin") {
+  const localUser = JSON.parse(localStorage.getItem("user") || "{}");
+  if (localRole === "master" || localRole === "admin" || localUser?.isAdmin === true) {
     return <Navigate to="/god-mode" replace />;
   }
   if (localRole === "superadmin") {
@@ -99,7 +100,7 @@ function RoleBasedHome() {
 
   // AuthContext resolved — final role check
   const ctxRole = userData?.role?.toLowerCase();
-  if (ctxRole === "master" || ctxRole === "admin") {
+  if (ctxRole === "master" || ctxRole === "admin" || userData?.isAdmin === true) {
     return <Navigate to="/god-mode" replace />;
   }
   if (ctxRole === "superadmin") {

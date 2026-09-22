@@ -1,7 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import hubLogo from "../../assets/Logo.png";
 import {
   getEventCategory,
   getEventImageUrl,
@@ -22,7 +21,6 @@ const FeaturedCard = ({ event }) => {
   const rawTag = event.badge || event.tag || (event.type === "fest" ? "FEST" : getEventCategory(event)) || "SPECIAL EVENT";
   const category = rawTag === "Main Event" ? "SPECIAL EVENT" : rawTag;
   const dateStr = formatEventDate(event);
-  const hostLogo = event.clubLogo || event.hostLogo || event.organizerLogo || event.logo || hubLogo;
 
   const handleNavigate = () => {
     if (event.slug || event.type === "fest") {

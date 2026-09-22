@@ -24,8 +24,16 @@ export const AuthProvider = ({ children }) => {
           if (snap.exists()) {
             const data = snap.data();
             setUserData(data);
-            // 🔄 KEEP CACHE SYNCED: Ensure EventRegistration reads the latest flags
-            localStorage.setItem("user", JSON.stringify({ id: snap.id, ...data }));
+            // 🔄 KEEP CACHE SYNCED: Ensure all components read the latest profile & roles
+            const cachedUser = { id: snap.id, uid: snap.id, ...data };
+            localStorage.setItem("user", JSON.stringify(cachedUser));
+
+            // ⚡ REFRESH ID TOKEN: Force Firebase Auth to immediately load fresh custom claims
+            currentUser.getIdToken(true)
+              .then(refreshedToken => {
+                localStorage.setItem("token", refreshedToken);
+              })
+              .catch(err => console.warn("Background claim refresh silent fail:", err?.message));
           }
           setLoading(false);
         }, (err) => {

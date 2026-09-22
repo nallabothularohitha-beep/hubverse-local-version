@@ -1217,7 +1217,11 @@ const EventRegistration = () => {
         eventId,
         event_title: event.title || event.name || "Unnamed Event",
         event_date: event.start_time || event.start_date || event.date || new Date().toISOString(),
-        event_location: event.venue || event.location || "TBD",
+        event_location: event.venue || event.location || (event.isOnline ? "Online" : ""),
+        event_venue: event.venue || event.location || (event.isOnline ? "Online" : ""),
+        venue: event.venue || event.location || (event.isOnline ? "Online" : ""),
+        location: event.venue || event.location || (event.isOnline ? "Online" : ""),
+        googleMapsLink: event.googleMapsLink || null,
         event_poster: event.posterUrl || event.imageUrl || event.banner_url || event.poster_path || event.image || event.poster || "",
         event_end_time: event.end_time || null,
         registration_data: Object.fromEntries(

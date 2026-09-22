@@ -112,12 +112,13 @@ service cloud.firestore {
           request.resource.data.get('is_active', true) == resource.data.get('is_active', true)
         ) ||
         isMaster() || 
-        isAdmin()
+        isAdmin() ||
+        isSuperAdmin()
       );
       
       // Allow owners and admins to perform deletes
       allow delete: if request.auth != null && (
-        isOwner(userId) || isEmailOwner(userId) || isMaster() || isAdmin()
+        isOwner(userId) || isEmailOwner(userId) || isMaster() || isAdmin() || isSuperAdmin()
       );
 
       // Allow authenticated users to read the new scalable registrations subcollection

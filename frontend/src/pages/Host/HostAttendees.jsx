@@ -742,6 +742,18 @@ const HostAttendees = () => {
 
         try {
             await deleteDoc(doc(db, eventData?.type === 'fest' ? 'fests' : 'events', eventId));
+            
+            // Clean up all registrations belonging to this event
+            getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId))).then(snap => {
+                snap.docs.forEach(rDoc => {
+                    const rData = rDoc.data();
+                    deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+                    if (rData.uid) {
+                        deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+                    }
+                });
+            }).catch(() => {});
+
             alert("Event deleted.");
             navigate('/host/manage');
         } catch (error) {
@@ -861,16 +873,6 @@ const HostAttendees = () => {
             stats[b] = (stats[b] || 0) + 1;
         });
         return Object.entries(stats).sort((a, b) => b[1] - a[1]);
-    }, [filteredAttendees]);
-
-    const momentumStats = React.useMemo(() => {
-        const stats = {};
-        filteredAttendees.forEach(a => {
-            const date = a.timestamp?.toDate ? a.timestamp.toDate().toLocaleDateString() : 
-                        (a.timestamp?.seconds ? new Date(a.timestamp.seconds * 1000).toLocaleDateString() : 'Pending');
-            stats[date] = (stats[date] || 0) + 1;
-        });
-        return Object.entries(stats).sort((a, b) => new Date(a[0]) - new Date(b[0])).slice(-7);
     }, [filteredAttendees]);
 
     const yearStats = React.useMemo(() => {
@@ -1479,7 +1481,7 @@ const HostAttendees = () => {
 
             {!isVolunteerOnly && (<>
             {/* ── KPI strip ── */}
-            <motion.section className="ha-kpi-row" variants={pageStagger}>
+            <motion.div className="ha-kpi-row" variants={pageStagger}>
                 <motion.div variants={riseIn} whileHover={{ y: -6, boxShadow: '0 26px 50px rgba(74, 44, 26, 0.28)' }} className="ha-kpi-card accent">
                     <div className="ha-kpi-info">
                         <span className="ha-kpi-label">Total Revenue</span>
@@ -1549,11 +1551,11 @@ const HostAttendees = () => {
                         <div className="ha-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 17H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h11l4 4h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-2" /><circle cx="7" cy="17" r="2" /><circle cx="17" cy="17" r="2" /></svg></div>
                     </motion.div>
                 )}
-            </motion.section>
+            </motion.div>
 
             {/* ── Logistics summary ── */}
             {(Object.keys(serviceStats.meals).length > 0 || serviceStats.vehicles > 0) && (
-                <section className="ha-logistics-bar">
+                <div className="ha-logistics-bar">
                     <span className="ha-logistics-label">Logistics Summary</span>
                     {Object.entries(serviceStats.meals).map(([meal, count]) => (
                         <div key={meal} className="ha-logistics-item">
@@ -1569,11 +1571,11 @@ const HostAttendees = () => {
                             <span className="ha-value">{serviceStats.vehicles}</span>
                         </div>
                     )}
-                </section>
+                </div>
             )}
 
             {/* ── Insights grid (scroll-revealed as the user reaches it) ── */}
-            <motion.section
+            <motion.div
                 className="ha-insights-grid"
                 initial="hidden"
                 whileInView="show"
@@ -1614,55 +1616,6 @@ const HostAttendees = () => {
                     </div>
                 </motion.div>
 
-                {/* Momentum */}
-                <motion.div variants={scrollReveal} whileHover={{ y: -5 }} className="ha-insight-card">
-                    <h3 className="ha-insight-header">
-                        <span className="ha-insight-icon-chip"><BoltIcon size={11} style={{ fill: 'currentColor' }} /></span>
-                        Momentum (7d)
-                    </h3>
-                    <div className="ha-momentum-row">
-                        {momentumStats.map(([date, count]) => {
-                            const maxVal = Math.max(...momentumStats.map(s => s[1]), 1);
-                            return (
-                                <div key={date} className="ha-momentum-col">
-                                    {count > 0 && <span className="ha-momentum-count">{count}</span>}
-                                    <div className="ha-momentum-bar-wrap">
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: `${(count / maxVal) * 100}%`, opacity: 1 }}
-                                            transition={{ type: 'spring', damping: 15, stiffness: 80 }}
-                                            className="ha-momentum-bar"
-                                        />
-                                    </div>
-                                    <span className="ha-momentum-date">{date.split('/')[1]}/{date.split('/')[0]}</span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </motion.div>
-
-                {/* Pulse Check */}
-                <motion.div variants={scrollReveal} whileHover={{ y: -5 }} className="ha-insight-card">
-                    <h3 className="ha-insight-header">
-                        <span className="ha-insight-icon-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg></span>
-                        Pulse Check
-                    </h3>
-                    <div className="ha-pulse-grid">
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Conversion</p>
-                            <p className="ha-pulse-value success">{attendees.length > 0 ? Math.round((attendees.filter(a => a.paid).length / attendees.length) * 100) : 0}%</p>
-                        </div>
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Avg Yield</p>
-                            <p className="ha-pulse-value">₹{attendees.length > 0 ? Math.round(totalCollection / attendees.length) : 0}</p>
-                        </div>
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Waitlist</p>
-                            <p className="ha-pulse-value warn">{waitlistCount}</p>
-                        </div>
-                    </div>
-                </motion.div>
-
                 {/* Coupon Performance */}
                 <motion.div variants={scrollReveal} whileHover={{ y: -5 }} className="ha-insight-card">
                     <h3 className="ha-insight-header">
@@ -1696,7 +1649,7 @@ const HostAttendees = () => {
                         </div>
                     )}
                 </motion.div>
-            </motion.section>
+            </motion.div>
 
             {/* ── Toolbar ── */}
             <motion.div className="ha-toolbar" variants={riseIn} initial="hidden" animate="show">

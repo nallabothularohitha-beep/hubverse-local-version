@@ -31,7 +31,7 @@ function PastEventCard({ event }) {
         <div className="past-event-meta">
           <span>{formattedDate}</span>
           {formattedTime && <span>{formattedTime}</span>}
-          <span>{event.location}</span>
+          <span>{event.venue || event.location || (event.isOnline ? "Online" : "Venue TBD")}</span>
         </div>
       </div>
 

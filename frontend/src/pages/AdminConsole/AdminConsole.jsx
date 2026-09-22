@@ -9,6 +9,7 @@ import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./AdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import IdentityService from "../../services/IdentityService";
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -187,50 +188,113 @@ function AdminConsole() {
   const [userViewMode, setUserViewMode] = useState("list");
 
 
-  const fetchPulse = async () => {
+  const fetchPulse = async (explicitUser = null) => {
     setFetchingPulse(true);
     setFetchingActivity(true);
     try {
-      // 📉 Economic Retrieval: Using getCountFromServer (1000x cheaper than getDocs)
-      const [userCount, regCount, statsSnap, eventCount, festCount] = await Promise.all([
-        getCountFromServer(collection(db, "users")),
-        getCountFromServer(query(collection(db, "registrations"), where("status", "in", ["approved", "pending"]), where("email", ">=", " "))),
-        getDoc(doc(db, "metadata", "stats")),
-        getCountFromServer(collection(db, "events")),
-        getCountFromServer(collection(db, "fests"))
+      const user = explicitUser || auth.currentUser || currentUser;
+      const storedUser = localStorage.getItem("user");
+      const localUser = storedUser ? JSON.parse(storedUser) : null;
+      const uid = user?.uid || user?.id || localUser?.uid || localUser?.id;
+
+      if (!uid) {
+        setDashLoading(false);
+        setFetchingPulse(false);
+        setFetchingActivity(false);
+        return;
+      }
+
+      // Fetch ONLY events & fests created or managed by this admin
+      const [ownedEventsSnap, createdEventsSnap, delegatedEventsSnap, ownedFestsSnap, createdFestsSnap] = await Promise.all([
+        getDocs(query(collection(db, "events"), where("hostUid", "==", uid))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, "events"), where("createdBy", "==", uid))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, "events"), where("admins", "array-contains", uid))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, "fests"), where("hostUid", "==", uid))).catch(() => ({ docs: [] })),
+        getDocs(query(collection(db, "fests"), where("createdBy", "==", uid))).catch(() => ({ docs: [] }))
       ]);
 
-      const eventsTotal = eventCount.data().count + festCount.data().count;
-      const regsTotal   = regCount.data().count;
+      const eventMap = new Map();
+      [...ownedEventsSnap.docs, ...createdEventsSnap.docs, ...delegatedEventsSnap.docs, ...ownedFestsSnap.docs, ...createdFestsSnap.docs].forEach(d => {
+        const data = d.data();
+        if (!data.is_deleted && !data.deleted && data.status !== 'deleted' && data.status !== 'Deleted') {
+          eventMap.set(d.id, { id: d.id, ...data });
+        }
+      });
+
+      const myEvents = Array.from(eventMap.values());
+      const myEventIds = myEvents.map(e => e.id);
+
+      // Active events count (non-deleted)
+      const activeCount = myEvents.filter(e => e.status === 'Active' || e.is_active || e.registrationOpen !== false).length;
+
+      let totalRegistrations = 0;
+      let totalRevenue = 0;
+      let checkinsToday = 0;
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      if (myEventIds.length > 0) {
+        // Query registrations in chunks of 10
+        const chunks = [];
+        for (let i = 0; i < myEventIds.length; i += 10) {
+          chunks.push(myEventIds.slice(i, i + 10));
+        }
+
+        const regSnaps = await Promise.all(
+          chunks.map(chunk => getDocs(query(collection(db, "registrations"), where("eventId", "in", chunk))).catch(() => ({ docs: [] })))
+        );
+
+        regSnaps.forEach(snap => {
+          snap.docs.forEach(doc => {
+            const reg = doc.data();
+            if (reg.status !== 'payment_pending' && reg.status !== 'cancelled') {
+              totalRegistrations += 1;
+              const price = Number(reg.finalPrice || reg.amount || reg.price || 0);
+              if (reg.paid || reg.paymentId || price > 0) {
+                totalRevenue += price;
+              }
+              // Checkins today
+              if (reg.attended || reg.checkedIn || reg.checkinAt || reg.dailyAttendance) {
+                const checkinTime = reg.checkedInAt || reg.checkinAt || reg.attendedAt;
+                if (checkinTime) {
+                  const cDate = typeof checkinTime === 'string' ? checkinTime : (checkinTime.toDate ? checkinTime.toDate().toISOString() : '');
+                  if (cDate.startsWith(todayStr)) {
+                    checkinsToday += 1;
+                  }
+                } else if (reg.attended || reg.checkedIn) {
+                  checkinsToday += 1;
+                }
+              }
+            }
+          });
+        });
+      }
 
       setPulseStats({
-        users: userCount.data().count,
-        registrations: regsTotal,
-        events: eventsTotal,
-        hits: statsSnap.exists() ? statsSnap.data().hits : 0,
-        revenue: 0,
+        users: totalRegistrations,
+        registrations: totalRegistrations,
+        events: activeCount,
+        hits: 0,
+        revenue: totalRevenue,
         env: db.app.options.projectId
       });
 
-      // Also feed the Figma landing panel stats
-      const rawRevenue = statsSnap.exists() ? statsSnap.data().revenue : undefined;
       setDashStats({
-        activeEvents  : eventsTotal,
-        registrations : regsTotal,
-        revenue       : (rawRevenue !== undefined && rawRevenue !== null)
-                          ? `₹${Number(rawRevenue).toLocaleString('en-IN')}`
-                          : 'N/A', // genuinely no data yet — not the same as ₹0
-        checkinsToday : statsSnap.exists() ? (statsSnap.data().checkinsToday || 0) : 0,
+        activeEvents  : activeCount,
+        registrations : totalRegistrations,
+        revenue       : totalRevenue > 0 ? `₹${Number(totalRevenue).toLocaleString('en-IN')}` : '₹0',
+        checkinsToday : checkinsToday,
       });
       setDashLoading(false);
 
-      // 🕒 Capped Activity: Fetch last 100 for accurate admin-specific filtering
+      // Capped Activity: Fetch last 100 for accurate admin-specific filtering
       const actQ = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"), limit(100));
-      const actSnap = await getDocs(actQ);
-      setRecentActivity(actSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const actSnap = await getDocs(actQ).catch(() => ({ docs: [] }));
+      const logs = actSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setRecentActivity(logs.filter(item => isMyAdminActivity(item)));
 
     } catch (err) {
-      console.error("Economic Pulse Error:", err);
+      console.error("Admin Dashboard Stats Error:", err);
+      setDashLoading(false);
     } finally {
       setFetchingPulse(false);
       setFetchingActivity(false);
@@ -238,8 +302,16 @@ function AdminConsole() {
   };
 
   useEffect(() => {
-    // 📉 Economic Pulse: Only fetch summary metrics once on initial mount
-    fetchPulse();
+    const unsub = auth.onAuthStateChanged((user) => {
+      if (user) {
+        fetchPulse(user);
+      } else {
+        const storedUser = localStorage.getItem("user");
+        const localUser = storedUser ? JSON.parse(storedUser) : null;
+        fetchPulse(localUser);
+      }
+    });
+    return () => unsub();
   }, []); 
 
   // 🕒 Lazy Loading: Fetch heavy lists only when the corresponding tab is active
@@ -364,10 +436,80 @@ function AdminConsole() {
     }
   };
 
-  // 🛡️ Note: renderData is no longer needed for table cells as we now decrypt during fetch.
-  // We keep it as a fallback for ad-hoc strings if needed.
+  const getCleanVal = (val) => {
+    if (!val) return "";
+    let str = String(val).trim();
+    if (str.startsWith("v1:") || str.startsWith("v2:") || str.startsWith("gAAAAA")) {
+      const dec = DataCipher._cache.get(str) || DataCipher.localDecrypt(str);
+      if (dec && !dec.startsWith("v2:") && !dec.startsWith("v1:") && !dec.startsWith("gAAAAA")) {
+        str = dec;
+      } else {
+        return "";
+      }
+    }
+    // Clean any non-printable ASCII, unicode replacement or control garbage
+    str = str.replace(/[\x00-\x1F\x7F-\x9F\uFFFD]/g, "").trim();
+    return str;
+  };
+
+  const getUserAcademicInfo = (u) => {
+    if (!u) return { roll: "N/A", branch: "N/A", year: "N/A", phone: "-", institute: "N/A" };
+    const profile = decryptedProfiles[u.id] || {};
+    let roll = getCleanVal(profile.roll_no || u.roll_no || profile.rollNumber || u.rollNumber || profile.rollNo || u.rollNo || "");
+    let branch = getCleanVal(profile.branch || u.branch || profile.department || u.department || "");
+    let year = getCleanVal(profile.year || u.year || profile.academic_year || u.academic_year || "");
+    let phone = getCleanVal(profile.phone || u.phone || profile.mobile || u.mobile || profile.contact || u.contact || "");
+    let institute = getCleanVal(profile.institute || u.institute || profile.college || u.college || profile.university || u.university || "");
+
+    // Normalize Year format
+    if (year) {
+      const yearMatch = year.match(/([1-4])(?:st|nd|rd|th)?/i);
+      if (yearMatch) {
+        const num = yearMatch[1];
+        const s = num === '1' ? '1st' : num === '2' ? '2nd' : num === '3' ? '3rd' : '4th';
+        year = `${s} Year`;
+      }
+    }
+
+    // Dynamic auto-enrichment via IdentityService if branch or year is missing
+    if ((!branch || branch === "N/A" || !year || year === "N/A") && roll && roll !== "N/A") {
+      try {
+        const memoKey = `details_${u.institute_id || "1"}_${roll.toUpperCase()}`;
+        const cached = IdentityService.memo?.get(memoKey);
+        if (cached && (cached.branch !== "N/A" || cached.year !== "N/A")) {
+          if (!branch || branch === "N/A") branch = cached.branch;
+          if (!year || year === "N/A") year = cached.year;
+        } else {
+          IdentityService.getDetails(roll, u.institute_id || "1").then(res => {
+            if (res && (res.branch !== "N/A" || res.year !== "N/A")) {
+              setDecryptedProfiles(prev => {
+                if (prev[u.id]?.branch === res.branch && prev[u.id]?.year === res.year) return prev;
+                return {
+                  ...prev,
+                  [u.id]: {
+                    ...(prev[u.id] || {}),
+                    branch: prev[u.id]?.branch || res.branch,
+                    year: prev[u.id]?.year || res.year
+                  }
+                };
+              });
+            }
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    return {
+      roll: roll || "N/A",
+      branch: branch || "N/A",
+      year: year || "N/A",
+      phone: phone || "-",
+      institute: institute || "N/A"
+    };
+  };
+
   const renderData = (val) => {
-    return val || "N/A";
+    return getCleanVal(val) || "N/A";
   };
 
   useEffect(() => {
@@ -397,41 +539,75 @@ function AdminConsole() {
       rawList.forEach(u => {
         if (u.name) allTokens.push(u.name);
         if (u.phone) allTokens.push(u.phone);
+        if (u.mobile) allTokens.push(u.mobile);
+        if (u.contact) allTokens.push(u.contact);
         if (u.institute) allTokens.push(u.institute);
+        if (u.college) allTokens.push(u.college);
+        if (u.university) allTokens.push(u.university);
+        if (u.institute_name) allTokens.push(u.institute_name);
+        if (u.roll_no) allTokens.push(u.roll_no);
+        if (u.rollNumber) allTokens.push(u.rollNumber);
+        if (u.rollNo) allTokens.push(u.rollNo);
+        if (u.branch) allTokens.push(u.branch);
+        if (u.department) allTokens.push(u.department);
+        if (u.year) allTokens.push(u.year);
+        if (u.academic_year) allTokens.push(u.academic_year);
       });
 
-      await DataCipher.decryptBatch(allTokens);
+      if (allTokens.length > 0) {
+        await DataCipher.decryptBatch([...new Set(allTokens.filter(Boolean))]);
+      }
 
-      const decryptedList = rawList.map(u => ({
-        ...u,
-        name: DataCipher._cache.get(u.name) || u.name,
-        phone: DataCipher._cache.get(u.phone) || u.phone,
-        institute: DataCipher._cache.get(u.institute) || u.institute
+      const newProfiles = {};
+      const decryptedList = await Promise.all(rawList.map(async u => {
+        const name = getCleanVal(u.name) || u.name || "Unnamed User";
+        const phone = getCleanVal(u.phone || u.mobile || u.contact);
+        const institute = getCleanVal(u.institute || u.college || u.university || u.institute_name);
+        let roll_no = getCleanVal(u.roll_no || u.rollNumber || u.rollNo);
+        let branch = getCleanVal(u.branch || u.department);
+        let year = getCleanVal(u.year || u.academic_year);
+
+        if (year) {
+          const yearMatch = year.match(/([1-4])(?:st|nd|rd|th)?/i);
+          if (yearMatch) {
+            const num = yearMatch[1];
+            const s = num === '1' ? '1st' : num === '2' ? '2nd' : num === '3' ? '3rd' : '4th';
+            year = `${s} Year`;
+          }
+        }
+
+        if ((!branch || branch === "N/A" || !year || year === "N/A") && roll_no) {
+          try {
+            const enriched = await IdentityService.getDetails(roll_no, u.institute_id || "1");
+            if (!branch || branch === "N/A") branch = enriched?.branch || "";
+            if (!year || year === "N/A") year = enriched?.year || "";
+          } catch (_) {}
+        }
+
+        newProfiles[u.id] = {
+          name,
+          phone,
+          institute,
+          roll_no,
+          branch,
+          year
+        };
+
+        return {
+          ...u,
+          name,
+          phone,
+          institute,
+          roll_no,
+          rollNumber: roll_no,
+          branch,
+          department: branch,
+          year
+        };
       }));
 
+      setDecryptedProfiles(prev => ({ ...prev, ...newProfiles }));
       setUsers(decryptedList);
-      
-      if (decryptedList.length === 0) {
-        // Final fallback
-        const snapFinal = await getDocs(query(collection(db, "users"), limit(100)));
-        const finalRaw = snapFinal.docs.map(d => ({ id: d.id, ...d.data() }));
-        
-        const finalTokens = [];
-        finalRaw.forEach(u => {
-            if (u.name) finalTokens.push(u.name);
-            if (u.phone) finalTokens.push(u.phone);
-            if (u.institute) finalTokens.push(u.institute);
-        });
-        await DataCipher.decryptBatch(finalTokens);
-
-        const finalDecrypted = finalRaw.map(u => ({
-          ...u,
-          name: DataCipher._cache.get(u.name) || u.name,
-          phone: DataCipher._cache.get(u.phone) || u.phone,
-          institute: DataCipher._cache.get(u.institute) || u.institute
-        }));
-        setUsers(finalDecrypted);
-      }
     } catch (err) {
       console.error("User Fetch Error:", err);
       setError(`Identity Sync Failure: ${err.message || 'Unknown Error'}`);
@@ -878,8 +1054,8 @@ function AdminConsole() {
     setLoading(true);
     try {
       const sensitiveFields = [
-        'phone', 'roll_no', 'branch', 'year', 'bio', 
-        'linkedin', 'instagram', 'job_title', 'company', 'state', 'name', 'address', 'pincode'
+        'phone', 'mobile', 'contact', 'roll_no', 'rollNumber', 'rollNo', 'branch', 'department', 'year', 'academic_year', 'bio', 
+        'linkedin', 'instagram', 'job_title', 'company', 'state', 'name', 'address', 'pincode', 'institute', 'college'
       ];
       
       const decrypted = { ...u };
@@ -888,6 +1064,20 @@ function AdminConsole() {
           decrypted[field] = await DataCipher.decrypt(u[field]);
         }
       }));
+
+      decrypted.roll_no = decrypted.roll_no || decrypted.rollNumber || decrypted.rollNo || u.roll_no || u.rollNumber || u.rollNo || "";
+      decrypted.branch = decrypted.branch || decrypted.department || u.branch || u.department || "";
+      decrypted.year = decrypted.year || decrypted.academic_year || u.year || "";
+      decrypted.phone = decrypted.phone || decrypted.mobile || decrypted.contact || u.phone || u.mobile || "";
+      decrypted.institute = decrypted.institute || decrypted.college || u.institute || u.college || "";
+
+      if ((!decrypted.branch || decrypted.branch === "N/A" || !decrypted.year || decrypted.year === "N/A") && decrypted.roll_no) {
+        try {
+          const enriched = await IdentityService.getDetails(decrypted.roll_no, u.institute_id || "1");
+          if (!decrypted.branch || decrypted.branch === "N/A") decrypted.branch = enriched?.branch || "";
+          if (!decrypted.year || decrypted.year === "N/A") decrypted.year = enriched?.year || "";
+        } catch (_) {}
+      }
 
       setDecryptedProfiles(prev => ({ ...prev, [u.id]: decrypted }));
       setExpandedUserId(u.id);
@@ -1352,8 +1542,10 @@ function AdminConsole() {
   ];
 
   const quickLinks = [
-    { icon: ICON_ANALYTICS, label: 'Analytics', path: '/master/api'    },
-    { icon: ICON_SETTINGS,  label: 'Settings',  path: '/master/console'},
+    { icon: ICON_EVENTS,   label: 'Platform Events', path: null, onAction: () => setActiveTab('events') },
+    { icon: ICON_USERS_IC, label: 'User Registry',   path: null, onAction: () => setActiveTab('users')  },
+    { icon: ICON_TRANSACT, label: 'Transactions',    path: '/transactions', onAction: null },
+    { icon: ICON_HOST_ACT, label: 'Host Management', path: '/host/manage',  onAction: null },
   ];
 
   const statCards = [
@@ -1381,7 +1573,15 @@ function AdminConsole() {
           <span
             className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
             onClick={() => setActiveTab('pulse')}
-          >Home</span>
+          >Dashboard</span>
+          <span
+            className={`ah-nav-link ${activeTab === 'events' ? 'ah-nav-link--active' : ''}`}
+            onClick={() => setActiveTab('events')}
+          >Events</span>
+          <span
+            className={`ah-nav-link ${activeTab === 'users' ? 'ah-nav-link--active' : ''}`}
+            onClick={() => setActiveTab('users')}
+          >Users</span>
           <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
           <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
           <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
@@ -1601,7 +1801,7 @@ function AdminConsole() {
                   <h3 className="ah-sidebar-title">Quick Links</h3>
                   <div className="ah-quick-links">
                     {quickLinks.map((link, i) => (
-                      <div key={i} className="ah-quick-link" onClick={() => navigate(link.path)}>
+                      <div key={i} className="ah-quick-link" onClick={() => link.onAction ? link.onAction() : (link.path && navigate(link.path))}>
                         <div className="ah-quick-link-left">
                           <link.icon className="ah-quick-link-icon" />
                           <span className="ah-quick-link-label">{link.label}</span>
@@ -1868,7 +2068,9 @@ function AdminConsole() {
               <thead>
                 <tr>
                   <th>Identity</th>
+                  <th>Roll Number</th>
                   <th>Contact</th>
+                  <th>Branch & Year</th>
                   <th>Institute</th>
                   <th>Role</th>
                   <th>Actions</th>
@@ -1888,8 +2090,29 @@ function AdminConsole() {
                             </div>
                           </div>
                         </td>
-                        <td className="truncate-cell">{u.phone || "No Phone"}</td>
-                        <td className="truncate-cell">{u.institute || "N/A"}</td>
+                        <td>
+                          {(() => {
+                            const info = getUserAcademicInfo(u);
+                            return (
+                              <span style={{fontFamily: 'monospace', fontWeight: '700', color: '#7D4C33', background: 'rgba(255,255,255,0.06)', padding: '4px 8px', borderRadius: '6px', fontSize: '12px'}}>
+                                {info.roll}
+                              </span>
+                            );
+                          })()}
+                        </td>
+                        <td className="truncate-cell">{getUserAcademicInfo(u).phone}</td>
+                        <td>
+                          {(() => {
+                            const info = getUserAcademicInfo(u);
+                            return info.branch !== "N/A" ? (
+                              <span>
+                                <strong>{info.branch}</strong>
+                                {info.year !== "N/A" ? ` • ${info.year}` : ''}
+                              </span>
+                            ) : "N/A";
+                          })()}
+                        </td>
+                        <td className="truncate-cell">{getUserAcademicInfo(u).institute}</td>
                         <td>
                           <span className={`role-badge ${u.role?.toLowerCase()}`}>
                             {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
@@ -1906,7 +2129,7 @@ function AdminConsole() {
                       </tr>
                       {expandedUserId === u.id && (
                         <tr className="profile-detail-row">
-                          <td colSpan="5">
+                          <td colSpan="7">
                             <div className="profile-detail-panel">
                               <div className="detail-grid">
                                 <div className="detail-group">
@@ -1942,7 +2165,7 @@ function AdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'roll_no', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.roll_no || "N/A"}</p>
+                                    <p>{getUserAcademicInfo(u).roll}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -1961,7 +2184,7 @@ function AdminConsole() {
                                       />
                                     </div>
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.branch} - {decryptedProfiles[u.id]?.year}</p>
+                                    <p>{getUserAcademicInfo(u).branch} - {getUserAcademicInfo(u).year}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -1973,7 +2196,7 @@ function AdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'phone', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{decryptedProfiles[u.id]?.phone || "N/A"}</p>
+                                    <p>{getUserAcademicInfo(u).phone}</p>
                                   )}
                                 </div>
                                 <div className="detail-group">
@@ -1985,7 +2208,7 @@ function AdminConsole() {
                                       onChange={(e) => handleUpdateField(u.id, 'institute', e.target.value)}
                                     />
                                   ) : (
-                                    <p>{u.institute}</p>
+                                    <p>{getUserAcademicInfo(u).institute}</p>
                                   )}
                                 </div>
                                 <div className="detail-group full-width">
@@ -2181,22 +2404,29 @@ function AdminConsole() {
                       </div>
 
                       <div className="ugc-stats">
-                        <div className="ugc-stat">
-                          <label>BRANCH / YEAR</label>
-                          <span>{decryptedProfiles[u.id]?.branch ? `${decryptedProfiles[u.id].branch} • ${decryptedProfiles[u.id].year || 'N/A'}` : 'N/A'}</span>
-                        </div>
-                        <div className="ugc-stat">
-                          <label>ROLL NO</label>
-                          <span>{decryptedProfiles[u.id]?.roll_no || 'N/A'}</span>
-                        </div>
-                        <div className="ugc-stat">
-                          <label>REGS</label>
-                          <span>{userRegistrations[u.id]?.list?.length || 0}</span>
-                        </div>
-                        <div className="ugc-stat">
-                          <label>PHONE</label>
-                          <span>{decryptedProfiles[u.id]?.phone || u.phone || '-'}</span>
-                        </div>
+                        {(() => {
+                          const info = getUserAcademicInfo(u);
+                          return (
+                            <>
+                              <div className="ugc-stat">
+                                <label>BRANCH / YEAR</label>
+                                <span>{info.branch !== "N/A" ? `${info.branch} • ${info.year}` : 'N/A'}</span>
+                              </div>
+                              <div className="ugc-stat">
+                                <label>ROLL NO</label>
+                                <span style={{fontWeight: '700', color: '#7D4C33'}}>{info.roll}</span>
+                              </div>
+                              <div className="ugc-stat">
+                                <label>INSTITUTE</label>
+                                <span>{info.institute}</span>
+                              </div>
+                              <div className="ugc-stat">
+                                <label>PHONE</label>
+                                <span>{info.phone}</span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       <div className="ugc-actions">
@@ -2707,7 +2937,8 @@ function AdminConsole() {
                 <button className="save-profile-btn" onClick={() => handleUpdateEventAdmins(showAdminModal.id, showAdminModal.admins)}>Sync Delegation</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {showCreateModal && createPortal(
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
@@ -2841,61 +3072,78 @@ function AdminConsole() {
             {qrStatus && <p className={`ah-qr-status ${qrStatus.startsWith('✓') ? 'ah-qr-status--success' : qrStatus.includes('denied') ? 'ah-qr-status--error' : ''}`}>{qrStatus}</p>}
             <button className="ah-qr-close-btn" onClick={stopQRScanner}>Close Scanner</button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* ── MY ACTIVITY HISTORY MODAL ── */}
       {showMyActivityModal && createPortal(
-        <div className="admin-modal-overlay" onClick={() => setShowMyActivityModal(false)}>
-          <div className="admin-modal-container" style={{maxWidth: '750px', width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column'}} onClick={e => e.stopPropagation()}>
-            <div className="admin-modal-header" style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '16px', marginBottom: '16px'}}>
-              <div>
-                <h3 className="admin-modal-title" style={{margin: 0, fontSize: '20px'}}>My Admin Activity History</h3>
-                <p style={{margin: '4px 0 0 0', fontSize: '13px', opacity: 0.6}}>Showing only actions performed by your administrator account ({currentUser?.email || 'You'})</p>
+        <div className="admin-activity-modal-overlay" onClick={() => setShowMyActivityModal(false)}>
+          <div className="admin-activity-modal-card" onClick={e => e.stopPropagation()}>
+            <div className="admin-activity-modal-header">
+              <div className="admin-activity-modal-title-group">
+                <h3 className="admin-activity-modal-title">My Admin Activity History</h3>
+                <p className="admin-activity-modal-subtitle">
+                  Showing only actions performed by your administrator account ({currentUser?.email || 'You'})
+                </p>
               </div>
-              <button className="admin-modal-close" onClick={() => setShowMyActivityModal(false)} style={{background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer'}}>×</button>
+              <button 
+                className="admin-activity-modal-close" 
+                onClick={() => setShowMyActivityModal(false)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
             </div>
 
-            <div style={{overflowY: 'auto', flex: 1, paddingRight: '6px'}}>
+            <div className="admin-activity-modal-scroll">
               {(() => {
                 const myActivities = recentActivity.filter(isMyAdminActivity);
                 if (myActivities.length === 0) {
                   return (
-                    <div style={{textAlign: 'center', padding: '60px 20px', color: '#888'}}>
-                      <div style={{fontSize: '32px', marginBottom: '10px'}}>🕒</div>
-                      <p>No activity history recorded for this admin account yet.</p>
+                    <div className="admin-activity-empty">
+                      <div style={{fontSize: '36px', marginBottom: '12px'}}>🕒</div>
+                      <p style={{margin: 0, fontWeight: '700', color: '#2C1B12', fontSize: '15px'}}>No activity history recorded yet</p>
+                      <p style={{margin: '6px 0 0 0', fontSize: '12.5px', color: '#7D5A44'}}>Actions you perform in this console will be logged here automatically.</p>
                     </div>
                   );
                 }
-                return (
-                  <div className="ah-activity-list" style={{gap: '16px', display: 'flex', flexDirection: 'column'}}>
-                    {myActivities.map((item) => {
-                      const meta = getActivityMeta(item.action);
-                      return (
-                        <div key={item.id} className="ah-activity-item" style={{background: '#FAF6F0', padding: '14px 16px', borderRadius: '12px', border: '1px solid #E2D7C8', display: 'flex', gap: '14px', alignItems: 'flex-start'}}>
-                          <div className="ah-activity-icon-wrap" style={{background: '#F0E6D8', width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
-                            <meta.icon className="ah-activity-icon" style={{width: '20px', height: '20px', color: '#5C3A21'}} />
-                          </div>
-                          <div className="ah-activity-body" style={{flex: 1}}>
-                            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px'}}>
-                              <p className="ah-activity-title" style={{margin: 0, fontWeight: '700', color: '#2C1B12', fontSize: '14px'}}>{meta.title}</p>
-                              <span style={{fontSize: '11px', opacity: 0.6, fontWeight: '600'}}>{item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString() : timeAgo(item.timestamp)}</span>
-                            </div>
-                            <p className="ah-activity-desc" style={{margin: 0, fontSize: '13px', color: '#5C3A21', lineHeight: '1.4'}}>{typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}</p>
-                          </div>
+                return myActivities.map((item) => {
+                  const meta = getActivityMeta(item.action);
+                  return (
+                    <div key={item.id} className="admin-activity-row">
+                      <div className="admin-activity-icon-container">
+                        <meta.icon style={{width: '20px', height: '20px'}} />
+                      </div>
+                      <div className="admin-activity-details">
+                        <div className="admin-activity-top">
+                          <p className="admin-activity-item-title">{meta.title}</p>
+                          <span className="admin-activity-item-time">
+                            {item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : timeAgo(item.timestamp)}
+                          </span>
                         </div>
-                      );
-                    })}
-                  </div>
-                );
+                        <p className="admin-activity-item-desc">
+                          {typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                });
               })()}
             </div>
 
-            <div style={{marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'flex-end'}}>
-              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setShowMyActivityModal(false)} style={{padding: '8px 20px', borderRadius: '8px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff', fontWeight: '600'}}>Close</button>
+            <div className="admin-activity-modal-footer">
+              <button 
+                type="button"
+                className="admin-activity-modal-btn-close" 
+                onClick={() => setShowMyActivityModal(false)}
+              >
+                Close
+              </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

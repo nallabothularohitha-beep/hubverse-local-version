@@ -99,6 +99,20 @@ const Browse = () => {
     try {
       const event = events.find(e => e.id === eventId);
       await deleteDoc(doc(db, event?.type === "fest" ? "fests" : "events", eventId));
+
+      // Cascade delete registrations associated with this event
+      getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId)))
+        .then(regSnap => {
+          regSnap.docs.forEach(rDoc => {
+            const rData = rDoc.data();
+            deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+            if (rData && rData.uid) {
+              deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+            }
+          });
+        })
+        .catch(() => {});
+
       setEvents(prev => prev.filter(e => e.id !== eventId));
       alert("Event deleted successfully.");
     } catch (err) {

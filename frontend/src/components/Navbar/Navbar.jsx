@@ -5,6 +5,7 @@ import { auth, db } from "../../config/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { useNotifications } from "../../context/NotificationContext";
+import { useAuth } from "../../context/AuthContext";
 import logo from "../../assets/Fotter_logo.png";
 import searchIcon from "../../assets/search.svg";
 import bellIcon from "../../assets/nav_noti.svg";
@@ -16,11 +17,27 @@ import "./Navbar.css";
 const Navbar = () => {
   const location = useLocation();
   const { unreadCount } = useNotifications();
+  const { user: authUser, userData } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [userRole, setUserRole] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [profileAvatar, setProfileAvatar] = useState("");
+
+  // Real-time synchronization from AuthContext profile
+  useEffect(() => {
+    if (authUser && userData) {
+      const role = userData.role?.toLowerCase() || (userData.isAdmin ? 'admin' : 'student');
+      setUserRole(role);
+      setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin' || userData.isAdmin === true);
+      setProfileAvatar(userData.photoURL || userData.picture || "");
+      setAuthLoading(false);
+    } else if (!authUser && !authLoading) {
+      setIsAdmin(false);
+      setUserRole(null);
+      setProfileAvatar("");
+    }
+  }, [authUser, userData]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -29,9 +46,10 @@ const Navbar = () => {
                 const userDoc = await getDoc(doc(db, "users", user.uid));
                 if (userDoc.exists()) {
                     const data = userDoc.data();
-                    const role = data.role?.toLowerCase() || 'student';
+                    const role = data.role?.toLowerCase() || (data.isAdmin ? 'admin' : 'student');
                     setUserRole(role);
-                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin');
+                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin' || data.isAdmin === true);
+                    setProfileAvatar(data.photoURL || data.picture || "");
                 }
             } catch (e) {
                 console.error("Auth Anchor Failure:", e);
@@ -133,6 +151,11 @@ const Navbar = () => {
                   </>
                 ) : (
                   <>
+                    {userRole === 'admin' && (
+                      <li>
+                        <NavLink to="/admin" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Admin</NavLink>
+                      </li>
+                    )}
                     <li>
                       <NavLink to="/host/manage" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
                     </li>
