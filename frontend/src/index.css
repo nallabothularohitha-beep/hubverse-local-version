@@ -34,7 +34,7 @@ body {
   min-height: 100vh;
 }
 
-section:not(.campus-pulse-section,.browse-content) {
+section:not(.campus-pulse-section) {
   padding-left: 36px;
 }
 

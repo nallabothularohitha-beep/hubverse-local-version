@@ -1,0 +1,492 @@
+/* =====================================================
+   👑 HOST / ADMIN EVENT MANAGEMENT CARD
+   Exact match to Hubverse Figma / screenshots
+===================================================== */
+
+.host-event-card {
+  background: #FFFFFF;
+  border-radius: 32px;
+  overflow: visible;
+  box-shadow: 0 10px 32px rgba(61, 45, 38, 0.08);
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  box-sizing: border-box;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.host-event-card:hover {
+  box-shadow: 0 16px 44px rgba(61, 45, 38, 0.14);
+}
+
+.host-event-card:has(.host-menu-dropdown) {
+  z-index: 60;
+}
+
+/* ================= BANNER HEADER ================= */
+.host-card-banner {
+  height: 230px;
+  position: relative;
+  width: 100%;
+  overflow: visible;
+  z-index: 10;
+}
+
+.host-banner-media {
+  position: absolute;
+  inset: 0;
+  background: #2C1810;
+  border-top-left-radius: 31px;
+  border-top-right-radius: 31px;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.host-banner-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.host-banner-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(20, 12, 8, 0.95) 0%,
+    rgba(20, 12, 8, 0.45) 55%,
+    rgba(0, 0, 0, 0.25) 100%
+  );
+  pointer-events: none;
+}
+
+/* Date Badge (Top-Left) */
+.host-date-badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: 14px;
+  padding: 6px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+  min-width: 44px;
+}
+
+.host-date-month {
+  font-size: 10px;
+  font-weight: 800;
+  color: #8E5945;
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.host-date-day {
+  font-size: 19px;
+  font-weight: 900;
+  color: #2C1810;
+  line-height: 1.05;
+}
+
+/* Three Dots Button (Top-Right) */
+.host-menu-anchor {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+}
+
+.host-dots-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.98);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2C1810;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.host-dots-btn:hover {
+  background: #FFFFFF;
+  transform: scale(1.06);
+}
+
+.host-dots-btn:active {
+  transform: scale(0.94);
+}
+
+/* Floating Dropdown Menu */
+.host-menu-dropdown {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  background: #FFFFFF;
+  border-radius: 24px;
+  padding: 14px 10px;
+  box-shadow: 0 20px 50px rgba(44, 24, 16, 0.22);
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  min-width: 235px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: menuDrop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes menuDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.host-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px;
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  color: #3D2D26;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: background 0.15s ease, color 0.15s ease;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.host-menu-item:hover {
+  background: #FAF4ED;
+  color: #8E5945;
+}
+
+.host-menu-item svg {
+  flex-shrink: 0;
+  color: #3D2D26;
+  transition: color 0.15s ease;
+}
+
+.host-menu-item:hover svg {
+  color: #8E5945;
+}
+
+.host-menu-item.is-danger {
+  color: #EA4335;
+}
+
+.host-menu-item.is-danger svg {
+  color: #EA4335;
+}
+
+.host-menu-item.is-danger:hover {
+  background: #FEE2E2;
+  color: #DC2626;
+}
+
+.host-menu-item.is-danger:hover svg {
+  color: #DC2626;
+}
+
+.host-menu-divider {
+  height: 1px;
+  background: rgba(139, 90, 43, 0.1);
+  margin: 6px 8px;
+}
+
+/* Banner Bottom Info */
+.host-banner-info {
+  position: absolute;
+  bottom: 16px;
+  left: 18px;
+  right: 18px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.host-banner-title {
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.host-banner-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.host-banner-venue,
+.host-banner-price {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ================= CARD BODY ================= */
+.host-card-body {
+  padding: 22px 22px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: #FFFFFF;
+  border-bottom-left-radius: 32px;
+  border-bottom-right-radius: 32px;
+  box-sizing: border-box;
+  gap: 14px;
+}
+
+/* Stats Row */
+.host-stats-row {
+  display: flex;
+  gap: 12px;
+}
+
+.host-stat-box {
+  flex: 1;
+  background: #FAF5EE;
+  border-radius: 16px;
+  padding: 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid rgba(139, 90, 43, 0.08);
+}
+
+.host-stat-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #8E5945;
+  text-transform: uppercase;
+}
+
+.host-stat-value {
+  font-size: 18px;
+  font-weight: 900;
+  color: #2C1810;
+}
+
+.host-stat-muted {
+  font-weight: 600;
+  font-size: 15px;
+  color: #8C6E5E;
+}
+
+/* Revenue Box Variant */
+.host-stat-box.is-revenue {
+  background: #F2F9F5;
+  border-color: rgba(22, 163, 74, 0.12);
+}
+
+.host-stat-box.is-revenue .host-stat-label {
+  color: #15803D;
+}
+
+.host-stat-value.is-green {
+  color: #16A34A;
+}
+
+/* Toggles List */
+.host-toggles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.host-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #FAF5EE;
+  border-radius: 16px;
+  padding: 12px 18px;
+  border: 1px solid rgba(139, 90, 43, 0.06);
+}
+
+.host-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #3D2D26;
+}
+
+.host-toggle-label svg {
+  color: #8E5945;
+}
+
+/* Toggle Switch UI */
+.host-switch {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.host-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.host-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #D6C9B9;
+  transition: 0.25s ease;
+  border-radius: 999px;
+}
+
+.host-slider:before {
+  position: absolute;
+  content: "";
+  height: 20px;
+  width: 20px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: 0.25s ease;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+}
+
+.host-switch input:checked + .host-slider {
+  background-color: #8E5945;
+}
+
+.host-switch input:checked + .host-slider:before {
+  transform: translateX(22px);
+}
+
+/* Action Buttons */
+.host-actions-row {
+  display: flex;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.host-btn-primary {
+  flex: 1;
+  height: 48px;
+  border-radius: 16px;
+  background: #3D2D26;
+  color: #FFFFFF;
+  border: none;
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.host-btn-primary:hover {
+  background: #271912;
+  transform: translateY(-1px);
+}
+
+.host-btn-secondary {
+  flex: 1;
+  height: 48px;
+  border-radius: 16px;
+  background: #FAF5EE;
+  color: #3D2D26;
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.host-btn-secondary:hover {
+  background: #F1E5D5;
+  transform: translateY(-1px);
+}
+
+/* Bottom Quick Links */
+.host-quick-links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 2px 2px 2px;
+  border-top: 1px solid rgba(139, 90, 43, 0.08);
+  gap: 4px;
+}
+
+.host-quick-links button {
+  background: none;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8C6E5E;
+  cursor: pointer;
+  padding: 3px 2px;
+  transition: color 0.18s ease, transform 0.18s ease;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.host-quick-links button svg {
+  flex-shrink: 0;
+  stroke-width: 2.2;
+  color: #8C6E5E;
+  transition: color 0.18s ease;
+}
+
+.host-quick-links button:hover {
+  color: #3D2D26;
+  text-decoration: underline;
+  text-decoration-color: #3D2D26;
+  transform: translateY(-1px);
+}
+
+.host-quick-links button:hover svg {
+  color: #3D2D26;
+}

@@ -5,13 +5,17 @@ import { useDebounce } from "../../hooks/usePerformance";
 import "./Browse.css";
 import FeaturedCard from "../../components/FeaturedCard/FeaturedCard";
 import BrowseEventCard from "../../components/BrowseEventCard/BrowseEventCard";
+import HostEventManagementCard from "../../components/Host/HostEventManagementCard";
+import ShareModal from "../../components/Host/ShareModal";
+import EliteBroadcaster from "../../components/Host/EliteBroadcaster";
 import CardErrorBoundary from "../../components/Security/CardErrorBoundary";
 import { EventCardSkeleton } from "../../components/Skeletons/HighFidelitySkeletons";
 import { db, auth } from "../../config/firebase";
-import { collection, query, where, getDocs, orderBy, limit, startAfter } from "firebase/firestore";
+import { collection, query, where, getDocs, limit, startAfter, doc, deleteDoc } from "firebase/firestore";
 import CacheStore from "../../utils/CacheStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { isEventVisibleToUser, getUserProfileForFiltering } from "../../utils/audienceValidation";
+import { useAuth } from "../../context/AuthContext";
 
 const categories = [
   "All Events",
@@ -25,17 +29,11 @@ const categories = [
 ];
 
 // ── Registration status resolver ──
-// Mirrors the deadline math used on the registration page (event.registrationDeadline / event.deadline)
-// and the "event wrapped" fallback used on the host manage page (event date/time), plus the host's
-// manual "Reg. Open" toggle (event.registrationClosed). This is the single source of truth for
-// whether a Browse card should present as open, closing soon, or closed.
 const getRegistrationStatus = (event) => {
-  // 1. Host manually closed registration
   if (event.registrationClosed) {
     return { closed: true, reason: "closed" };
   }
 
-  // 2. Explicit registration deadline (same field EventRegistration.jsx counts down to)
   const deadlineStr = event.registrationDeadline || event.deadline;
   if (deadlineStr) {
     const deadlineMs = deadlineStr?.seconds
@@ -49,7 +47,6 @@ const getRegistrationStatus = (event) => {
     }
   }
 
-  // 3. Fallback: no explicit deadline set, so treat the event's own date/time as the cutoff
   const rawDate = event.endDate || event.date || event.startDate;
   const rawTime = event.endTime || event.startTime || event.time;
   if (rawDate) {
@@ -65,9 +62,14 @@ const getRegistrationStatus = (event) => {
 
 const Browse = () => {
   const navigate = useNavigate();
+  const { user, userData } = useAuth();
+  const localUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const role = (userData?.role || localUser?.role || "").toLowerCase();
+  const isManager = Boolean(role && role !== "student" && role !== "attendee" && role !== "user");
+
   const [activeCategory, setActiveCategory] = useState("All Events");
   const [searchQuery, setSearchQuery] = useState("");
-  const debouncedSearch = useDebounce(searchQuery, 500);
+  const debouncedSearch = useDebounce(searchQuery, 400);
   const [events, setEvents] = useState([]);
   const [featuredFests, setFeaturedFests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -75,9 +77,35 @@ const Browse = () => {
   const [totalCount, setTotalCount] = useState(0);
   const [lastVisible, setLastVisible] = useState(null);
   const [hasMore, setHasMore] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(6); // Show 6 initially (2 rows of 3)
+  const [visibleCount, setVisibleCount] = useState(6);
+  const [carouselScrollRatio, setCarouselScrollRatio] = useState(0.25);
+
+  const [shareModal, setShareModal] = useState({ isOpen: false, event: null, mode: "qr" });
+  const [announceModal, setAnnounceModal] = useState({ isOpen: false, eventId: null, title: "" });
+  
   const gridRef = useRef(null);
   const featuredCarouselRef = useRef(null);
+
+  const handleShare = (event, mode = "qr") => {
+    setShareModal({ isOpen: true, event, mode });
+  };
+
+  const handleAnnounce = (event) => {
+    setAnnounceModal({ isOpen: true, eventId: event.id, title: event.title });
+  };
+
+  const handleDeleteEvent = async (eventId, title) => {
+    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
+    try {
+      const event = events.find(e => e.id === eventId);
+      await deleteDoc(doc(db, event?.type === "fest" ? "fests" : "events", eventId));
+      setEvents(prev => prev.filter(e => e.id !== eventId));
+      alert("Event deleted successfully.");
+    } catch (err) {
+      console.error("Failed to delete event:", err);
+      alert("Failed to delete event.");
+    }
+  };
 
   const fetchEvents = useCallback(async (isNextPage = false) => {
     if (isNextPage) setLoadingMore(true);
@@ -88,7 +116,7 @@ const Browse = () => {
 
     try {
       if (!isNextPage && !searchQuery && activeCategory === "All Events") {
-        const cached = await CacheStore.get("browse_events_v11");
+        const cached = await CacheStore.get("browse_events_v12");
         if (cached) {
           const currentUserProfile = await getUserProfileForFiltering();
           const filteredCache = cached.filter(e => isEventVisibleToUser(e, currentUserProfile));
@@ -100,16 +128,8 @@ const Browse = () => {
 
       let constraints = [
         where("is_active", "==", true),
-        limit(24)
+        limit(36)
       ];
-
-      const isSurgicalSearch = debouncedSearch && debouncedSearch.length >= 3;
-
-      if (isSurgicalSearch) {
-        constraints.push(where("lowercase_title", ">=", debouncedSearch.toLowerCase()));
-        constraints.push(where("lowercase_title", "<=", debouncedSearch.toLowerCase() + '\uf8ff'));
-        constraints.push(orderBy("lowercase_title", "asc"));
-      }
 
       if (isNextPage && lastVisible) {
         constraints.push(startAfter(lastVisible));
@@ -119,8 +139,8 @@ const Browse = () => {
       const qFests = query(collection(db, "fests"), ...constraints);
       
       const [eventsSnap, festsSnap] = await Promise.all([
-          getDocs(qEvents),
-          getDocs(qFests)
+        getDocs(qEvents),
+        getDocs(qFests)
       ]);
       
       const combinedDocs = [...eventsSnap.docs, ...festsSnap.docs];
@@ -130,39 +150,37 @@ const Browse = () => {
         id: doc.id
       })).filter(e => e.is_active || e.visibility === 'public');
 
-      // Filter out sub-events so only main/parent events are displayed directly
       const allSubEventIds = new Set(processedDocs.flatMap(e => e.subEventIds || []));
       processedDocs = processedDocs.filter(e => !allSubEventIds.has(e.id) && !e.is_sub_event);
 
-      // Filter out events that have college/audience restrictions which the current user doesn't meet
       const currentUserProfile = await getUserProfileForFiltering();
       processedDocs = processedDocs.filter(e => isEventVisibleToUser(e, currentUserProfile));
 
-
-      // Local filters
-      if (!isSurgicalSearch) {
-        if (activeCategory !== "All Events") {
-          processedDocs = processedDocs.filter(e => e.category === activeCategory);
-        }
-        if (searchQuery) {
-          const lowerQuery = searchQuery.toLowerCase();
-          processedDocs = processedDocs.filter(e =>
-            e.title?.toLowerCase().includes(lowerQuery) ||
-            e.description?.toLowerCase().includes(lowerQuery)
-          );
-        }
-        processedDocs.sort((a, b) => new Date(b.createdAt?.seconds * 1000 || 0) - new Date(a.createdAt?.seconds * 1000 || 0));
+      if (activeCategory !== "All Events") {
+        processedDocs = processedDocs.filter(e => (e.category || e.tag || "").toLowerCase() === activeCategory.toLowerCase());
+      }
+      
+      if (debouncedSearch) {
+        const lowerQuery = debouncedSearch.toLowerCase();
+        processedDocs = processedDocs.filter(e =>
+          e.title?.toLowerCase().includes(lowerQuery) ||
+          e.name?.toLowerCase().includes(lowerQuery) ||
+          e.description?.toLowerCase().includes(lowerQuery) ||
+          e.category?.toLowerCase().includes(lowerQuery)
+        );
       }
 
+      processedDocs.sort((a, b) => new Date(b.createdAt?.seconds * 1000 || 0) - new Date(a.createdAt?.seconds * 1000 || 0));
+
       setLastVisible(combinedDocs[combinedDocs.length - 1]);
-      setHasMore(combinedDocs.length >= 24);
+      setHasMore(combinedDocs.length >= 36);
 
       setEvents(prev => {
         const final = isNextPage ? [...prev, ...processedDocs] : processedDocs;
         setTotalCount(final.length);
         
-        if (!isNextPage && !searchQuery && activeCategory === "All Events") {
-          CacheStore.set("browse_events_v11", final, 60 * 60 * 1000).catch(() => {});
+        if (!isNextPage && !debouncedSearch && activeCategory === "All Events") {
+          CacheStore.set("browse_events_v12", final, 60 * 60 * 1000).catch(() => {});
         }
         return final;
       });
@@ -181,10 +199,6 @@ const Browse = () => {
     const unsubscribe = auth.onAuthStateChanged(async (user) => {
       if (user) {
         const userRegSnap = await getDocs(collection(db, "users", user.uid, "registrations"));
-        console.log(
-          "USER REGISTRATIONS",
-          userRegSnap.docs.map(doc => doc.data())
-        );
         setUserRegistrations(userRegSnap.docs.map(doc => doc.data().eventId));
       } else setUserRegistrations([]);
     });
@@ -197,63 +211,33 @@ const Browse = () => {
         event.tag === "Main Event" ||
         event.featured === true ||
         event.is_featured === true ||
-        event.isFeatured === true
+        event.isFeatured === true ||
+        event.type === "fest"
     );
 
     if (featured.length === 0) {
-      featured = events.slice(0, 4);
-    } else {
-      featured = featured.slice(0, 4);
+      featured = events.slice(0, 6);
     }
 
     setFeaturedFests(featured);
   }, [events]);
 
+  // Carousel scroll handler
   useEffect(() => {
     const el = featuredCarouselRef.current;
     if (!el) return;
 
-    let isDown = false;
-    let startX = 0;
-    let scrollLeft = 0;
-
-    const handleMouseDown = (e) => {
-      isDown = true;
-      startX = e.pageX - el.offsetLeft;
-      scrollLeft = el.scrollLeft;
+    const handleScroll = () => {
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll > 0) {
+        const ratio = Math.max(0.2, (el.scrollLeft / maxScroll));
+        setCarouselScrollRatio(ratio);
+      }
     };
 
-    const handleMouseLeave = () => {
-      isDown = false;
-    };
-
-    const handleMouseUp = () => {
-      isDown = false;
-    };
-
-    const handleMouseMove = (e) => {
-      if (!isDown) return;
-
-      e.preventDefault();
-
-      const x = e.pageX - el.offsetLeft;
-      const walk = (x - startX) * 1.5;
-
-      el.scrollLeft = scrollLeft - walk;
-    };
-
-    el.addEventListener("mousedown", handleMouseDown);
-    el.addEventListener("mouseleave", handleMouseLeave);
-    el.addEventListener("mouseup", handleMouseUp);
-    el.addEventListener("mousemove", handleMouseMove);
-
-    return () => {
-      el.removeEventListener("mousedown", handleMouseDown);
-      el.removeEventListener("mouseleave", handleMouseLeave);
-      el.removeEventListener("mouseup", handleMouseUp);
-      el.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, []);
+    el.addEventListener("scroll", handleScroll, { passive: true });
+    return () => el.removeEventListener("scroll", handleScroll);
+  }, [featuredFests]);
 
   useEffect(() => {
     setLastVisible(null);
@@ -267,17 +251,18 @@ const Browse = () => {
   return (
     <>
       <SEO 
-        title="Discover Hubverse"
+        title="Discover Experiences | Hubverse"
         description="Explore the hottest campus fests, workshops, and competitions."
       />
       <div className="browse-page">
-        <div className="scroll-progress"></div>
         <div className="browse-container">
+          {/* ── HEADER ── */}
           <header className="browse-header">
             <motion.h1
               className="browse-title"
-              initial={{ opacity: 0, x: -30 }}
+              initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5 }}
             >
               DISCOVER
             </motion.h1>
@@ -310,42 +295,58 @@ const Browse = () => {
             </div>
           </header>
 
+          {/* ── CATEGORY NAVIGATION ── */}
           <nav className="category-nav">
             {categories.map((cat, i) => (
-              <motion.button
+              <button
                 key={cat}
+                type="button"
                 className={`category-btn ${activeCategory === cat ? "active" : ""}`}
                 onClick={() => setActiveCategory(cat)}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
               >
                 {cat}
-              </motion.button>
+              </button>
             ))}
           </nav>
 
+          {/* ── FEATURED FESTS SECTION ── */}
+          {featuredFests.length > 0 && (
+            <section className="featured-fests-section">
+              <div className="featured-fests-header">
+                <h2 className="featured-fests-title">
+                  Featured <span className="title-accent">Fests</span>
+                </h2>
+                <p className="featured-fests-subtitle">
+                  Join the biggest celebrations on campus
+                </p>
+              </div>
+
+              <div className="featured-carousel" ref={featuredCarouselRef}>
+                {featuredFests.map((event, index) => (
+                  <div key={event.id || index} className="featured-slide">
+                    <FeaturedCard event={event} />
+                  </div>
+                ))}
+              </div>
+
+              {/* Scroll Track */}
+              <div className="featured-scroll-track">
+                <div
+                  className="featured-scroll-thumb"
+                  style={{ width: `${Math.min(100, Math.max(20, carouselScrollRatio * 100))}%` }}
+                />
+              </div>
+            </section>
+          )}
+
+          {/* ── EVENTS SECTION ── */}
           <section className="browse-content">
             <div className="section-info">
-              <h2>Featured Experiences</h2>
-              <motion.span className="event-count" key={totalCount} initial={{opacity:0}} animate={{opacity:1}}>
+              <h2 className="events-heading">All Experiences</h2>
+              <span className="event-count">
                 {totalCount} Events Found
-              </motion.span>
+              </span>
             </div>
-
-            {featuredFests.length > 0 && (
-              <>
-                <div className="featured-carousel" ref={featuredCarouselRef}>
-                  {featuredFests.map((event, index) => (
-                    <div key={event.id || index} className="featured-slide">
-                      <FeaturedCard event={event} />
-                    </div>
-                  ))}
-                </div>
-
-                <div className="featured-divider"></div>
-              </>
-            )}
 
             <div className="events-grid" ref={gridRef}>
               <AnimatePresence mode="popLayout">
@@ -355,49 +356,24 @@ const Browse = () => {
                   events.slice(0, visibleCount).map((event, index) => {
                     const regStatus = getRegistrationStatus(event);
                     const isRegistered = userRegistrations.includes(event.id);
-                    const canGiveFeedback = isRegistered && !!event.feedbackOpen;
 
                     return (
-                      <motion.div
-                        key={event.id || index}
-                        layout
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: (index % 3) * 0.1 }}
-                      >
-                        <CardErrorBoundary label={`event-${event.id}`}>
-                          <div className={`browse-card-status-wrap ${regStatus.closed ? 'is-closed' : ''}`}>
-                            {regStatus.closed && (
-                              <span className="browse-status-pill browse-status-pill--closed">
-                                Registration Closed
-                              </span>
-                            )}
-                            {!regStatus.closed && regStatus.closingSoon && (
-                              <span className="browse-status-pill browse-status-pill--soon">
-                                Closing Soon
-                              </span>
-                            )}
-                            {canGiveFeedback && (
-                              <button
-                                type="button"
-                                className="browse-status-pill browse-status-pill--feedback"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  const dayKey = new Date().toLocaleDateString('en-CA');
-                                  navigate(`/event/feedback/${event.id}/${dayKey}`);
-                                }}
-                              >
-                                Give Feedback
-                              </button>
-                            )}
-                            <BrowseEventCard
-                              event={{ ...event, registrationClosed: regStatus.closed }}
-                              isRegistered={isRegistered}
-                            />
-                          </div>
-                        </CardErrorBoundary>
-                      </motion.div>
+                      <CardErrorBoundary key={event.id || index} label={`event-${event.id}`}>
+                        {isManager ? (
+                          <HostEventManagementCard
+                            event={event}
+                            onShare={handleShare}
+                            onAnnounce={handleAnnounce}
+                            onDelete={handleDeleteEvent}
+                          />
+                        ) : (
+                          <BrowseEventCard
+                            event={event}
+                            isRegistered={isRegistered}
+                            regStatus={regStatus}
+                          />
+                        )}
+                      </CardErrorBoundary>
                     );
                   })
                 )}
@@ -423,6 +399,7 @@ const Browse = () => {
                   {totalCount - visibleCount} more experiences waiting
                 </div>
                 <button
+                  type="button"
                   className="load-more-btn"
                   onClick={() => setVisibleCount(v => v + 6)}
                 >
@@ -432,15 +409,16 @@ const Browse = () => {
             )}
 
             {visibleCount >= totalCount && totalCount > 0 && (
-              <div className="end-of-list" style={{ textAlign: 'center', padding: '40px', fontSize: '14px', fontWeight: '800', color: 'rgba(0,0,0,0.4)' }}>
+              <div className="end-of-list">
                 All {totalCount} Events Loaded
               </div>
             )}
           </section>
 
+          {/* ── FOOTER BANNER ── */}
           <motion.div 
             className="registered-events-banner"
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
           >
@@ -448,11 +426,26 @@ const Browse = () => {
               <h3>Track Your Journey</h3>
               <p>View your upcoming registrations and manage your tickets in one place.</p>
             </div>
-            <button className="my-events-btn" onClick={() => navigate('/my-events')}>
+            <button type="button" className="my-events-btn" onClick={() => navigate('/my-events')}>
               Open My Dashboard
             </button>
           </motion.div>
         </div>
+
+        {/* ── MODALS FOR MANAGERS ── */}
+        <ShareModal
+          isOpen={shareModal.isOpen}
+          onClose={() => setShareModal({ ...shareModal, isOpen: false })}
+          event={shareModal.event}
+          mode={shareModal.mode}
+        />
+
+        <EliteBroadcaster
+          isOpen={announceModal.isOpen}
+          onClose={() => setAnnounceModal({ ...announceModal, isOpen: false })}
+          eventId={announceModal.eventId}
+          eventTitle={announceModal.title}
+        />
       </div>
     </>
   );
