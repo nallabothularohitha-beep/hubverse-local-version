@@ -39,6 +39,123 @@
   color: var(--tc-text);
 }
 
+.tc-page--embedded {
+  background: transparent !important;
+  min-height: auto !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+.tc-body--embedded {
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+}
+
+/* ── 6-Card Summary Grid ── */
+.tc-summary-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+  width: 100%;
+}
+
+@media (max-width: 1200px) {
+  .tc-summary-grid-6 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .tc-summary-grid-6 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.tc-sum-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(139, 90, 43, 0.12);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 16px rgba(45, 21, 8, 0.04);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.tc-sum-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(45, 21, 8, 0.08);
+}
+
+.tc-sum-top {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.tc-sum-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tc-sum-icon--brown {
+  background: rgba(139, 90, 43, 0.10);
+  color: #8B5A2B;
+}
+
+.tc-sum-icon--green {
+  background: rgba(28, 111, 0, 0.10);
+  color: #1C6F00;
+}
+
+.tc-sum-icon--red {
+  background: rgba(201, 48, 48, 0.10);
+  color: #C93030;
+}
+
+.tc-sum-icon--orange {
+  background: rgba(201, 122, 0, 0.10);
+  color: #C97A00;
+}
+
+.tc-sum-icon--gray {
+  background: rgba(107, 114, 128, 0.10);
+  color: #6B7280;
+}
+
+.tc-sum-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #7A5843;
+  margin-bottom: 6px;
+}
+
+.tc-sum-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: #2D1508;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+}
+
+.tc-sum-value--green {
+  color: #1C6F00;
+}
+
+.tc-sum-value--red {
+  color: #C93030;
+}
+
 /* ══════════════════════════════════
    TOAST
 ══════════════════════════════════ */

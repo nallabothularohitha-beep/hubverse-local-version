@@ -24,6 +24,11 @@ import ProfileTabs from "../../components/Profile/ProfileTabs";
 import ProfileActivitySection from "../../components/Profile/ProfileActivitySection";
 import ProfileProjectsSection from "../../components/Profile/ProfileProjectsSection";
 import ProfileCertificatesSection from "../../components/Profile/ProfileCertificatesSection";
+import {
+  AdminQuickActions,
+  AdminManagedEventsSection,
+  AdminGovernanceSection,
+} from "../../components/Profile/ProfileAdminSections";
 import AddProjectModal from "../../components/Profile/AddProjectModal";
 import AltEmailModal from "../../components/Profile/AltEmailModal";
 import DeleteAccountModal from "../../components/Profile/DeleteAccountModal";
@@ -218,11 +223,10 @@ function Profile() {
 
         if (uid) {
           // 1. Session cache check (Economy Mode v4)
-          const cache = sessionStorage.getItem(`profile_cache_v7_${uid}`);
+          const cache = sessionStorage.getItem(`profile_cache_v8_${uid}`);
           if (cache) {
             const parsedCache = JSON.parse(cache);
-            const eventsStat = parsedCache.stats?.find((s) => s.label === "Events")?.value;
-            if (eventsStat !== undefined) {
+            if (parsedCache.stats && parsedCache.stats.length > 0) {
               setUserData(parsedCache);
               setLoading(false);
               return;
@@ -329,12 +333,79 @@ function Profile() {
               })
             );
 
+            const roleStr = (data.role || "").toLowerCase();
+            const isAdmin = ["admin", "superadmin", "headadmin", "master", "host"].includes(roleStr);
+
+            let hostedEvents = [];
+            let totalAttendees = 0;
+
+            if (isAdmin) {
+              try {
+                // Query events hosted by this user
+                const qEv = query(collection(db, "events"), where("hostUid", "==", uid));
+                const evSnap = await getDocs(qEv);
+                evSnap.forEach((d) => {
+                  const evData = d.data();
+                  const attendees = Number(evData.registrationsCount || evData.attendeesCount || evData.participantsCount || 0);
+                  totalAttendees += attendees;
+                  hostedEvents.push({
+                    id: d.id,
+                    title: evData.title || evData.name || "Campus Event",
+                    date: evData.date || evData.startDate || evData.timestamp,
+                    status: evData.status || "Active",
+                    attendees,
+                    image: evData.posterUrl || evData.imageUrl || evData.image || evData.poster || evData.banner || "",
+                    category: evData.category || "Event",
+                  });
+                });
+
+                // Query fests hosted by this user
+                const qFest = query(collection(db, "fests"), where("hostUid", "==", uid));
+                const festSnap = await getDocs(qFest);
+                festSnap.forEach((d) => {
+                  const fData = d.data();
+                  const attendees = Number(fData.registrationsCount || fData.attendeesCount || fData.participantsCount || 0);
+                  totalAttendees += attendees;
+                  hostedEvents.push({
+                    id: d.id,
+                    title: fData.title || fData.name || "Campus Fest",
+                    date: fData.date || fData.startDate || fData.timestamp,
+                    status: fData.status || "Active",
+                    attendees,
+                    image: fData.posterUrl || fData.imageUrl || fData.image || fData.poster || fData.banner || "",
+                    category: "Fest",
+                  });
+                });
+              } catch (err) {
+                console.warn("Could not load admin events:", err);
+              }
+            }
+
+            const adminRoleTitle =
+              roleStr === "superadmin"
+                ? "Super Administrator"
+                : roleStr === "headadmin" || roleStr === "master"
+                ? "Head Administrator"
+                : "Campus Administrator";
+
+            const computedStats = isAdmin
+              ? [
+                  { label: "Events Hosted", value: String(hostedEvents.length) },
+                  { label: "Registrations", value: String(totalAttendees) },
+                  { label: "Role Scope", value: "Campus Wide" },
+                ]
+              : [
+                  { label: "Events", value: String(data.registrations_count || enrichedRegs.length || "0") },
+                  { label: "Wins", value: String(data.wins_count || "0") },
+                  { label: "Friends", value: String(data.friends_count || "0") },
+                ];
+
             const finalData = {
               name: decryptedName || currentUser?.displayName || "",
-              title: decryptedDesignation || data.title || data.job_title || "",
+              title: decryptedDesignation || (isAdmin ? adminRoleTitle : (data.title || data.job_title || "")),
               company: decryptedCompany || data.company || "",
               role: data.role || "student",
-              bio: decryptedBio || data.bio || "",
+              bio: decryptedBio || data.bio || (isAdmin ? "Campus Administrator managing events, approvals, and student registrations." : ""),
               avatar:
                 currentUser?.photoURL || data.picture || data.google_picture || null,
               location: decryptedLocation || data.location || "",
@@ -349,24 +420,21 @@ function Profile() {
               website: data.website || "",
               linkedin: data.linkedin || "",
               github: data.github || "",
-              stats: [
-                { label: "Events", value: data.registrations_count || "0" },
-                { label: "Wins", value: "0" },
-                { label: "Friends", value: "0" },
-              ],
+              stats: computedStats,
               skills: data.skills || [],
               badges: data.badges || [],
               activities: data.activities || [],
               projects: data.projects || [],
               certificates: data.certificates || [],
               registeredEvents: enrichedRegs,
+              hostedEvents: hostedEvents,
             };
 
             setUserData((prev) => ({ ...prev, ...finalData }));
 
             // Update session cache
             sessionStorage.setItem(
-              `profile_cache_v7_${uid}`,
+              `profile_cache_v8_${uid}`,
               JSON.stringify({ ...userData, ...finalData })
             );
           }
@@ -449,12 +517,19 @@ function Profile() {
     return <ProfileSkeleton />;
   }
 
+  const currentRole = (userData?.role || localStorage.getItem("userRole") || "").toLowerCase();
+  const isCurrentUserAdmin = ["admin", "superadmin", "headadmin", "master", "host"].includes(currentRole);
+
+  const profileTabs = isCurrentUserAdmin
+    ? ["Overview", "Managed Events", "Governance"]
+    : ["Overview", "Project", "Events", "Certificates"];
+
   /* ── Main render ── */
   return (
     <>
       <SEO
-        title={`Member: ${userData.name || "Hubverse Member"}`}
-        description={userData.bio || "Student at Hubverse Community."}
+        title={isCurrentUserAdmin ? `Admin Profile: ${userData.name || "Hubverse Administrator"}` : `Member: ${userData.name || "Hubverse Member"}`}
+        description={userData.bio || (isCurrentUserAdmin ? "Campus Administrator at Hubverse Community." : "Student at Hubverse Community.")}
         image={userData.avatar}
       />
       <motion.div
@@ -486,14 +561,29 @@ function Profile() {
             </aside>
 
             <main className="profile-main">
-              <ProfileTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+              <ProfileTabs activeTab={activeTab} setActiveTab={setActiveTab} tabs={profileTabs} />
 
               <div className="tab-content" key={activeTab}>
                 {activeTab === "Overview" && (
                   <>
-                    <ProfileActivitySection activities={activitiesToShow} />
-                    <ProfileCertificatesSection certificates={userData?.certificates || []} />
+                    {isCurrentUserAdmin && <AdminQuickActions />}
+                    <ProfileActivitySection
+                      activities={activitiesToShow}
+                      title={isCurrentUserAdmin ? "Administrative Activity" : "Recent Activity"}
+                      emptyMessage={isCurrentUserAdmin ? "No recent administrative activity logged." : "No recent activity yet."}
+                    />
+                    {!isCurrentUserAdmin && (
+                      <ProfileCertificatesSection certificates={userData?.certificates || []} />
+                    )}
                   </>
+                )}
+
+                {activeTab === "Managed Events" && (
+                  <AdminManagedEventsSection events={userData?.hostedEvents || []} />
+                )}
+
+                {activeTab === "Governance" && (
+                  <AdminGovernanceSection userData={userData} />
                 )}
 
                 {activeTab === "Project" && (

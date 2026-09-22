@@ -3,8 +3,20 @@
    ════════════════════════════════════════════════════════════ */
 
 .hub-body {
-
   gap: 0 !important;
+}
+
+.ah-page--embedded {
+  background: transparent !important;
+  min-height: auto !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+.hub-body--embedded {
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
 }
 
 .hub-muted {

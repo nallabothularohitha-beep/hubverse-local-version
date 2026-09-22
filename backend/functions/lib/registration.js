@@ -9,7 +9,7 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const Razorpay = require("razorpay");
-const { db, cleanPrice, validateAudienceEligibility, FieldValue } = require("./helpers");
+const { db, cleanPrice, validateAudienceEligibility, resolveEventRef, FieldValue } = require("./helpers");
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -42,7 +42,10 @@ const getRazorpay = () => {
 
 exports.confirmRegistration = onCall({ cors: true }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Auth required.");
-  const { paymentId, orderId, signature, eventId, regData, memberRegDataList, eventRefPath } = request.data;
+  const { paymentId, orderId, signature, eventId, regData = {}, memberRegDataList, eventRefPath } = request.data || {};
+  if (!eventId) {
+    throw new HttpsError("invalid-argument", "eventId is required.");
+  }
   
   if (paymentId) {
     // 1. Verify Payment Signature
@@ -59,7 +62,16 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
   }
 
   // 2. Perform Atomic Registration
-  const eventRef = db.doc(eventRefPath);
+  let eventRef;
+  if (eventRefPath) {
+    eventRef = db.doc(eventRefPath);
+  } else {
+    const resolved = await resolveEventRef(eventId);
+    if (!resolved) {
+      throw new HttpsError("not-found", "Event not found.");
+    }
+    eventRef = resolved.ref;
+  }
   const uid = request.auth.uid;
   const mainRegRef = db.collection('registrations').doc(`${uid}_${eventId}`);
 
@@ -83,7 +95,7 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
     event_title: regData.event_title || "Hubverse Event",
     event_date: regData.event_date || "",
     event_poster: regData.event_poster || "",
-    couponCode: request.data.formData?.couponCode || request.data.formData?.coupon || null
+    couponCode: request.data?.formData?.couponCode || request.data?.formData?.coupon || null
   };
 
   try {

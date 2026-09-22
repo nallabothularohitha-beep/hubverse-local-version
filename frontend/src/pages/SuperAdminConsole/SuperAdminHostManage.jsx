@@ -488,7 +488,7 @@ const SuperAdminHostManage = () => {
                     <span className="hm-nav-wordmark">HUBVERSE</span>
                 </div>
                 <div className="hm-nav-links">
-                    <span className="hm-nav-link" onClick={() => navigate('/admin')}>Home</span>
+                    <span className="hm-nav-link" onClick={() => navigate('/superadmin')}>Home</span>
                     <span className="hm-nav-link active">Host</span>
                     <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
                     <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>

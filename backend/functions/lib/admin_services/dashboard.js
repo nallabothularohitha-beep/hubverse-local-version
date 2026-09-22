@@ -12,7 +12,7 @@ exports.getDashboardStats = onCall({ cors: true }, async (request) => {
 
   // Check cached stats first
   const statsDoc = await db.collection("metadata").doc("dashboardStats").get();
-  if (statsDoc.exists && !request.data.forceRefresh) {
+  if (statsDoc.exists && !request.data?.forceRefresh) {
     return statsDoc.data();
   }
 
@@ -48,7 +48,7 @@ exports.getActivityFeed = onCall({ cors: true }, async (request) => {
   const isAdmin = await checkIsAdmin(request.auth.uid);
   if (!isAdmin) throw new HttpsError("permission-denied", "Unauthorized.");
 
-  const limitCount = request.data.limit || 20;
+  const limitCount = request.data?.limit || 20;
   const snapshot = await db.collection("audit_logs")
     .orderBy("timestamp", "desc")
     .limit(limitCount)

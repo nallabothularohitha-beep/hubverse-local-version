@@ -10,8 +10,8 @@ exports.cleanupLocalhostUrls = onCall(async (request) => {
 
   const userDoc = await admin.firestore().collection("users").doc(callerUid).get();
   const role = userDoc.data()?.role?.toLowerCase();
-  if (role !== "master" && request.auth.token.email !== 'mrpk@ieee.org') {
-    throw new HttpsError("permission-denied", "Only Master Admins can perform maintenance.");
+  if (role !== "master" && role !== "headadmin" && request.auth.token.email !== 'mrpk@ieee.org') {
+    throw new HttpsError("permission-denied", "Only Head Admins can perform maintenance.");
   }
 
   const collections = ['events', 'fests', 'institutes', 'users'];

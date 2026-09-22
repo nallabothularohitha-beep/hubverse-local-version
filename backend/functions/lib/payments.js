@@ -238,17 +238,25 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
     });
 
     // Save pending order for idempotency
-    await pendingOrderRef.set({
-      order_id: order.id,
+    await db.collection('orders').doc(order.id).set({
+      orderId: order.id,
       amount: orderAmount,
+      currency: currency || "INR",
       uid: clientUid,
       eventId: eventId,
+      status: 'created',
       createdAt: FieldValue.serverTimestamp()
     });
 
-    return { order_id: order.id, amount: order.amount };
+    return {
+      orderId: order.id,
+      amount: orderAmount,
+      currency: currency || "INR",
+      keyId: process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN"
+    };
   } catch (err) {
     console.error("Razorpay Order Error:", err);
+    if (err instanceof HttpsError) throw err;
     throw new HttpsError("internal", err.message || "Failed to create payment order.");
   }
 });
@@ -256,7 +264,10 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
 // ─── Verify Razorpay Payment ───────────────────────────────────────
 
 exports.verifyRazorpayPayment = onCall({ cors: true }, async (request) => {
-  const { order_id, payment_id, signature } = request.data;
+  const { order_id, payment_id, signature } = request.data || {};
+  if (!order_id || !payment_id || !signature) {
+    throw new HttpsError("invalid-argument", "Missing payment verification parameters.");
+  }
   const secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
   const hmac = crypto.createHmac("sha256", secret);
   hmac.update(order_id + "|" + payment_id);
@@ -292,68 +303,94 @@ const handleCapacityFullRefund = async (payment, uid, eventId) => {
 
 const autoRecoverRegistration = async (payment, source = 'webhook') => {
   const { uid, eventId } = payment.notes || {};
-  if (!uid || !eventId) throw new Error("No metadata");
-  
+  if (!uid || !eventId) {
+    console.warn(`[${source}] Payment ${payment.id} has no uid/eventId notes. Skipping.`);
+    throw new Error("No metadata");
+  }
+
   const regId = `${uid}_${eventId}`;
-  const regRef = db.collection("registrations").doc(regId);
-  
+  const regRef = db.collection('registrations').doc(regId);
+  const regSnap = await regRef.get();
+
+  if (regSnap.exists && regSnap.data()?.paid && regSnap.data()?.status !== 'payment_pending') {
+    console.log(`[${source}] Registration ${regId} already active. Ignoring.`);
+    return;
+  }
+
+  console.log(`⚡ [${source}] Processing payment ${payment.id} for user ${uid}, event ${eventId}`);
+
   try {
     await db.runTransaction(async (t) => {
-      const regSnap = await t.get(regRef);
-      if (regSnap.exists && regSnap.data().paid) {
-        console.log(`✅ Registration ${regId} already exists and is paid. Skipping.`);
-        return "ALREADY_REGISTERED";
+      const resolved = await resolveEventRef(eventId);
+      if (!resolved) throw new Error("Event not found");
+      const eRef = resolved.ref;
+
+      const eDoc = await t.get(eRef);
+      if (!eDoc.exists) throw new Error("Event not found");
+      const eData = eDoc.data();
+
+      // Read registration inside transaction to avoid race condition
+      const rDoc = await t.get(regRef);
+      if (rDoc.exists && rDoc.data()?.paid && rDoc.data()?.status !== 'payment_pending') {
+        throw new Error("ALREADY_REGISTERED");
       }
 
-      let eRef = db.collection('events').doc(eventId);
-      let eSnap = await t.get(eRef);
-      if (!eSnap.exists) {
-        eRef = db.collection('fests').doc(eventId);
-        eSnap = await t.get(eRef);
-      }
+      const currentCount = eData.registrationsCount || 0;
+      const capacity = eData.capacity || 999999;
       
-      if (!eSnap.exists) throw new Error("Event not found");
-      const eData = eSnap.data();
+      // Calculate seats requested (default to 1)
+      const requestedSeats = (rDoc.exists && rDoc.data()?.isTeam && Array.isArray(rDoc.data()?.teamMembers)) 
+        ? (rDoc.data().teamMembers.length + 1) 
+        : 1;
 
-      const newCount = (eData.registrationsCount || 0) + 1;
-      if (newCount > (eData.capacity || 999999)) {
+      if (currentCount + requestedSeats > capacity) {
         throw new Error("CAPACITY_FULL");
       }
 
-      console.log(`🚀 RECOVERY [${source}]: Auto-creating registration for ${uid} -> ${eventId}`);
-      const userDoc = await t.get(db.collection("users").doc(uid));
-      const userData = userDoc.exists ? userDoc.data() : {};
-
-      t.set(regRef, {
-        uid,
-        eventId,
-        name: userData.name || "Recovered User",
-        email: userData.email || "recovered@hubverse.in",
-        event_title: eData.title || eData.name || "Recovered Event",
-        event_date: eData.start_time || eData.date || FieldValue.serverTimestamp(),
-        status: "approved",
+      const newCount = currentCount + requestedSeats;
+      
+      const payload = {
+        paid: true,
+        status: 'confirmed',
         paymentId: payment.id,
         orderId: payment.order_id,
-        paid: true,
-        amount: (payment.amount || 0) / 100, 
-        finalPrice: (payment.amount || 0) / 100, // 💰 FIX: Dashboard expects finalPrice
-        recoveredBy: source,
-        timestamp: FieldValue.serverTimestamp()
-      });
+        paymentStatus: 'captured',
+        amount: payment.amount / 100,
+        recoveredVia: source,
+        updatedAt: FieldValue.serverTimestamp()
+      };
+
+      if (!rDoc.exists) {
+        payload.createdAt = FieldValue.serverTimestamp();
+        payload.uid = uid;
+        payload.eventId = eventId;
+      }
+
+      t.set(regRef, payload, { merge: true });
 
       const micro = {
-        eventId,
-        type: eRef.path.includes('fests') ? 'fest' : 'event',
-        title: eData.title || eData.name || "Recovered Event",
-        date: eData.start_time || eData.date || new Date().toISOString(),
-        poster: eData.banner_url || eData.poster_path || "",
+        eventId: eventId,
+        event_title: eData.title || eData.name || "Hubverse Event",
+        event_date: eData.date || eData.start_time || "",
+        event_poster: eData.banner_url || eData.posterUrl || eData.poster || "",
+        name: rDoc.exists ? (rDoc.data().name || "") : "Attendee",
+        email: rDoc.exists ? (rDoc.data().email || "") : "",
+        phone: rDoc.exists ? (rDoc.data().phone || "") : "",
+        roll_no: rDoc.exists ? (rDoc.data().roll_no || "") : "",
+        branch: rDoc.exists ? (rDoc.data().branch || "") : "",
+        year: rDoc.exists ? (rDoc.data().year || "") : "",
+        institute: rDoc.exists ? (rDoc.data().institute || "") : "",
+        paid: true,
+        status: 'confirmed',
+        teamName: null,
+        teamRole: null,
         foodChoice: null,
         vehicleEntry: null,
         timestamp: new Date().toISOString()
       };
       
       const userRegRef = db.collection('users').doc(uid).collection('registrations').doc(regRef.id);
-      t.set(userRegRef, { ...micro, regId: regRef.id });
+      t.set(userRegRef, { ...micro, regId: regRef.id }, { merge: true });
 
       t.update(eRef, { registrationsCount: newCount });
     });
@@ -377,6 +414,11 @@ const autoRecoverRegistration = async (payment, source = 'webhook') => {
 exports.razorpayWebhook = onRequest(async (req, res) => {
   const secret = process.env.HUB_RZP_WEBHOOK_SECRET || "hubverse_webhook_2026";
   const signature = req.headers["x-razorpay-signature"];
+
+  if (!signature) {
+    console.warn("🛡️ Missing Razorpay Webhook Signature");
+    return res.status(400).send("Invalid signature");
+  }
 
   const hmac = crypto.createHmac("sha256", secret);
   hmac.update(JSON.stringify(req.body));

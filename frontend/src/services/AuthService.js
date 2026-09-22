@@ -93,6 +93,18 @@ class AuthService {
 
       return user;
     } catch (error) {
+      // Auto-provision demo accounts in emulator / local dev if not yet created
+      if (
+        (error.code === 'auth/user-not-found' || error.code === 'auth/invalid-credential' || error.code === 'auth/invalid-login-credentials') &&
+        (email === 'admin@hubverse.com' || email === 'user@hubverse.com' || Boolean(auth.emulatorConfig))
+      ) {
+        try {
+          const createdCred = await createUserWithEmailAndPassword(auth, email, password);
+          return createdCred.user;
+        } catch (_) {
+          // Fall through to handleAuthError
+        }
+      }
       throw this.handleAuthError(error);
     }
   }

@@ -155,7 +155,7 @@ describe('Hubverse Master Security Suite 🛡️', () => {
 
     await waitFor(() => {
         expect(screen.getByText('Audit')).toBeDefined();
-        expect(screen.getByText('Master')).toBeDefined();
+        expect(screen.getByText('Head Admin')).toBeDefined();
     }, { timeout: 2000 });
   });
 

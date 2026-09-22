@@ -15,8 +15,10 @@
 
 const admin = require("firebase-admin");
 
-// Initialize Admin SDK (must happen before any module uses db)
-admin.initializeApp();
+// Initialize Admin SDK idempotently (must happen before any module uses db)
+if (!admin.apps.length) {
+  admin.initializeApp();
+}
 
 // ─── Auth Functions ────────────────────────────────────────────────
 const auth = require("./lib/auth");

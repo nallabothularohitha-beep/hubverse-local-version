@@ -29,9 +29,10 @@ const Navbar = () => {
                 const userDoc = await getDoc(doc(db, "users", user.uid));
                 if (userDoc.exists()) {
                     const data = userDoc.data();
-                    const role = data.role?.toLowerCase() || 'student';
+                    const rawRole = data.role?.toLowerCase() || 'student';
+                    const role = rawRole === 'master' ? 'headadmin' : rawRole;
                     setUserRole(role);
-                    setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'superadmin');
+                    setIsAdmin(role === 'admin' || role === 'host' || role === 'headadmin' || role === 'superadmin');
                 }
             } catch (e) {
                 console.error("Auth Anchor Failure:", e);
@@ -58,11 +59,12 @@ const Navbar = () => {
     window.addEventListener("scroll", handleScroll);
 
     try {
-      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-      setProfileAvatar(storedUser.photoURL || storedUser.picture || "");
-    } catch (e) {
-      setProfileAvatar("");
-    }
+      const stored = localStorage.getItem("user");
+      if (stored) {
+        const u = JSON.parse(stored);
+        if (u.picture) setProfileAvatar(u.picture);
+      }
+    } catch (_) {}
 
     return () => {
       unsubscribe();
@@ -71,12 +73,12 @@ const Navbar = () => {
   }, []);
 
   return (
-    <motion.nav
+    <motion.header
       className={`navbar ${scrolled ? "scrolled" : ""}`}
-      initial={{ y: -20, opacity: 0 }}
+      initial={{ y: -80, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{
-        duration: 0.35,
+        duration: 0.6,
         ease: [0.22, 1, 0.36, 1],
       }}
     >
@@ -113,16 +115,16 @@ const Navbar = () => {
                       <NavLink to="/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
                     </li>
                   </>
-                ) : userRole === 'master' ? (
+                ) : (userRole === 'headadmin' || userRole === 'master') ? (
                   <>
                     <li>
-                      <NavLink to="/master/console" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Master</NavLink>
+                      <NavLink to="/headadmin" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Head Admin</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/master/refunds" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Refunds</NavLink>
+                      <NavLink to="/headadmin/refunds" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Refunds</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/master/api" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>API</NavLink>
+                      <NavLink to="/headadmin/api" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>API</NavLink>
                     </li>
                     <li>
                       <NavLink to="/transactions" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Audit</NavLink>
@@ -133,6 +135,11 @@ const Navbar = () => {
                   </>
                 ) : (
                   <>
+                    {userRole === 'admin' && (
+                      <li>
+                        <NavLink to="/admin" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Admin Portal</NavLink>
+                      </li>
+                    )}
                     <li>
                       <NavLink to="/host/manage" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
                     </li>
@@ -205,7 +212,7 @@ const Navbar = () => {
         </div>
 
       </div>
-    </motion.nav>
+    </motion.header>
   );
 };
 

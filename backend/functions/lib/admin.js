@@ -25,7 +25,7 @@ const getTransporter = () => {
 
 exports.enrichProfile = onCall({ secrets: ["DATA_ENCRYPTION_KEY"], cors: true }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "User must be logged in.");
-  const uid = request.data.uid;
+  const uid = request.data?.uid || request.auth.uid;
   const userDoc = await db.collection('users').doc(uid).get();
   if (!userDoc.exists) throw new HttpsError("not-found", "User not found.");
   return await enrichUserProfile(userDoc.id, userDoc.data());
@@ -52,7 +52,8 @@ exports.sendEmail = onCall({ secrets: ["EMAIL_PASS"], cors: true }, async (reque
     throw new HttpsError("permission-denied", "Only administrators can send platform emails.");
   }
 
-  const { to, subject, text, html } = request.data;
+  const { to, subject, text, html } = request.data || {};
+  if (!to || !subject) throw new HttpsError("invalid-argument", "Recipient and subject are required.");
   const transporter = getTransporter();
   await transporter.sendMail({
     from: `"Hubverse Support" <${process.env.EMAIL_USER}>`,
@@ -72,7 +73,8 @@ exports.exploreUsers = onCall({ secrets: ["DATA_ENCRYPTION_KEY"], cors: true }, 
     throw new HttpsError("permission-denied", "Unauthorized access to user database.");
   }
 
-  const snapshot = await db.collection('users').limit(100).get();
+  const limitCount = request.data?.limit || 100;
+  const snapshot = await db.collection('users').limit(limitCount).get();
   const safeUsers = await Promise.all(
     snapshot.docs.map(async (doc) => await enrichUserProfile(doc.id, doc.data()))
   );
@@ -82,7 +84,14 @@ exports.exploreUsers = onCall({ secrets: ["DATA_ENCRYPTION_KEY"], cors: true }, 
 // ─── Admin Promotion (Secret-Based) ───────────────────────────────
 
 exports.promoteAdmin = onCall({ cors: true }, async (request) => {
-  const { email, secret } = request.data;
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Authentication required.");
+  }
+
+  const { email, secret } = request.data || {};
+  if (!email || !secret) {
+    throw new HttpsError("invalid-argument", "Email and secret are required.");
+  }
   
   // 🛡️ DOUBLE LOCK: Check caller role AND Secret
   const callerUid = request.auth.uid;
@@ -91,15 +100,15 @@ exports.promoteAdmin = onCall({ cors: true }, async (request) => {
 
   const envSecret = process.env.ADMIN_PROMOTION_SECRET || "fallback_only_if_not_set";
   
-  if (secret !== envSecret || callerRole !== "MASTER") {
+  if (secret !== envSecret || (callerRole !== "MASTER" && callerRole !== "HEADADMIN")) {
     console.warn("Unauthorized admin promotion attempt by:", callerUid, "for:", email);
-    throw new HttpsError("permission-denied", "Only Master accounts can promote users using a valid secret.");
+    throw new HttpsError("permission-denied", "Only Head Admin or Master accounts can promote users using a valid secret.");
   }
 
   const snapshot = await db.collection('users').where('email', '==', email).limit(1).get();
   if (snapshot.empty) throw new HttpsError("not-found", "User not found.");
   
-  const targetRole = (request.data.role || "HOST").toUpperCase();
+  const targetRole = (request.data?.role || "HOST").toUpperCase();
   const finalRole = ["ADMIN", "HOST"].includes(targetRole) ? targetRole : "HOST";
 
   await snapshot.docs[0].ref.update({ 
@@ -120,7 +129,7 @@ exports.decryptBatch = onCall({ secrets: ["DATA_ENCRYPTION_KEY"], cors: true }, 
     throw new HttpsError("permission-denied", "Unauthorized. Only administrators can decrypt identity data.");
   }
 
-  const { tokens } = request.data;
+  const { tokens } = request.data || {};
   if (!Array.isArray(tokens)) throw new HttpsError("invalid-argument", "Tokens must be an array.");
 
   const { DataCipher } = require("./helpers");

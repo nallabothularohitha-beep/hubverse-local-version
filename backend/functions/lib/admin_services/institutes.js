@@ -11,7 +11,7 @@ exports.listInstitutes = onCall({ cors: true }, async (request) => {
   const isAdmin = await checkIsAdmin(request.auth.uid);
   if (!isAdmin) throw new HttpsError("permission-denied", "Unauthorized.");
 
-  const { limit = 20, startAfter = null } = request.data;
+  const { limit = 20, startAfter = null } = request.data || {};
   let query = db.collection("institutes").orderBy("name", "asc");
 
   if (startAfter) {
@@ -34,7 +34,7 @@ exports.createInstitute = onCall({ cors: true }, async (request) => {
   const isAdmin = await checkIsAdmin(request.auth.uid);
   if (!isAdmin) throw new HttpsError("permission-denied", "Unauthorized.");
 
-  const { name, code, short, type, featureFlags = {}, subscription = {} } = request.data;
+  const { name, code, short, type, featureFlags = {}, subscription = {} } = request.data || {};
   
   if (!name || !code) throw new HttpsError("invalid-argument", "Name and Code are required.");
 

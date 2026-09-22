@@ -9,7 +9,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { auth, googleProvider, db } from "../../config/firebase";
-import { signInWithPopup } from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "firebase/auth";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
 import { doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
@@ -125,6 +125,7 @@ const Register = () => {
   const [origin, setOrigin] = useState({ x: "50%", y: "50%" });
   const btnRef              = useRef(null);
   const googleBtnRef        = useRef(null);
+  const authProcessingRef   = useRef(false);
 
   const touch = field => setTouched(prev => ({ ...prev, [field]: true }));
 
@@ -225,51 +226,111 @@ const Register = () => {
     }
   };
 
+  /* ── Auth State Observer (Catches popup, redirect, or emulator persistence) ── */
+  useEffect(() => {
+    let isMounted = true;
+
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser && isMounted && !authProcessingRef.current) {
+        authProcessingRef.current = true;
+        setLoading(true);
+        try {
+          await processRegisteredUser(firebaseUser, googleBtnRef);
+        } catch (err) {
+          console.error("Auth processing error:", err);
+          authProcessingRef.current = false;
+        } finally {
+          if (isMounted) setLoading(false);
+        }
+      }
+    });
+
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result?.user && isMounted) {
+          setLoading(true);
+          await processRegisteredUser(result.user, googleBtnRef);
+        }
+      })
+      .catch((err) => {
+        console.warn("Auth Redirect Check:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => { isMounted = false; };
+  }, []);
+
+  /* ── User Post-Registration Processor ────────────────────── */
+  const processRegisteredUser = async (user, targetBtnRef = googleBtnRef) => {
+    const idToken = await user.getIdToken();
+
+    // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
+    const userRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userRef);
+    let profileData = userSnap.exists() ? userSnap.data() : null;
+
+    if (!profileData) {
+      profileData = {
+        uid: user.uid,
+        email: user.email,
+        name: user.displayName || user.email.split('@')[0],
+        picture: user.photoURL || "",
+        role: "USER",
+        setup_completed: false,
+        profile_migrated: false,
+        created_at: serverTimestamp()
+      };
+      await setDoc(userRef, profileData);
+    }
+
+    const finalRole = profileData.role || "USER";
+
+    const userData = {
+      id: user.uid, 
+      uid: user.uid,
+      name: profileData.name || user.displayName,
+      email: user.email,
+      picture: profileData.picture || user.photoURL,
+      role: finalRole,
+    };
+
+    localStorage.setItem("token", idToken);
+    localStorage.setItem("user", JSON.stringify(userData));
+
+    const rLower = finalRole.toLowerCase();
+    let dest = '/';
+    if (rLower === 'headadmin' || rLower === 'master') {
+      dest = '/headadmin';
+    } else if (rLower === 'superadmin') {
+      dest = '/superadmin';
+    } else if (rLower === 'admin' || rLower === 'host') {
+      dest = '/admin';
+    } else if (redirectTo && redirectTo.startsWith('/') && redirectTo !== '/') {
+      dest = redirectTo;
+    }
+
+    if (targetBtnRef?.current) {
+      fireRipple(targetBtnRef, () => navigate(dest));
+    } else {
+      navigate(dest);
+    }
+  };
+
   /* ── Google Register ────────────────────────────────────── */
   const handleGoogle = async () => {
     try {
       setLoading(true);
       const res = await signInWithPopup(auth, googleProvider);
-      const user = res.user;
-      const idToken = await user.getIdToken();
-
-      // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-      let profileData = userSnap.exists() ? userSnap.data() : null;
-
-      if (!profileData) {
-        profileData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || user.email.split('@')[0],
-          picture: user.photoURL || "",
-          role: "USER",
-          setup_completed: false,
-          profile_migrated: false,
-          created_at: serverTimestamp()
-        };
-        await setDoc(userRef, profileData);
+      if (res?.user && !authProcessingRef.current) {
+        authProcessingRef.current = true;
+        await processRegisteredUser(res.user, googleBtnRef);
       }
-
-      const finalRole = profileData.role || "USER";
-
-      const userData = {
-        id: user.uid, 
-        uid: user.uid,
-        name: profileData.name || user.displayName,
-        email: user.email,
-        picture: profileData.picture || user.photoURL,
-        role: finalRole,
-      };
-
-      localStorage.setItem("token", idToken);
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      fireRipple(googleBtnRef, () => navigate(redirectTo || (finalRole.toLowerCase() === "superadmin" ? "/superadmin" : (["admin", "host"].includes(finalRole.toLowerCase()) ? "/host/manage" : "/"))));
     } catch (err) {
       console.error("Auth Error:", err);
-      setError(err.message || "Connection failed");
+      if (err.code !== "auth/popup-closed-by-user" && err.code !== "auth/cancelled-popup-request") {
+        setError(err.message || "Connection failed");
+      }
     } finally {
       setLoading(false);
     }

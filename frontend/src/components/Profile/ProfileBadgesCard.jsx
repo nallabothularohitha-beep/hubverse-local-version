@@ -1,12 +1,29 @@
 import "./ProfileSidebarCards.css";
+import myBadge1 from "../../assets/B1.svg";
+import myBadge2 from "../../assets/B2.svg";
+import myBadge3 from "../../assets/B3.svg";
 
 const ProfileBadgesCard = ({ userData }) => {
-  const skills = userData?.skills || [];
-  const badges = userData?.badges || [];
+  const role = (userData?.role || "").toLowerCase();
+  const isAdmin = ["admin", "superadmin", "headadmin", "master", "host"].includes(role);
+
+  const skills = (userData?.skills && userData.skills.length > 0)
+    ? userData.skills
+    : (isAdmin ? ["Event Operations", "Campus Moderation", "Registration Control", "Analytics"] : []);
+
+  const defaultAdminBadges = [
+    { name: "Verified Administrator", icon: myBadge1 },
+    { name: "Campus Governance", icon: myBadge2 },
+    { name: "Security & Operations Clearance", icon: myBadge3 }
+  ];
+
+  const badges = (userData?.badges && userData.badges.length > 0)
+    ? userData.badges
+    : (isAdmin ? defaultAdminBadges : []);
 
   return (
     <div className="card badges-card">
-      <h2>Badges</h2>
+      <h2>{isAdmin ? "Credentials & Badges" : "Badges"}</h2>
 
       {skills.length > 0 ? (
         <div className="badge-skills">

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import {
   collection, query, doc, getDoc, setDoc,
@@ -38,6 +38,7 @@ const NavIcon = ({ size = 22, className, style, children }) => (
 const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
 const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // Cosmetic short-link domain shown in the UI (matches the Figma design).
 // The link itself still resolves through the app's real /h/:code route —
@@ -119,11 +120,17 @@ const generateCode = (len = 6) => {
 // Loose check — good enough to nudge users without being a strict validator.
 const looksLikeUrl = (val) => /^https?:\/\/.+\..+/i.test(val.trim()) || /^[\w-]+\.[a-z]{2,}(\/.*)?$/i.test(val.trim());
 
-function Hub() {
+function Hub({ embedded = false }) {
   const navigate = useNavigate();
   const { userData } = useAuth();
   const currentUser = auth.currentUser;
-  const role = (userData?.role || '').toLowerCase();
+  const role = (userData?.role || localStorage.getItem('userRole') || '').toLowerCase();
+  const isHeadAdmin = role === 'headadmin' || role === 'master';
+
+  // If Head Admin lands on /hub directly, redirect into persistent Head Admin shell
+  if (!embedded && isHeadAdmin) {
+    return <Navigate to="/headadmin/hub" replace />;
+  }
 
   // ── Nav UI state (mirrors AdminConsole's ah-navbar behaviour) ──
   const [openMenu, setOpenMenu]   = useState(null);
@@ -149,8 +156,8 @@ function Hub() {
   const [success, setSuccess] = useState('');
   const [copiedCode, setCopiedCode] = useState('');
 
-  // master goes back to the master console, admin to the admin console
-  const homeRoute = role === 'master' ? '/master/console' : (role === 'host' ? '/host/manage' : '/admin');
+  // canonical home route per role
+  const homeRoute = (role === 'headadmin' || role === 'master') ? '/headadmin' : (role === 'superadmin' ? '/superadmin' : (role === 'host' ? '/host/manage' : '/admin'));
 
   // Close nav dropdowns on outside click
   useEffect(() => {
@@ -308,103 +315,119 @@ function Hub() {
   const visibleLinks = showAllLinks ? links : links.slice(0, 5);
 
   return (
-    <div className="ah-page">
-      {/* Ambient blobs — same as AdminConsole's pulse tab */}
-      <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
-      <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
-      <div className="ah-blob ah-blob-5" />
+    <div className={`ah-page ${embedded ? "ah-page--embedded" : ""}`}>
+      {/* Ambient blobs — only when not embedded, since parent console already renders them */}
+      {!embedded && (
+        <>
+          <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
+          <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
+          <div className="ah-blob ah-blob-5" />
+        </>
+      )}
 
       {/* ════════ FIGMA NAVBAR (identical to AdminConsole — untouched) ════════ */}
-      <nav className="ah-navbar">
-        <div className="ah-nav-brand">
-          <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
-          <span className="ah-nav-wordmark">HUBVERSE</span>
-        </div>
-
-        <div className="ah-nav-links">
-          <span className="ah-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-          <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-          <span className="ah-nav-link ah-nav-link--active">Hub</span>
-        </div>
-
-        <div className="ah-nav-actions" ref={navActionsRef}>
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn"
-              aria-label="Search"
-              aria-expanded={openMenu === 'search'}
-              onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
-            >
-              <NavSearchIcon className="ah-nav-icon" />
-            </button>
-            {openMenu === 'search' && (
-              <div className="ah-nav-search-box">
-                <input
-                  autoFocus
-                  value={navSearch}
-                  onChange={e => setNavSearch(e.target.value)}
-                  placeholder="Search activity…"
-                />
-              </div>
-            )}
+      {!embedded && (
+        <nav className="ah-navbar">
+          <div className="ah-nav-brand">
+            <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
+            <span className="ah-nav-wordmark">HUBVERSE</span>
           </div>
 
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn ah-nav-bell-wrap"
-              aria-label="Notifications"
-              aria-expanded={openMenu === 'bell'}
-              onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
-            >
-              <NavBellIcon className="ah-nav-icon" />
-              <span className="ah-nav-dot" />
-            </button>
-            {openMenu === 'bell' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-empty">No new notifications</p>
-              </div>
-            )}
+          <div className="ah-nav-links">
+            <span className="ah-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
+            <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
+            <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
+            <span className="ah-nav-link ah-nav-link--active">Hub</span>
           </div>
 
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn"
-              aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
-            >
-              <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
-            </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
+          <div className="ah-nav-actions" ref={navActionsRef}>
+            <div className="ah-nav-action-wrap">
+              <button
+                type="button"
+                className="ah-nav-icon-btn"
+                aria-label="Search"
+                aria-expanded={openMenu === 'search'}
+                onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
+              >
+                <NavSearchIcon className="ah-nav-icon" />
+              </button>
+              {openMenu === 'search' && (
+                <div className="ah-nav-search-box">
+                  <input
+                    autoFocus
+                    value={navSearch}
+                    onChange={e => setNavSearch(e.target.value)}
+                    placeholder="Search activity…"
+                  />
+                </div>
+              )}
+            </div>
 
-      <div className="ah-body hub-body">
+            <div className="ah-nav-action-wrap">
+              <button
+                type="button"
+                className="ah-nav-icon-btn ah-nav-bell-wrap"
+                aria-label="Notifications"
+                aria-expanded={openMenu === 'bell'}
+                onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
+              >
+                <NavBellIcon className="ah-nav-icon" />
+                <span className="ah-nav-dot" />
+              </button>
+              {openMenu === 'bell' && (
+                <div className="ah-nav-dropdown">
+                  <p className="ah-nav-dropdown-empty">No new notifications</p>
+                </div>
+              )}
+            </div>
+
+            {/* Profile */}
+            <div className="ah-nav-action-wrap">
+              <button
+                type="button"
+                className="ah-nav-icon-btn"
+                aria-label="Profile"
+                title="My Profile"
+                onClick={() => navigate('/profile', { state: { from: '/hub' } })}
+              >
+                <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
+              </button>
+            </div>
+
+            {/* Logout */}
+            <div className="ah-nav-action-wrap">
+              <button
+                type="button"
+                className="ah-nav-icon-btn"
+                aria-label="Log Out"
+                title="Log Out"
+                onClick={handleLogout}
+              >
+                <NavLogoutIcon className="ah-nav-icon" />
+              </button>
+            </div>
+          </div>
+        </nav>
+      )}
+
+      <div className={`ah-body hub-body ${embedded ? "hub-body--embedded" : ""}`}>
         {/* ── BACK TO DASHBOARD ── */}
-        <div className="hub-back-link" onClick={() => navigate(homeRoute)}>
-          <IconBack className="hub-back-icon" />
-          <span>Back to Dashboard</span>
-        </div>
+        {!embedded && (
+          <div className="hub-back-link" onClick={() => navigate(homeRoute)}>
+            <IconBack className="hub-back-icon" />
+            <span>Back to Dashboard</span>
+          </div>
+        )}
 
         {/* ── HERO ── */}
-        <div className="hub-hero">
-          <div className="hub-eyebrow-pill">
-            <IconSparkle className="hub-eyebrow-pill-icon" />
-            <span>HUBVERSE TOOLS</span>
+        <header className="ah-header hub-page-header" style={{ marginBottom: '24px' }}>
+          <div className="ah-eyebrow">
+            <div className="ah-eyebrow-dot" />
+            <span className="ah-eyebrow-text">Institutional Utilities</span>
           </div>
-          <h1 className="hub-hero-title">Hub</h1>
-          <p className="hub-hero-sub">Create short URLs and custom QR codes instantly</p>
-        </div>
+          <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Hub</h1>
+          <p className="ah-subtitle" style={{ fontSize: '16px' }}>Create, manage and access your institutional utilities.</p>
+        </header>
 
         {(error || success) && (
           <div className={`hub-toast ${error ? 'hub-toast--error' : 'hub-toast--success'}`}>

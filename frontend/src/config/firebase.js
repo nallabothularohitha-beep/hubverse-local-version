@@ -5,8 +5,8 @@ import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 
 // Force redirect from localhost to 127.0.0.1 in development to prevent Auth Emulator origin mismatch errors
-if (window.location.hostname === "localhost" && import.meta.env.DEV) {
-  window.location.hostname = "127.0.0.1";
+if (typeof window !== "undefined" && window.location.hostname === "localhost" && import.meta.env.DEV) {
+  window.location.replace(window.location.href.replace("//localhost", "//127.0.0.1"));
 }
 
 const firebaseConfig = {
@@ -46,8 +46,9 @@ const isLocalEnv =
   );
 
 if (isLocalEnv) {
-  // Use the current hostname directly to prevent mismatch errors (e.g., 'No matching frame' in Auth Emulator)
-  const host = window.location.hostname || "localhost";
+  // Normalize host to 127.0.0.1 to guarantee consistent origin matching in Auth Emulator
+  const currentHost = typeof window !== "undefined" ? window.location.hostname : "127.0.0.1";
+  const host = (currentHost === "localhost" || !currentHost) ? "127.0.0.1" : currentHost;
 
   console.log(`🛠️ Hubverse: Connecting to Local Firestore Emulator (Port 8080) at ${host}`);
   connectFirestoreEmulator(db, host, 8080);

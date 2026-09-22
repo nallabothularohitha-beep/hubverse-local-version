@@ -15,11 +15,23 @@
     ],
     "rewrites": [
       {
+        "source": "/health",
+        "function": "eventSettingsApi"
+      },
+      {
+        "source": "/api/**",
+        "function": "eventSettingsApi"
+      },
+      {
         "source": "/events/**",
         "function": "eventSettingsApi"
       },
       {
         "source": "/event/register",
+        "function": "shareEvent"
+      },
+      {
+        "source": "/shareEvent",
         "function": "shareEvent"
       },
       {

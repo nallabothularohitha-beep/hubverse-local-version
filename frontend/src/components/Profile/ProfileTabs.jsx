@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import "./ProfileMainContent.css";
 
-const ProfileTabs = ({ activeTab, setActiveTab }) => {
-  const tabs = ["Overview", "Project", "Events", "Certificates"];
+const ProfileTabs = ({ activeTab, setActiveTab, tabs = ["Overview", "Project", "Events", "Certificates"] }) => {
   const tabRefs = useRef([]);
   const [indicator, setIndicator] = useState({ width: 0, x: 0, ready: false });
 

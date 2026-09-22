@@ -16,7 +16,7 @@ const checkIsAdmin = async (uid) => {
   const doc = await db.collection('users').doc(uid).get();
   if (!doc.exists) return false;
   const role = (doc.data().role || "").toUpperCase();
-  return role === "ADMIN" || role === "MASTER" || role === "HOST";
+  return role === "ADMIN" || role === "MASTER" || role === "HEADADMIN" || role === "SUPERADMIN" || role === "HOST";
 };
 
 const cleanPrice = (val) => parseFloat(String(val || 0).replace(/[^\d.]/g, '')) || 0;
@@ -253,6 +253,19 @@ const getEventCount = async (t, eventRef) => {
   return total;
 };
 
+/**
+ * Resolves an event or fest document reference by ID.
+ * Works seamlessly across both 'events' and 'fests' collections.
+ */
+const resolveEventRef = async (eventId) => {
+  if (!eventId) return null;
+  const eventDoc = await db.collection('events').doc(eventId).get();
+  if (eventDoc.exists) return { ref: eventDoc.ref, data: eventDoc.data(), path: `events/${eventId}`, type: 'event' };
+  const festDoc = await db.collection('fests').doc(eventId).get();
+  if (festDoc.exists) return { ref: festDoc.ref, data: festDoc.data(), path: `fests/${eventId}`, type: 'fest' };
+  return null;
+};
+
 module.exports = {
   db,
   checkIsAdmin,
@@ -265,5 +278,6 @@ module.exports = {
   validateAudienceEligibility,
   matchesDepartment,
   matchesYear,
+  resolveEventRef,
   FieldValue
 };

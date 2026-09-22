@@ -4,7 +4,7 @@
  */
 
 const { onRequest } = require("firebase-functions/v2/https");
-const { db } = require("./helpers");
+const { db, resolveEventRef } = require("./helpers");
 const https = require("https");
 
 let cachedHtml = null;
@@ -54,18 +54,18 @@ const shareEvent = onRequest({ cors: true, memory: "256MiB" }, async (req, res) 
   const baseUrl = "https://hubverse.in";
   let url = `${baseUrl}/event/register?event=${eventId || ''}`;
 
-  // 1. Resolve Event Data
+  // 1. Resolve Event Data (supports both events and fests)
   if (eventId) {
     try {
-      const eventDoc = await db.collection("events").doc(eventId).get();
-      if (eventDoc.exists) {
-        const data = eventDoc.data();
-        title = `${data.title || "Join Event"} | Hubverse`;
+      const resolved = await resolveEventRef(eventId);
+      if (resolved) {
+        const data = resolved.data;
+        title = `${data.title || data.name || "Join Event"} | Hubverse`;
         const rawDesc = data.description || "";
         description = rawDesc.replace(/<[^>]*>/g, '').substring(0, 160).trim() || description;
         if (description.length >= 160) description += "...";
 
-        const rawPoster = data.poster || data.posterUrl || data.banner_url;
+        const rawPoster = data.poster || data.posterUrl || data.banner_url || data.poster_path;
         if (rawPoster) {
           imageUrl = rawPoster.startsWith('http') ? rawPoster : `${baseUrl}${rawPoster}`;
           

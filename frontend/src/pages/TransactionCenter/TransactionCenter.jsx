@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Navigate } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import { useAuth } from "../../context/AuthContext";
@@ -36,6 +36,7 @@ const NavIcon = ({ size = 22, className, style, children }) => (
 const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
 const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // ── Firestore collections ─────────────────────────────────────────────────────
 const REGISTRATIONS_COL = "registrations";
@@ -119,8 +120,14 @@ export default function TransactionCenter({ embedded = false }) {
   const currentUser = auth.currentUser;
   const { userData } = useAuth();
 
-  const role      = (userData?.role || "").toLowerCase();
-  const homeRoute = role === "master" ? "/master/console" : "/admin";
+  const role      = (userData?.role || localStorage.getItem('userRole') || "").toLowerCase();
+  const isHeadAdmin = role === "headadmin" || role === "master";
+  const homeRoute = isHeadAdmin ? "/headadmin" : role === "superadmin" ? "/superadmin" : "/admin";
+
+  // If Head Admin lands on /transactions directly, redirect into the persistent Head Admin shell
+  if (!embedded && isHeadAdmin) {
+    return <Navigate to="/headadmin/transactions" replace />;
+  }
 
   // ── Nav state ──────────────────────────────────────────────────────────────
   const [openMenu, setOpenMenu]   = useState(null);
@@ -507,7 +514,7 @@ export default function TransactionCenter({ embedded = false }) {
   //  RENDER
   // ══════════════════════════════════════════════════════════════════════════
   return (
-    <div className="tc-page">
+    <div className={`tc-page ${embedded ? "tc-page--embedded" : ""}`}>
 
       {/* ── TOAST ── */}
       {(success || error) && (
@@ -585,128 +592,104 @@ export default function TransactionCenter({ embedded = false }) {
               <button
                 type="button"
                 className="tc-nav-icon-btn"
-                aria-label="Account menu"
-                aria-expanded={openMenu === "profile"}
-                onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
+                aria-label="Admin Profile"
+                title="My Profile"
+                onClick={() => navigate("/profile", { state: { from: "/admin/transactions" } })}
               >
                 <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
               </button>
-              {openMenu === "profile" && (
-                <div className="tc-nav-dropdown">
-                  <p className="tc-nav-dropdown-email">
-                    {currentUser?.email || "admin@hubverse.in"}
-                  </p>
-                  <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
-                    Log Out
-                  </button>
-                </div>
-              )}
+            </div>
+
+            {/* Logout */}
+            <div className="tc-nav-action-wrap">
+              <button
+                type="button"
+                className="tc-nav-icon-btn"
+                aria-label="Log Out"
+                title="Log Out"
+                onClick={handleLogout}
+              >
+                <NavLogoutIcon className="tc-nav-icon" />
+              </button>
             </div>
           </div>
         </nav>
       )}
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
-      <div className="tc-body">
+      <div className={`tc-body ${embedded ? "tc-body--embedded" : ""}`}>
 
-        {/* Back button — no border */}
+        {/* Back button — only when not embedded */}
         {!embedded && (
           <button className="tc-back-btn" onClick={() => navigate(homeRoute)}>
             ← Back to Dashboard
           </button>
         )}
 
-        {/* Eyebrow */}
-        <div className="tc-page-eyebrow">
-          <span className="tc-page-eyebrow-dot" />
-          <span className="tc-page-eyebrow-text">FINANCIAL OVERVIEW</span>
-        </div>
+        {/* Header */}
+        <header className="ah-header tc-page-header" style={{ marginBottom: '24px' }}>
+          <div className="ah-eyebrow">
+            <div className="ah-eyebrow-dot" />
+            <span className="ah-eyebrow-text">Financial Overview</span>
+          </div>
+          <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Transactions</h1>
+          <p className="ah-subtitle" style={{ fontSize: '16px' }}>Track and review all financial activity across the institution.</p>
+        </header>
 
-        {/* Title */}
-        <h1 className="tc-page-title">Transactions</h1>
-        <p className="tc-page-subtitle">Unified view of Revenue and Expenses</p>
-
-        {/* ── FINANCIAL CARDS ── */}
-        <div className="tc-financial-grid">
-
-          {/* Revenue */}
-          <div className="tc-fin-card">
-            <div className="tc-fin-card-top">
-              <div className="tc-fin-icon">₹</div>
+        {/* ── 6 SUMMARY CARDS ── */}
+        <div className="tc-summary-grid-6">
+          {/* Total Transactions */}
+          <div className="tc-sum-card">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--brown">#</span>
             </div>
-            <span className="tc-fin-label">REVENUE</span>
-            <span className="tc-fin-value">{fmtShort(kpi.totalRevenue)}</span>
+            <span className="tc-sum-label">TOTAL TRANSACTIONS</span>
+            <span className="tc-sum-value">{transactions.length}</span>
           </div>
 
-          {/* Expenses */}
-          <div className="tc-fin-card">
-            <div className="tc-fin-card-top">
-              <div className="tc-fin-icon">₹</div>
+          {/* Total Credits */}
+          <div className="tc-sum-card tc-sum-card--credit">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--green">↓</span>
             </div>
-            <span className="tc-fin-label">EXPENSES</span>
-            <span className="tc-fin-value">{fmtShort(kpi.totalExpenses)}</span>
+            <span className="tc-sum-label">TOTAL CREDITS</span>
+            <span className="tc-sum-value tc-sum-value--green">{fmtShort(kpi.totalRevenue)}</span>
           </div>
 
-          {/* Net Profit — green accent */}
-          <div className="tc-fin-card tc-fin-card--accent">
-            <div className="tc-fin-card-top">
-              <div className="tc-fin-icon tc-fin-icon--white">
-                {/* Trend-up icon */}
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <path d="M2 11L6 7L9 10L14 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M11 5H14V8"            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
+          {/* Total Debits */}
+          <div className="tc-sum-card tc-sum-card--debit">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--red">↑</span>
             </div>
-            <span className="tc-fin-label tc-fin-label--white">NET PROFIT</span>
-            <span className="tc-fin-value tc-fin-value--white">{fmtShort(kpi.netProfit)}</span>
-          </div>
-        </div>
-
-        {/* ── STATUS COUNT CARDS ── */}
-        <div className="tc-status-grid">
-
-          {/* Completed */}
-          <div className="tc-stat-card">
-            <div className="tc-stat-card-header">
-              <span className="tc-stat-icon tc-stat-icon--green">
-                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2"/>
-                  <path d="M3.5 6.5L5.5 8.5L9.5 4.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </span>
-              <span className="tc-stat-label">COMPLETED</span>
-            </div>
-            <span className="tc-stat-value">{kpi.completedTx}</span>
+            <span className="tc-sum-label">TOTAL DEBITS</span>
+            <span className="tc-sum-value tc-sum-value--red">{fmtShort(kpi.totalExpenses + (kpi.totalRefunds || 0))}</span>
           </div>
 
           {/* Pending */}
-          <div className="tc-stat-card">
-            <div className="tc-stat-card-header">
-              <span className="tc-stat-icon tc-stat-icon--orange">
-                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2"/>
-                  <path d="M6.5 3.5V7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                  <circle cx="6.5" cy="9.2" r="0.6" fill="currentColor"/>
-                </svg>
-              </span>
-              <span className="tc-stat-label">PENDING</span>
+          <div className="tc-sum-card">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--orange">⏳</span>
             </div>
-            <span className="tc-stat-value">{kpi.pendingTx}</span>
+            <span className="tc-sum-label">PENDING</span>
+            <span className="tc-sum-value">{kpi.pendingTx}</span>
           </div>
 
           {/* Failed */}
-          <div className="tc-stat-card">
-            <div className="tc-stat-card-header">
-              <span className="tc-stat-icon tc-stat-icon--red">
-                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
-                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2"/>
-                  <path d="M4.5 4.5L8.5 8.5M8.5 4.5L4.5 8.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                </svg>
-              </span>
-              <span className="tc-stat-label">FAILED</span>
+          <div className="tc-sum-card">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--red">✕</span>
             </div>
-            <span className="tc-stat-value">{kpi.failedTx}</span>
+            <span className="tc-sum-label">FAILED</span>
+            <span className="tc-sum-value">{kpi.failedTx}</span>
+          </div>
+
+          {/* Refunded */}
+          <div className="tc-sum-card">
+            <div className="tc-sum-top">
+              <span className="tc-sum-icon tc-sum-icon--gray">↩</span>
+            </div>
+            <span className="tc-sum-label">REFUNDED</span>
+            <span className="tc-sum-value">{transactions.filter(r => getStatus(r) === "Refunded").length}</span>
           </div>
         </div>
 

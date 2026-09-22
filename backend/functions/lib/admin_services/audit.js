@@ -32,7 +32,7 @@ exports.getAuditLogs = onCall({ cors: true }, async (request) => {
   const isAdmin = await checkIsAdmin(request.auth.uid);
   if (!isAdmin) throw new HttpsError("permission-denied", "Unauthorized.");
 
-  const { limit = 50, startAfter = null, moduleFilter = null } = request.data;
+  const { limit = 50, startAfter = null, moduleFilter = null } = request.data || {};
   
   let query = db.collection("audit_logs").orderBy("timestamp", "desc");
   

@@ -101,6 +101,8 @@ const formatDisplayTime = (timeStr) => {
 const HostManage = () => {
     const navigate = useNavigate();
     const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+    const role = (localUser?.role || "").toLowerCase();
+    const homeRoute = (role === 'headadmin' || role === 'master') ? '/headadmin' : (role === 'superadmin' ? '/superadmin' : '/admin');
     const isSuperAdmin = false;
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -441,7 +443,7 @@ const HostManage = () => {
                     <span className="hm-nav-wordmark">HUBVERSE</span>
                 </div>
                 <div className="hm-nav-links">
-                    <span className="hm-nav-link" onClick={() => navigate('/admin')}>Home</span>
+                    <span className="hm-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
                     <span className="hm-nav-link active">Host</span>
                     <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
                     <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>

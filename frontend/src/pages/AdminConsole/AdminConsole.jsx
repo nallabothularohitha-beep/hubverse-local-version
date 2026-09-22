@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
+import { useAuth } from "../../context/AuthContext";
 import { signOut } from "firebase/auth";
 import { collection, query, where, getDocs, doc, updateDoc, getDoc, setDoc, writeBatch, serverTimestamp, limit, getCountFromServer, orderBy, onSnapshot, deleteDoc, addDoc, getDocsFromServer } from "firebase/firestore";
 import { COLLEGES, PATTERNS, JNTUH_BRANCHES } from "../../data/colleges";
@@ -9,6 +10,8 @@ import DataCipher from "../../utils/DataCipher";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 import "./AdminConsole.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import TransactionCenter from "../TransactionCenter/TransactionCenter";
+import Hub from "../Hub/Hub";
 
 // ── ICONS — inline SVGs (stable, no expiring Figma asset links) ──
 // The old `figma.com/api/mcp/asset/...` URLs below only resolve while a local
@@ -69,6 +72,7 @@ const NavIcon = ({ size = 22, className, style, children }) => (
 const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
 const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // ── HELPERS ──────────────────────────────────────────────────────────
 const timeAgo = (timestamp) => {
@@ -96,7 +100,26 @@ const getActivityMeta = (action = '') => {
   return ACTIVITY_META[key] || { icon: ICON_ACT2, title: action.replace(/_/g, ' ') };
 };
 
-function AdminConsole() {
+function AdminConsole({ isHeadAdminView = false }) {
+  const { user: authContextUser, userData } = useAuth() || {};
+  const location = useLocation();
+  const navigate = useNavigate();
+  const effectiveRole = (userData?.role || localStorage.getItem('userRole') || '').toLowerCase();
+  const isHeadAdmin = isHeadAdminView || location.pathname.startsWith('/headadmin');
+
+  const getHeadAdminTabFromPath = (pathname) => {
+    if (pathname.startsWith('/headadmin/analytics')) return 'analytics';
+    if (pathname.startsWith('/headadmin/colleges') || pathname.startsWith('/headadmin/organisations') || pathname.startsWith('/headadmin/institutes') || pathname.startsWith('/headadmin/registry')) return 'institutes';
+    if (pathname.startsWith('/headadmin/users')) return 'users';
+    if (pathname.startsWith('/headadmin/events')) return 'events';
+    if (pathname.startsWith('/headadmin/audit')) return 'audit';
+    if (pathname.startsWith('/headadmin/rules')) return 'rules';
+    if (pathname.startsWith('/headadmin/feedback')) return 'feedback';
+    if (pathname.startsWith('/headadmin/transactions')) return 'transactions';
+    if (pathname.startsWith('/headadmin/hub')) return 'hub';
+    return 'pulse';
+  };
+
   const [searchEmail, setSearchEmail] = useState("");
   const [foundUser, setFoundUser] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -108,7 +131,44 @@ function AdminConsole() {
   const [newInst, setNewInst] = useState({ name: "", code: "", short: "", type: "JNTUH" });
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingData, setEditingData] = useState([]); // [{code, name}, ...]
-  const [activeTab, setActiveTab] = useState("pulse"); // pulse, users, institutes, rules, analytics
+  const [activeTab, setActiveTab] = useState(() => {
+    if (isHeadAdminView || window.location.pathname.startsWith('/headadmin')) {
+      return getHeadAdminTabFromPath(window.location.pathname);
+    }
+    return "pulse";
+  });
+
+  useEffect(() => {
+    if (isHeadAdmin) {
+      const tabFromUrl = getHeadAdminTabFromPath(location.pathname);
+      setActiveTab(tabFromUrl);
+    } else {
+      setActiveTab("pulse");
+    }
+  }, [location.pathname, isHeadAdmin]);
+
+  const handleTabClick = (tab) => {
+    setActiveTab(tab);
+    if (isHeadAdmin) {
+      const pathMap = {
+        pulse: '/headadmin',
+        analytics: '/headadmin/analytics',
+        institutes: '/headadmin/colleges',
+        registry: '/headadmin/colleges',
+        users: '/headadmin/users',
+        events: '/headadmin/events',
+        audit: '/headadmin/audit',
+        rules: '/headadmin/rules',
+        feedback: '/headadmin/feedback',
+        transactions: '/headadmin/transactions',
+        hub: '/headadmin/hub'
+      };
+      const target = pathMap[tab] || '/headadmin';
+      if (location.pathname !== target) {
+        navigate(target);
+      }
+    }
+  };
   const [users, setUsers] = useState([]);
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [expandedUserId, setExpandedUserId] = useState(null);
@@ -140,7 +200,6 @@ function AdminConsole() {
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
-  const navigate = useNavigate();
 
   const isMyAdminActivity = useCallback((item) => {
     const user = auth.currentUser || currentUser;
@@ -984,8 +1043,8 @@ function AdminConsole() {
     setError("");
     setSuccess("");
 
-    if (u.role === 'master') {
-      setError("Cannot modify a Grand Master account.");
+    if (u.role === 'master' || u.role === 'headadmin') {
+      setError("Cannot modify a Head Admin or Master account.");
       setLoading(false);
       return;
     }
@@ -1045,7 +1104,7 @@ function AdminConsole() {
 
   const handleDeleteUser = async (u) => {
     if (!u) return;
-    if (u.role === 'master' || u.role === 'admin') {
+    if (u.role === 'master' || u.role === 'headadmin' || u.role === 'admin' || u.role === 'superadmin') {
       alert("Administrative accounts cannot be deleted directly. Demote them first.");
       return;
     }
@@ -1347,13 +1406,22 @@ function AdminConsole() {
   const actionCards = [
     { icon: ICON_HOST_ACT, title: 'Host an Event',  sub: 'Launch new technical events',  cta: 'Get Started',  path: '/host/create',  onCard: null           },
     { icon: ICON_QR,       title: 'QR Scanner',     sub: 'Verify attendees instantly',   cta: 'Open Scanner', path: null,            onCard: startQRScanner },
-    { icon: ICON_TRANSACT, title: 'Transactions',   sub: 'Track payment analytics',      cta: 'View All',     path: '/transactions', onCard: null           },
-    { icon: ICON_QR,       title: 'Hub',            sub: "Generate Links and QR codes",  cta: 'Create',       path: '/hub',          onCard: null           },
+    { icon: ICON_TRANSACT, title: 'Transactions',   sub: 'Track payment analytics',      cta: 'View All',     path: isHeadAdmin ? '/headadmin/transactions' : '/transactions', onCard: isHeadAdmin ? () => handleTabClick('transactions') : null },
+    { icon: ICON_QR,       title: 'Hub',            sub: "Generate Links and QR codes",  cta: 'Create',       path: isHeadAdmin ? '/headadmin/hub' : '/hub',          onCard: isHeadAdmin ? () => handleTabClick('hub') : null },
   ];
 
-  const quickLinks = [
-    { icon: ICON_ANALYTICS, label: 'Analytics', path: '/master/api'    },
-    { icon: ICON_SETTINGS,  label: 'Settings',  path: '/master/console'},
+  const quickLinks = isHeadAdmin ? [
+    { icon: ICON_ANALYTICS, label: 'Platform Analytics', onLink: () => handleTabClick('analytics') },
+    { icon: ICON_SETTINGS,  label: 'Institute Registry', onLink: () => handleTabClick('institutes') },
+    { icon: ICON_USERS_IC,  label: 'User Registry',      onLink: () => handleTabClick('users') },
+    { icon: ICON_EVENTS,    label: 'Platform Events',    onLink: () => handleTabClick('events') },
+    { icon: ICON_CHECKIN,   label: 'Master Audit',       onLink: () => handleTabClick('audit') },
+    { icon: ICON_TRANSACT,  label: 'Transactions',       onLink: () => handleTabClick('transactions') },
+    { icon: ICON_QR,        label: 'Hub Utilities',      onLink: () => handleTabClick('hub') },
+  ] : [
+    { icon: ICON_EVENTS,    label: 'Manage Events',  path: '/host/manage' },
+    { icon: ICON_TRANSACT,  label: 'Transactions',  path: '/transactions' },
+    { icon: ICON_QR,        label: 'Hub & QR Codes', path: '/hub' },
   ];
 
   const statCards = [
@@ -1368,23 +1436,58 @@ function AdminConsole() {
   // instead of fake rows that looked identical to real audit events.
 
   return (
-    <div className="admin-console-wrapper">
+    <div className="admin-console-wrapper ah-page">
+      {/* Ambient blobs — mounted ONCE at parent shell level */}
+      <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
+      <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
+      <div className="ah-blob ah-blob-5" />
 
       {/* ════════ FIGMA NAVBAR ════════ */}
       <nav className="ah-navbar">
-        <div className="ah-nav-brand">
+        <div className="ah-nav-brand" onClick={() => handleTabClick('pulse')}>
           <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
           <span className="ah-nav-wordmark">HUBVERSE</span>
         </div>
 
         <div className="ah-nav-links">
-          <span
-            className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
-            onClick={() => setActiveTab('pulse')}
-          >Home</span>
-          <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-          <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
+          {isHeadAdmin ? (
+            <>
+              <span
+                className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('pulse')}
+              >Head Admin</span>
+              <span
+                className={`ah-nav-link ${activeTab === 'institutes' || activeTab === 'users' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('institutes')}
+              >Registry</span>
+              <span
+                className={`ah-nav-link ${activeTab === 'events' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('events')}
+              >Events</span>
+              <span
+                className={`ah-nav-link ${activeTab === 'audit' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('audit')}
+              >Audit</span>
+              <span
+                className={`ah-nav-link ${activeTab === 'transactions' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('transactions')}
+              >Transactions</span>
+              <span
+                className={`ah-nav-link ${activeTab === 'hub' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('hub')}
+              >Hub</span>
+            </>
+          ) : (
+            <>
+              <span
+                className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
+                onClick={() => handleTabClick('pulse')}
+              >Dashboard</span>
+              <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
+              <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
+              <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
+            </>
+          )}
         </div>
 
         <div className="ah-nav-actions" ref={navActionsRef}>
@@ -1435,52 +1538,55 @@ function AdminConsole() {
             <button
               type="button"
               className="ah-nav-icon-btn"
-              aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+              aria-label="Admin Profile"
+              title="My Profile"
+              onClick={() => navigate('/profile', { state: { from: isHeadAdmin ? '/headadmin' : '/admin' } })}
             >
               <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
             </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
+          </div>
+
+          {/* Logout */}
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn"
+              aria-label="Log Out"
+              title="Log Out"
+              onClick={handleLogout}
+            >
+              <NavLogoutIcon className="ah-nav-icon" />
+            </button>
           </div>
         </div>
       </nav>
 
-      {/* ════════ MASTER CONSOLE TABS (hidden when on pulse/home tab) ════════ */}
-      {activeTab !== 'pulse' && (
+      {/* Auxiliary Tabs for Analytics, Rules, Feedback */}
+      {isHeadAdmin && ['rules', 'feedback', 'analytics'].includes(activeTab) && (
+        <div className="admin-tabs" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '12px 41px', background: 'rgba(255,255,255,0.4)', borderBottom: '1px solid rgba(139,90,43,0.12)', zIndex: 10 }}>
+          <button className={`tab-link ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => handleTabClick('analytics')}>Master Analytics</button>
+          <button className={`tab-link ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => handleTabClick('rules')}>Master Rules</button>
+          <button className={`tab-link ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => handleTabClick('feedback')}>Platform Feedback</button>
+        </div>
+      )}
+      {!isHeadAdmin && activeTab !== 'pulse' && (
         <div className="admin-tabs">
-          <button className="tab-link ah-back-home" onClick={() => setActiveTab('pulse')}>← Home</button>
-          <button className={`tab-link ${activeTab === 'analytics' ? 'active' : ''}`} onClick={() => setActiveTab('analytics')}>Master Analytics</button>
-          <button className={`tab-link ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
-          <button className={`tab-link ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Platform Events</button>
-          <button className={`tab-link ${activeTab === 'audit' ? 'active' : ''}`} onClick={() => setActiveTab('audit')}>Master Audit</button>
-          <button className={`tab-link ${activeTab === 'institutes' ? 'active' : ''}`} onClick={() => setActiveTab('institutes')}>Institute Registry</button>
-          <button className={`tab-link ${activeTab === 'rules' ? 'active' : ''}`} onClick={() => setActiveTab('rules')}>Master Rules</button>
-          <button className={`tab-link ${activeTab === 'feedback' ? 'active' : ''}`} onClick={() => setActiveTab('feedback')}>Platform Feedback</button>
+          <button className="tab-link ah-back-home" onClick={() => handleTabClick('pulse')}>← Return to Dashboard</button>
         </div>
       )}
 
-      {activeTab === 'pulse' && (
-        <div className="ah-page">
-          {/* Ambient blobs */}
-          <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
-          <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
-          <div className="ah-blob ah-blob-5" />
-
-          <div className="ah-body">
+      {/* ════════ PERSISTENT BODY CONTAINER ════════ */}
+      <div className="ah-body admin-content-area">
+        {activeTab === 'pulse' && (
+          <>
             {/* ── PAGE HEADER ── */}
             <header className="ah-header">
               <div className="ah-eyebrow">
                 <div className="ah-eyebrow-dot" />
-                <span className="ah-eyebrow-text">Dashboard</span>
+                <span className="ah-eyebrow-text">{isHeadAdmin ? "Platform Operations" : "Dashboard"}</span>
               </div>
-              <h1 className="ah-title">Admin Portal</h1>
-              <p className="ah-subtitle">Manage your events and operations</p>
+              <h1 className="ah-title">{isHeadAdmin ? "Head Admin Console" : "Admin Portal"}</h1>
+              <p className="ah-subtitle">{isHeadAdmin ? "Platform-wide management & analytics across institutions" : "Manage your events and operations"}</p>
             </header>
 
             {/* ── STAT CARDS ── */}
@@ -1601,7 +1707,7 @@ function AdminConsole() {
                   <h3 className="ah-sidebar-title">Quick Links</h3>
                   <div className="ah-quick-links">
                     {quickLinks.map((link, i) => (
-                      <div key={i} className="ah-quick-link" onClick={() => navigate(link.path)}>
+                      <div key={i} className="ah-quick-link" onClick={() => link.onLink ? link.onLink() : navigate(link.path)}>
                         <div className="ah-quick-link-left">
                           <link.icon className="ah-quick-link-icon" />
                           <span className="ah-quick-link-label">{link.label}</span>
@@ -1613,18 +1719,24 @@ function AdminConsole() {
                 </div>
               </aside>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
 
-            {activeTab === 'events' && (
-        <div className="admin-users-section">
-          <div className="admin-search-container">
-              <h2 className="admin-title" style={{fontSize: '20px'}}>Global Event Registry</h2>
+        {activeTab === 'events' && (
+          <div className="admin-users-section">
+            <header className="ah-header" style={{ marginBottom: '24px' }}>
+              <div className="ah-eyebrow">
+                <div className="ah-eyebrow-dot" />
+                <span className="ah-eyebrow-text">Platform Operations</span>
+              </div>
+              <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Global Event Registry</h1>
+              <p className="ah-subtitle" style={{ fontSize: '16px' }}>Monitor and oversee all events across colleges and hosts.</p>
+            </header>
+            <div className="admin-search-container">
               <button className="refresh-btn" onClick={fetchAllEvents} disabled={fetchingEvents}>
                 {fetchingEvents ? "..." : "↺ Refresh"}
               </button>
-          </div>
+            </div>
 
           <div className="institutes-table-wrapper">
             <table className="admin-table">
@@ -1683,8 +1795,15 @@ function AdminConsole() {
 
       {activeTab === 'audit' && (
         <div className="admin-users-section">
+          <header className="ah-header" style={{ marginBottom: '24px' }}>
+            <div className="ah-eyebrow">
+              <div className="ah-eyebrow-dot" />
+              <span className="ah-eyebrow-text">Platform Security</span>
+            </div>
+            <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Master Audit Ledger</h1>
+            <p className="ah-subtitle" style={{ fontSize: '16px' }}>Track and review all security and administrative activity across the institution.</p>
+          </header>
           <div className="admin-search-container">
-              <h2 className="admin-title" style={{fontSize: '20px'}}>Master Audit Ledger</h2>
               <button className="refresh-btn" onClick={fetchAuditLogs} disabled={fetchingAudit}>
                 {fetchingAudit ? "..." : "↺ Refresh"}
               </button>
@@ -1790,6 +1909,32 @@ function AdminConsole() {
 
         return (
         <div className="admin-users-section">
+          <header className="ah-header" style={{ marginBottom: '24px' }}>
+            <div className="ah-eyebrow">
+              <div className="ah-eyebrow-dot" />
+              <span className="ah-eyebrow-text">Platform Operations</span>
+            </div>
+            <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Institutional Registry</h1>
+            <p className="ah-subtitle" style={{ fontSize: '16px' }}>Manage registered colleges, universities, and user accounts.</p>
+          </header>
+
+          <div className="registry-pill-toggle" style={{ marginBottom: '24px' }}>
+            <button
+              type="button"
+              className="registry-pill-btn"
+              onClick={() => handleTabClick('institutes')}
+            >
+              Colleges & Institutes
+            </button>
+            <button
+              type="button"
+              className="registry-pill-btn active"
+              onClick={() => handleTabClick('users')}
+            >
+              User Registry
+            </button>
+          </div>
+
           <div className="users-toolbar-glass">
             <div className="users-search-box">
               <span className="search-icon" style={{ cursor: 'pointer' }} onClick={triggerServerSearch} title="Click to search server">🔍</span>
@@ -1853,10 +1998,10 @@ function AdminConsole() {
             </button>
           </div>
 
-          <div style={{display: 'flex', gap: '15px', alignItems: 'center', marginBottom: '20px'}}>
-              <div className="role-badge admin" style={{background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#888'}}>
-                {displayUsers.length} Identities
-              </div>
+          <div className="users-count-row">
+            <span className="users-count-pill">
+              <strong>{displayUsers.length}</strong> Registered Identities
+            </span>
           </div>
 
           {error && <div className="admin-error">{error}</div>}
@@ -1867,11 +2012,11 @@ function AdminConsole() {
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Identity</th>
-                  <th>Contact</th>
-                  <th>Institute</th>
-                  <th>Role</th>
-                  <th>Actions</th>
+                  <th style={{ width: '32%' }}>Identity</th>
+                  <th style={{ width: '18%' }}>Contact</th>
+                  <th style={{ width: '22%' }}>Institute</th>
+                  <th style={{ width: '14%' }}>Role</th>
+                  <th style={{ width: '14%', textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -1881,7 +2026,10 @@ function AdminConsole() {
                       <tr className={expandedUserId === u.id ? "active-row" : ""}>
                         <td>
                           <div className="user-cell">
-                            <img src={u.google_picture || u.picture || "https://ui-avatars.com/api/?name=User"} alt="" />
+                            <img 
+                              src={u.google_picture || u.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "User")}&background=8B5A2B&color=fff&bold=true`} 
+                              alt={u.name || "User"} 
+                            />
                             <div>
                               <div className="u-name">{u.name || "Unnamed"}</div>
                               <div className="u-email">{u.email}</div>
@@ -1889,11 +2037,12 @@ function AdminConsole() {
                           </div>
                         </td>
                         <td className="truncate-cell">{u.phone || "No Phone"}</td>
-                        <td className="truncate-cell">{u.institute || "N/A"}</td>
+                        <td className="truncate-cell" title={u.institute || "N/A"}>{u.institute || "N/A"}</td>
                         <td>
-                          <span className={`role-badge ${u.role?.toLowerCase()}`}>
-                            {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
-                             u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
+                          <span className={`role-badge ${(u.role || 'student').toLowerCase()}`}>
+                            {(u.role || '').toLowerCase() === 'master' || (u.role || '').toLowerCase() === 'headadmin' ? 'Grand Master' : 
+                             (u.role || '').toLowerCase() === 'superadmin' ? 'Super Admin' :
+                             (u.role || '').toLowerCase() === 'admin' ? 'Admin' : 'Student'}
                           </span>
                         </td>
                         <td>
@@ -2110,28 +2259,36 @@ function AdminConsole() {
                                   </div>
                                 ) : (
                                   <div className="view-mode-actions">
-                                    <button className="master-edit-btn" onClick={() => setEditingUserId(u.id)}>Master Edit Mode</button>
-                                    <button 
-                                      className={`admin-action-btn ${u.role === 'admin' ? 'demote' : 'promote'}`}
-                                      onClick={() => toggleRole(u)}
-                                      disabled={loading || u.role === 'master'}
-                                    >
-                                      {u.role === 'master' ? 'Locked' : u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
-                                    </button>
-                                    <button 
-                                      className={`admin-action-btn ban ${u.banned ? 'unban' : ''}`}
-                                      onClick={() => handleBanUser(u)}
-                                      disabled={loading || u.role === 'master'}
-                                    >
-                                      {u.banned ? 'Unban User' : 'Ban Identity'}
-                                    </button>
-                                    <button 
-                                      className="admin-action-btn delete"
-                                      onClick={() => handleDeleteUser(u)}
-                                      disabled={loading || u.role === 'master' || u.role === 'admin'}
-                                    >
-                                      Purge Identity
-                                    </button>
+                                    {isHeadAdmin ? (
+                                      <>
+                                        <button className="master-edit-btn" onClick={() => setEditingUserId(u.id)}>Master Edit Mode</button>
+                                        <button 
+                                          className={`admin-action-btn ${u.role === 'admin' ? 'demote' : 'promote'}`}
+                                          onClick={() => toggleRole(u)}
+                                          disabled={loading || u.role === 'master' || u.role === 'headadmin'}
+                                        >
+                                          {u.role === 'master' || u.role === 'headadmin' ? 'Locked' : u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
+                                        </button>
+                                        <button 
+                                          className={`admin-action-btn ban ${u.banned ? 'unban' : ''}`}
+                                          onClick={() => handleBanUser(u)}
+                                          disabled={loading || u.role === 'master' || u.role === 'headadmin'}
+                                        >
+                                          {u.banned ? 'Unban User' : 'Ban Identity'}
+                                        </button>
+                                        <button 
+                                          className="admin-action-btn delete"
+                                          onClick={() => handleDeleteUser(u)}
+                                          disabled={loading || u.role === 'master' || u.role === 'headadmin' || u.role === 'admin'}
+                                        >
+                                          Purge Identity
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <span style={{ fontSize: '12px', color: 'rgba(26,26,26,0.5)', padding: '6px 12px' }}>
+                                        Role modifications restricted to Head Admin
+                                      </span>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -2173,9 +2330,10 @@ function AdminConsole() {
                         <div className="ugc-info">
                           <h4 className="ugc-name">{u.name || "Unnamed User"}</h4>
                           <span className="ugc-email">{u.email}</span>
-                          <span className={`role-badge ${u.role?.toLowerCase()}`} style={{marginTop: '4px'}}>
-                            {u.role?.toLowerCase() === 'master' ? 'Grand Master' : 
-                             u.role?.toLowerCase() === 'admin' ? 'Admin' : 'Student'}
+                          <span className={`role-badge ${(u.role || 'student').toLowerCase()}`} style={{marginTop: '4px'}}>
+                            {(u.role || '').toLowerCase() === 'master' || (u.role || '').toLowerCase() === 'headadmin' ? 'Grand Master' : 
+                             (u.role || '').toLowerCase() === 'superadmin' ? 'Super Admin' :
+                             (u.role || '').toLowerCase() === 'admin' ? 'Admin' : 'Student'}
                           </span>
                         </div>
                       </div>
@@ -2209,20 +2367,24 @@ function AdminConsole() {
                         }} title="Edit Profile">
                           ✏️
                         </button>
-                        <button 
-                          className="ugc-btn promote" 
-                          onClick={() => toggleRole(u)} 
-                          disabled={loading || u.role === 'master'} 
-                          title="Toggle Admin"
-                        >
-                          {u.role === 'admin' ? '🔽' : '⬆️'}
-                        </button>
-                        <button className="ugc-btn ban" title="Suspend/Flag">
-                          🚩
-                        </button>
-                        <button className="ugc-btn delete" title="Delete User">
-                          🗑️
-                        </button>
+                        {isHeadAdmin && (
+                          <>
+                            <button 
+                              className="ugc-btn promote" 
+                              onClick={() => toggleRole(u)} 
+                              disabled={loading || u.role === 'master' || u.role === 'headadmin'} 
+                              title="Toggle Admin"
+                            >
+                              {u.role === 'admin' ? '🔽' : '⬆️'}
+                            </button>
+                            <button className="ugc-btn ban" onClick={() => handleBanUser(u)} disabled={loading || u.role === 'master' || u.role === 'headadmin'} title="Suspend/Flag">
+                              🚩
+                            </button>
+                            <button className="ugc-btn delete" onClick={() => handleDeleteUser(u)} disabled={loading || u.role === 'master' || u.role === 'headadmin' || u.role === 'admin'} title="Delete User">
+                              🗑️
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))
@@ -2239,6 +2401,32 @@ function AdminConsole() {
 
       {activeTab === 'institutes' && (
         <div className="admin-institutes-section">
+          <header className="ah-header" style={{ marginBottom: '24px' }}>
+            <div className="ah-eyebrow">
+              <div className="ah-eyebrow-dot" />
+              <span className="ah-eyebrow-text">Platform Operations</span>
+            </div>
+            <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Institutional Registry</h1>
+            <p className="ah-subtitle" style={{ fontSize: '16px' }}>Manage registered colleges, universities, and partner institutions.</p>
+          </header>
+
+          <div className="registry-pill-toggle" style={{ marginBottom: '24px' }}>
+            <button
+              type="button"
+              className="registry-pill-btn active"
+              onClick={() => handleTabClick('institutes')}
+            >
+              Colleges & Institutes
+            </button>
+            <button
+              type="button"
+              className="registry-pill-btn"
+              onClick={() => handleTabClick('users')}
+            >
+              User Registry
+            </button>
+          </div>
+
           <div className="section-header">
             <h2 className="section-title">Institute Registry</h2>
             <div className="section-actions">
@@ -2624,6 +2812,17 @@ function AdminConsole() {
           </div>
         </div>
       )}
+
+      {activeTab === 'transactions' && (
+        <TransactionCenter embedded={true} />
+      )}
+
+      {activeTab === 'hub' && (
+        <Hub embedded={true} />
+      )}
+
+      </div>
+
       {showAdminModal && createPortal(
         <div className="admin-modal-overlay">
           <div className="admin-modal">

@@ -16,9 +16,11 @@ const RoleGuard = ({ children, allowedRoles }) => {
           const userDoc = await getDoc(doc(db, "users", user.uid));
           if (userDoc.exists()) {
             const data = userDoc.data();
-            const role = data.role?.toLowerCase() || 'user';
+            const rawRole = data.role?.toLowerCase() || 'user';
+            const role = rawRole === 'master' ? 'headadmin' : rawRole;
+            const normalizedRequired = requiredRoles.map(r => r === 'master' ? 'headadmin' : r);
 
-            if (requiredRoles.length === 0 || requiredRoles.includes(role)) {
+            if (requiredRoles.length === 0 || normalizedRequired.includes(role)) {
               setAuthorized(true);
               return;
             } else if (location.pathname.startsWith('/host/')) {
@@ -71,10 +73,11 @@ const RoleGuard = ({ children, allowedRoles }) => {
             }
             setAuthorized(false);
           } else {
-            // 🛡️ FALLBACK: If doc is missing, check for hardcoded Master promotion
+            // 🛡️ FALLBACK: If doc is missing, check for hardcoded Master / Head Admin promotion
             if (user.email === 'mrpk@ieee.org' || user.email.endsWith('@ieee.org')) {
-                const role = 'master';
-                if (requiredRoles.length === 0 || requiredRoles.includes(role)) {
+                const role = 'headadmin';
+                const normalizedRequired = requiredRoles.map(r => r === 'master' ? 'headadmin' : r);
+                if (requiredRoles.length === 0 || normalizedRequired.includes(role)) {
                     setAuthorized(true);
                     return;
                 }
@@ -103,6 +106,22 @@ const RoleGuard = ({ children, allowedRoles }) => {
   }
 
   if (!authorized) {
+    if (!auth.currentUser && !localStorage.getItem('user')) {
+      return <Navigate to="/login" replace state={{ from: location }} />;
+    }
+    try {
+      const localUser = JSON.parse(localStorage.getItem('user') || '{}');
+      const role = (localUser?.role || '').toLowerCase();
+      if (role === 'headadmin' || role === 'master') {
+        return <Navigate to="/headadmin" replace />;
+      }
+      if (role === 'superadmin') {
+        return <Navigate to="/superadmin" replace />;
+      }
+      if (role === 'admin') {
+        return <Navigate to="/admin" replace />;
+      }
+    } catch (_) {}
     return <Navigate to="/" replace state={{ from: location }} />;
   }
 

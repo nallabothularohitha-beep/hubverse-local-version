@@ -15,7 +15,7 @@ const getCallerContext = async (auth) => {
   const role = (data.role || "").toUpperCase();
   const instituteId = data.institute || data.institute_name || data.university || "VNRVJIET";
 
-  if (role !== "MASTER" && role !== "SUPERADMIN" && role !== "ADMIN" && role !== "HOST") {
+  if (role !== "MASTER" && role !== "HEADADMIN" && role !== "SUPERADMIN" && role !== "ADMIN" && role !== "HOST") {
     throw new HttpsError("permission-denied", "Unauthorized access.");
   }
 
@@ -27,11 +27,11 @@ const getCallerContext = async (auth) => {
  */
 exports.createTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can create timetables.");
   }
 
-  const { department, academicYear, semester, year, section, effectiveFrom, effectiveTo } = request.data;
+  const { department, academicYear, semester, year, section, effectiveFrom, effectiveTo } = request.data || {};
   if (!department || !academicYear || !semester || !year || !section) {
     throw new HttpsError("invalid-argument", "Department, Academic Year, Semester, Year, and Section are required.");
   }
@@ -85,11 +85,11 @@ exports.createTimetable = onCall({ cors: true }, async (request) => {
  */
 exports.updateTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can update timetables.");
   }
 
-  const { timetableId, status, effectiveFrom, effectiveTo } = request.data;
+  const { timetableId, status, effectiveFrom, effectiveTo } = request.data || {};
   if (!timetableId) throw new HttpsError("invalid-argument", "Timetable ID required.");
 
   const docRef = db.collection("timetables").doc(timetableId);
@@ -128,11 +128,11 @@ exports.updateTimetable = onCall({ cors: true }, async (request) => {
  */
 exports.updateScheduleSlot = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can edit slots.");
   }
 
-  const { timetableId, day, slotNumber, startTime, endTime, subjectId, facultyId, type, remarks } = request.data;
+  const { timetableId, day, slotNumber, startTime, endTime, subjectId, facultyId, type, remarks } = request.data || {};
   if (!timetableId || !day || !slotNumber || !subjectId) {
     throw new HttpsError("invalid-argument", "Timetable ID, Day, Slot Number, and Subject are required.");
   }
@@ -198,11 +198,12 @@ exports.updateScheduleSlot = onCall({ cors: true }, async (request) => {
  */
 exports.deleteTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can archive timetables.");
   }
 
-  const { timetableId } = request.data;
+  const { timetableId } = request.data || {};
+  if (!timetableId) throw new HttpsError("invalid-argument", "Timetable ID required.");
   const docRef = db.collection("timetables").doc(timetableId);
   const doc = await docRef.get();
   if (!doc.exists) throw new HttpsError("not-found", "Timetable not found.");
@@ -225,16 +226,20 @@ exports.deleteTimetable = onCall({ cors: true }, async (request) => {
   return { success: true };
 });
 
+// Canonical alias for archiveTimetable (ensures backward compatibility and Cloud Function export)
+exports.archiveTimetable = exports.deleteTimetable;
+
 /**
  * 5. Publish Timetable
  */
 exports.publishTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can publish timetables.");
   }
 
-  const { timetableId } = request.data;
+  const { timetableId } = request.data || {};
+  if (!timetableId) throw new HttpsError("invalid-argument", "Timetable ID required.");
   const docRef = db.collection("timetables").doc(timetableId);
   await docRef.update({
     status: "published",
@@ -259,11 +264,12 @@ exports.publishTimetable = onCall({ cors: true }, async (request) => {
  */
 exports.duplicateTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Super Admin can duplicate timetables.");
   }
 
-  const { sourceTimetableId, targetSection, targetAcademicYear } = request.data;
+  const { sourceTimetableId, targetSection, targetAcademicYear } = request.data || {};
+  if (!sourceTimetableId) throw new HttpsError("invalid-argument", "Source Timetable ID required.");
   const sourceRef = db.collection("timetables").doc(sourceTimetableId);
   const sourceDoc = await sourceRef.get();
   if (!sourceDoc.exists) throw new HttpsError("not-found", "Source timetable not found.");
@@ -319,7 +325,8 @@ exports.listTimetables = onCall({ cors: true }, async (request) => {
 exports.getTimetable = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
 
-  const { timetableId } = request.data;
+  const { timetableId } = request.data || {};
+  if (!timetableId) throw new HttpsError("invalid-argument", "Timetable ID required.");
   const docRef = db.collection("timetables").doc(timetableId);
   const doc = await docRef.get();
   if (!doc.exists) throw new HttpsError("not-found", "Timetable not found.");
@@ -350,7 +357,8 @@ exports.getTimetable = onCall({ cors: true }, async (request) => {
  * 9. Helper API: getFacultyByClass (Exposed for Event Notifications)
  */
 exports.getFacultyByClass = onCall({ cors: true }, async (request) => {
-  const { department, year, semester, section, academicYear, instituteId } = request.data;
+  if (!request.auth) throw new HttpsError("unauthenticated", "Authentication required.");
+  const { department, year, semester, section, academicYear, instituteId } = request.data || {};
   if (!department || !year || !section) {
     throw new HttpsError("invalid-argument", "Department, Year, and Section required.");
   }
@@ -405,11 +413,11 @@ exports.getAcademicConfig = onCall({ cors: true }, async (request) => {
  */
 exports.updateAcademicConfig = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
     throw new HttpsError("permission-denied", "Only Head Admin can update academic config.");
   }
 
-  const { year1Start, year2Start, hodEmail } = request.data;
+  const { year1Start, year2Start, hodEmail } = request.data || {};
   
   const payload = { updatedAt: admin.firestore.FieldValue.serverTimestamp() };
   if (year1Start) payload.year1Start = year1Start;

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { db, auth, functions } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import { httpsCallable } from "firebase/functions";
@@ -73,6 +73,7 @@ const NavIcon = ({ size = 22, className, style, children }) => (
 const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
 const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // ── HELPERS ──────────────────────────────────────────────────────────
 const timeAgo = (timestamp) => {
@@ -110,18 +111,55 @@ function SuperAdminConsole() {
   const [fetchingInst, setFetchingInst] = useState(false);
   const [instSearch, setInstSearch] = useState("");
   const [newInst, setNewInst] = useState({ name: "", code: "", short: "", type: "JNTUH" });
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingData, setEditingData] = useState([]); // [{code, name}, ...]
-  const [activeTab, setActiveTab] = useState("pulse"); // pulse, users, institutes, rules, analytics
-  const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const getSuperAdminTabFromPath = (pathname) => {
+    if (pathname.startsWith('/superadmin/academic')) return { tab: 'academic', group: 'academic' };
+    if (pathname.startsWith('/superadmin/events')) return { tab: 'events', group: 'events' };
+    if (pathname.startsWith('/superadmin/approvals')) return { tab: 'approvals', group: 'events' };
+    if (pathname.startsWith('/superadmin/transactions')) return { tab: 'transactions', group: 'events' };
+    if (pathname.startsWith('/superadmin/users')) return { tab: 'users', group: 'users' };
+    if (pathname.startsWith('/superadmin/admins')) return { tab: 'admins', group: 'users' };
+    if (pathname.startsWith('/superadmin/analytics')) return { tab: 'analytics', group: 'analytics' };
+    if (pathname.startsWith('/superadmin/audit')) return { tab: 'audit', group: 'analytics' };
+    if (pathname.startsWith('/superadmin/feedback')) return { tab: 'feedback', group: 'feedback' };
+    return { tab: 'pulse', group: 'dashboard' };
+  };
+
+  const [activeTab, setActiveTab] = useState(() => {
+    return getSuperAdminTabFromPath(window.location.pathname).tab;
+  });
+  const [activeGroup, setActiveGroup] = useState(() => {
+    return getSuperAdminTabFromPath(window.location.pathname).group;
+  });
 
   useEffect(() => {
-    if (['pulse'].includes(activeTab)) setActiveGroup('dashboard');
-    else if (['events', 'approvals', 'transactions'].includes(activeTab)) setActiveGroup('events');
-    else if (['academic'].includes(activeTab)) setActiveGroup('academic');
-    else if (['users', 'admins'].includes(activeTab)) setActiveGroup('users');
-    else if (['analytics', 'audit'].includes(activeTab)) setActiveGroup('analytics');
-  }, [activeTab]);
+    const { tab, group } = getSuperAdminTabFromPath(location.pathname);
+    setActiveTab(tab);
+    setActiveGroup(group);
+  }, [location.pathname]);
+
+  const handleNav = (tab, group) => {
+    setActiveTab(tab);
+    setActiveGroup(group);
+    const pathMap = {
+      pulse: '/superadmin',
+      events: '/superadmin/events',
+      approvals: '/superadmin/approvals',
+      transactions: '/superadmin/transactions',
+      academic: '/superadmin/academic',
+      users: '/superadmin/users',
+      admins: '/superadmin/admins',
+      analytics: '/superadmin/analytics',
+      audit: '/superadmin/audit',
+      feedback: '/superadmin/feedback'
+    };
+    const target = pathMap[tab] || '/superadmin';
+    if (location.pathname !== target) {
+      navigate(target);
+    }
+  };
   const [users, setUsers] = useState([]);
   const [admins, setAdmins] = useState([]);
   const [fetchingUsers, setFetchingUsers] = useState(false);
@@ -159,7 +197,6 @@ function SuperAdminConsole() {
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
-  const navigate = useNavigate();
   const localUser = JSON.parse(localStorage.getItem("user") || "{}");
 
   const isMyAdminActivity = useCallback((item) => {
@@ -1457,15 +1494,6 @@ function SuperAdminConsole() {
     }
   }, [activeTab]);
 
-  useEffect(() => {
-    if (showAddForm) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
-    return () => { document.body.style.overflow = 'unset'; };
-  }, [showAddForm]);
-
   // ── QR SCANNER STATE ──
   const [showQRScanner, setShowQRScanner] = React.useState(false);
   const [qrStatus, setQrStatus]           = React.useState('');
@@ -1473,6 +1501,16 @@ function SuperAdminConsole() {
   const canvasRef  = React.useRef(null);
   const streamRef  = React.useRef(null);
   const rafRef     = React.useRef(null);
+
+  useEffect(() => {
+    const isModalOpen = Boolean(showCreateModal || showAdminModal || showMyActivityModal || showAllActivityModal || showQRScanner);
+    if (isModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => { document.body.style.overflow = 'unset'; };
+  }, [showCreateModal, showAdminModal, showMyActivityModal, showAllActivityModal, showQRScanner]);
 
   const stopQRScanner = React.useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -1556,17 +1594,17 @@ function SuperAdminConsole() {
     <div className="topnav-layout">
       {/* ════════ LEVEL 1 TOP NAVIGATION BAR ════════ */}
       <header className="topnav-level1">
-        <div className="topnav-brand" onClick={() => { setActiveGroup('dashboard'); setActiveTab('pulse'); }}>
+        <div className="topnav-brand" onClick={() => handleNav('pulse', 'dashboard')}>
           <img src={HubverseLogo} alt="Hubverse" className="topnav-brand-logo" />
           <span className="topnav-brand-wordmark">HUBVERSE</span>
         </div>
 
         {/* Primary Group Tabs */}
         <nav className="topnav-primary-menu">
-          <button className={`topnav-primary-item ${activeGroup === 'dashboard' ? 'active' : ''}`} onClick={() => { setActiveGroup('dashboard'); setActiveTab('pulse'); }}>Dashboard</button>
-          <button className={`topnav-primary-item ${activeGroup === 'events' ? 'active' : ''}`} onClick={() => { setActiveGroup('events'); setActiveTab('events'); }}>Events</button>
-          <button className={`topnav-primary-item ${activeGroup === 'academic' ? 'active' : ''}`} onClick={() => { setActiveGroup('academic'); setActiveTab('academic'); }}>Academic</button>
-          <button className={`topnav-primary-item ${activeGroup === 'users' ? 'active' : ''}`} onClick={() => { setActiveGroup('users'); setActiveTab('users'); }}>Users</button>
+          <button className={`topnav-primary-item ${activeGroup === 'dashboard' ? 'active' : ''}`} onClick={() => handleNav('pulse', 'dashboard')}>Dashboard</button>
+          <button className={`topnav-primary-item ${activeGroup === 'events' ? 'active' : ''}`} onClick={() => handleNav('events', 'events')}>Events</button>
+          <button className={`topnav-primary-item ${activeGroup === 'academic' ? 'active' : ''}`} onClick={() => handleNav('academic', 'academic')}>Academic</button>
+          <button className={`topnav-primary-item ${activeGroup === 'users' ? 'active' : ''}`} onClick={() => handleNav('users', 'users')}>Users</button>
         </nav>
 
         {/* Top Right Actions */}
@@ -1596,15 +1634,15 @@ function SuperAdminConsole() {
                   <QrCode size={18} strokeWidth={2} />
                   <span>Scan QR Checkin</span>
                 </div>
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('users'); setActiveTab('users'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); handleNav('users', 'users'); }}>
                   <Users size={18} strokeWidth={2} />
                   <span>Manage Users</span>
                 </div>
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('events'); setActiveTab('transactions'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); handleNav('transactions', 'events'); }}>
                   <Receipt size={18} strokeWidth={2} />
                   <span>Transactions</span>
                 </div>
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); setActiveGroup('academic'); setActiveTab('academic'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); handleNav('academic', 'academic'); }}>
                   <CalendarClock size={18} strokeWidth={2} />
                   <span>Time Table</span>
                 </div>
@@ -1659,18 +1697,25 @@ function SuperAdminConsole() {
             <button
               type="button"
               className="ah-nav-icon-btn"
-              aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+              aria-label="Super Admin Profile"
+              title="My Profile"
+              onClick={() => navigate('/profile', { state: { from: '/superadmin' } })}
             >
               <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
             </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
+          </div>
+
+          {/* Logout */}
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn"
+              aria-label="Log Out"
+              title="Log Out"
+              onClick={handleLogout}
+            >
+              <NavLogoutIcon className="ah-nav-icon" />
+            </button>
           </div>
         </div>
       </header>
@@ -1678,9 +1723,9 @@ function SuperAdminConsole() {
       {/* ════════ LEVEL 2 SECONDARY SUB-NAVIGATION BAR ════════ */}
       {activeGroup === 'events' && (
         <div className="topnav-level2">
-          <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => setActiveTab('events')}>Host Operations</button>
-          <button className={`topnav-sub-item ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => setActiveTab('approvals')}>Sub-Event Approvals</button>
-          <button className={`topnav-sub-item ${activeTab === 'transactions' ? 'active' : ''}`} onClick={() => setActiveTab('transactions')}>Transactions</button>
+          <button className={`topnav-sub-item ${activeTab === 'events' ? 'active' : ''}`} onClick={() => handleNav('events', 'events')}>Host Operations</button>
+          <button className={`topnav-sub-item ${activeTab === 'approvals' ? 'active' : ''}`} onClick={() => handleNav('approvals', 'events')}>Sub-Event Approvals</button>
+          <button className={`topnav-sub-item ${activeTab === 'transactions' ? 'active' : ''}`} onClick={() => handleNav('transactions', 'events')}>Transactions</button>
         </div>
       )}
 
@@ -2872,8 +2917,8 @@ function SuperAdminConsole() {
 
             <div className="um-tabs-row">
               <div className="um-tabs-container">
-                <button className={`um-tab ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>User Registry</button>
-                <button className={`um-tab ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => setActiveTab('admins')}>Host Accounts</button>
+                <button className={`um-tab ${activeTab === 'users' ? 'active' : ''}`} onClick={() => handleNav('users', 'users')}>User Registry</button>
+                <button className={`um-tab ${activeTab === 'admins' ? 'active' : ''}`} onClick={() => handleNav('admins', 'users')}>Host Accounts</button>
               </div>
               <button type="button" className="um-add-user-btn" onClick={() => setShowCreateModal(true)}>
                 <Plus size={16} strokeWidth={2.5} /> Add User

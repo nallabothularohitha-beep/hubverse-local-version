@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { auth, googleProvider, db } from "../../config/firebase";
-import { signInWithPopup } from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "firebase/auth";
 import { doc, updateDoc, serverTimestamp, getDoc, setDoc } from "firebase/firestore";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
@@ -90,6 +90,7 @@ const Login = () => {
   const [origin, setOrigin]   = useState({ x: "50%", y: "50%" });
   const btnRef                = useRef(null);
   const googleBtnRef          = useRef(null);
+  const authProcessingRef     = useRef(false);
 
   /* OTP State */
   const [step, setStep]       = useState("login"); // login | otp
@@ -111,11 +112,48 @@ const Login = () => {
     if (savedEmail) { setEmail(savedEmail); setRemember(true); }
   }, []);
 
+  /* ── Auth State Observer (Catches popup, redirect, or emulator persistence) ── */
+  useEffect(() => {
+    let isMounted = true;
+
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser && isMounted && !authProcessingRef.current) {
+        authProcessingRef.current = true;
+        setLoading(true);
+        try {
+          await processLoggedInUser(firebaseUser, googleBtnRef);
+        } catch (err) {
+          console.error("Auth processing error:", err);
+          authProcessingRef.current = false;
+        } finally {
+          if (isMounted) setLoading(false);
+        }
+      }
+    });
+
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result?.user && isMounted && !authProcessingRef.current) {
+          authProcessingRef.current = true;
+          setLoading(true);
+          await processLoggedInUser(result.user, googleBtnRef);
+        }
+      })
+      .catch((err) => {
+        console.warn("Auth Redirect Check:", err);
+      });
+
+    return () => {
+      isMounted = false;
+      unsub();
+    };
+  }, []);
+
   const togglePassword = () => setShowPassword(prev => !prev);
 
   /* ── Ripple helper ──────────────────────────────────────── */
   const fireRipple = (ref, navigateFn) => {
-    const rect = ref.current?.getBoundingClientRect();
+    const rect = ref?.current?.getBoundingClientRect();
     if (rect) {
       setOrigin({
         x: rect.left + rect.width  / 2,
@@ -127,71 +165,84 @@ const Login = () => {
     setTimeout(() => setRipple(false), 900);
   };
 
+  /* ── User Post-Auth Processor ────────────────────────────── */
+  const processLoggedInUser = async (user, targetBtnRef = googleBtnRef) => {
+    const idToken = await user.getIdToken();
+
+    // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
+    const userRef = doc(db, "users", user.uid);
+    const userSnap = await getDoc(userRef);
+    let profileData = userSnap.exists() ? userSnap.data() : null;
+
+    if (!profileData) {
+      profileData = {
+        uid: user.uid,
+        email: user.email,
+        name: user.displayName || user.email.split('@')[0],
+        picture: user.photoURL || "",
+        role: "USER",
+        setup_completed: false,
+        profile_migrated: false,
+        created_at: serverTimestamp()
+      };
+      await setDoc(userRef, profileData);
+    }
+
+    const finalRole = profileData.role || "USER";
+
+    const userData = {
+      id: user.uid, 
+      uid: user.uid,
+      name: profileData.name || user.displayName,
+      email: user.email,
+      picture: profileData.picture || user.photoURL,
+      role: finalRole,
+    };
+
+    // 🕒 CONSOLIDATED UPDATE: Sync stats in the background (non-blocking for speed)
+    updateDoc(doc(db, "users", user.uid), {
+      last_login: serverTimestamp(),
+      last_seen: serverTimestamp(),
+      last_platform: "Web"
+    }).catch(e => console.warn("Sync delay:", e));
+
+    localStorage.setItem("token", idToken);
+    localStorage.setItem("user", JSON.stringify(userData));
+
+    // 🚀 ROLE-BASED REDIRECTION (4 Canonical Roles)
+    const role = finalRole.toLowerCase();
+    let dest = '/';
+    if (role === 'headadmin' || role === 'master') {
+      dest = '/headadmin';
+    } else if (role === 'superadmin') {
+      dest = '/superadmin';
+    } else if (role === 'admin' || role === 'host') {
+      dest = '/admin';
+    } else if (redirectTo && redirectTo.startsWith('/') && redirectTo !== '/') {
+      dest = redirectTo;
+    }
+    
+    if (targetBtnRef?.current) {
+      fireRipple(targetBtnRef, () => navigate(dest));
+    } else {
+      navigate(dest);
+    }
+  };
+
   /* ── Google Sign-In ─────────────────────────────────────── */
   const handleFirebaseLogin = async () => {
     setLoading(true);
     try {
-      const result  = await signInWithPopup(auth, googleProvider);
-      const user    = result.user;
-      const idToken = await user.getIdToken();
-
-      // 🌐 ACTIVE ONLY FLOW: Directly fetch or initialize active cloud profile
-      const userRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userRef);
-      let profileData = userSnap.exists() ? userSnap.data() : null;
-
-      if (!profileData) {
-        profileData = {
-          uid: user.uid,
-          email: user.email,
-          name: user.displayName || user.email.split('@')[0],
-          picture: user.photoURL || "",
-          role: "USER",
-          setup_completed: false,
-          profile_migrated: false,
-          created_at: serverTimestamp()
-        };
-        await setDoc(userRef, profileData);
+      const result = await signInWithPopup(auth, googleProvider);
+      if (result?.user && !authProcessingRef.current) {
+        authProcessingRef.current = true;
+        await processLoggedInUser(result.user, googleBtnRef);
       }
-
-      const finalRole = profileData.role || "USER";
-
-      const userData = {
-        id: user.uid, 
-        uid: user.uid,
-        name: profileData.name || user.displayName,
-        email: user.email,
-        picture: profileData.picture || user.photoURL,
-        role: finalRole,
-      };
-
-      // 🕒 CONSOLIDATED UPDATE: Sync stats in the background (non-blocking for speed)
-      updateDoc(doc(db, "users", user.uid), {
-        last_login: serverTimestamp(),
-        last_seen: serverTimestamp(),
-        last_platform: "Web"
-      }).catch(e => console.warn("Sync delay:", e));
-
-      localStorage.setItem("token", idToken);
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      // 🚀 ROLE-BASED REDIRECTION
-      let dest = redirectTo && redirectTo.startsWith("/") ? redirectTo : "/";
-      if (!redirectTo) {
-        const role = finalRole.toLowerCase();
-        if (role === 'master' || role === 'admin') {
-          dest = '/god-mode';
-        } else if (role === 'superadmin') {
-          dest = '/superadmin';
-        } else if (role === 'host') {
-          dest = '/host/manage';
-        }
-      }
-      
-      fireRipple(googleBtnRef, () => navigate(dest));
     } catch (err) {
       console.error("Auth Error:", err);
-      alert(err.message || "Authentication failed");
+      if (err.code !== "auth/popup-closed-by-user" && err.code !== "auth/cancelled-popup-request") {
+        alert(err.message || "Authentication failed");
+      }
     } finally {
       setLoading(false);
     }
@@ -267,17 +318,17 @@ const Login = () => {
         localStorage.setItem("user", JSON.stringify(sessionData));
         if (remember) localStorage.setItem("rememberEmail", cleanEmail);
 
-        // 🚀 ROLE-BASED REDIRECTION
-        let dest = redirectTo && redirectTo.startsWith("/") ? redirectTo : "/";
-        if (!redirectTo) {
-          const role = finalRole.toLowerCase();
-          if (role === 'master' || role === 'admin') {
-            dest = '/god-mode';
-          } else if (role === 'superadmin') {
-            dest = '/superadmin';
-          } else if (role === 'host') {
-            dest = '/host/manage';
-          }
+        // 🚀 ROLE-BASED REDIRECTION (4 Canonical Roles)
+        const role = finalRole.toLowerCase();
+        let dest = '/';
+        if (role === 'headadmin' || role === 'master') {
+          dest = '/headadmin';
+        } else if (role === 'superadmin') {
+          dest = '/superadmin';
+        } else if (role === 'admin' || role === 'host') {
+          dest = '/admin';
+        } else if (redirectTo && redirectTo.startsWith('/') && redirectTo !== '/') {
+          dest = redirectTo;
         }
 
         fireRipple(btnRef, () => navigate(dest));
@@ -366,17 +417,17 @@ const Login = () => {
         if (remember) localStorage.setItem("rememberEmail", email);
         else          localStorage.removeItem("rememberEmail");
 
-        // 🚀 ROLE-BASED REDIRECTION
-        let dest = redirectTo && redirectTo.startsWith("/") ? redirectTo : "/";
-        if (!redirectTo) {
-          const roleLower = role.toLowerCase();
-          if (roleLower === 'master' || roleLower === 'admin') {
-            dest = '/god-mode';
-          } else if (roleLower === 'superadmin') {
-            dest = '/superadmin';
-          } else if (roleLower === 'host') {
-            dest = '/host/manage';
-          }
+        // 🚀 ROLE-BASED REDIRECTION (4 Canonical Roles)
+        const roleLower = (role || '').toLowerCase();
+        let dest = '/';
+        if (roleLower === 'headadmin' || roleLower === 'master') {
+          dest = '/headadmin';
+        } else if (roleLower === 'superadmin') {
+          dest = '/superadmin';
+        } else if (roleLower === 'admin' || roleLower === 'host') {
+          dest = '/admin';
+        } else if (redirectTo && redirectTo.startsWith('/') && redirectTo !== '/') {
+          dest = redirectTo;
         }
 
         fireRipple(btnRef, () => navigate(dest));
@@ -558,8 +609,6 @@ const Login = () => {
                     {loading ? "Connecting..." : "Continue with Google"}
                   </motion.button>
                 </motion.div>
-
-
 
                 {/* Switch */}
                 <motion.div className="switch" variants={itemVariants}>

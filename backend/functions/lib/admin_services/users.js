@@ -15,7 +15,7 @@ const getCallerContext = async (auth) => {
   const role = (data.role || "").toUpperCase();
   const instituteId = data.institute || data.institute_name || data.university || "VNRVJIET";
 
-  if (role !== "MASTER" && role !== "SUPERADMIN" && role !== "ADMIN" && role !== "HOST") {
+  if (role !== "MASTER" && role !== "HEADADMIN" && role !== "SUPERADMIN" && role !== "ADMIN" && role !== "HOST") {
     throw new HttpsError("permission-denied", "Unauthorized access.");
   }
 
@@ -30,7 +30,7 @@ exports.listUsers = onCall({ cors: true }, async (request) => {
   const isAdmin = await checkIsAdmin(request.auth.uid);
   if (!isAdmin) throw new HttpsError("permission-denied", "Unauthorized.");
 
-  const { limit = 50, startAfter = null, role = null } = request.data;
+  const { limit = 50, startAfter = null, role = null } = request.data || {};
   
   let query = db.collection("users").orderBy("created_at", "desc");
   
@@ -98,12 +98,12 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
   const callerData = callerDoc.data() || {};
   const callerRole = (callerData.role || "").toUpperCase();
   
-  // Only SUPERADMIN or MASTER can use this admin endpoint
-  if (callerRole !== "SUPERADMIN" && callerRole !== "MASTER") {
+  // Only SUPERADMIN, HEADADMIN, or MASTER can use this admin endpoint
+  if (callerRole !== "SUPERADMIN" && callerRole !== "MASTER" && callerRole !== "HEADADMIN") {
     throw new HttpsError("permission-denied", "Unauthorized access.");
   }
   
-  const { targetRole } = request.data; // Expected: "student" or "admin"
+  const { targetRole } = request.data || {}; // Expected: "student" or "admin"
   if (!targetRole) {
     throw new HttpsError("invalid-argument", "targetRole is required.");
   }
@@ -159,7 +159,7 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
   // Double check strict filtering out of Masters/SuperAdmins
   results = results.filter(u => {
     const r = (u.role || "").toUpperCase();
-    return r !== "SUPERADMIN" && r !== "MASTER";
+    return r !== "SUPERADMIN" && r !== "MASTER" && r !== "HEADADMIN";
   });
 
   return results;
@@ -175,11 +175,11 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
   const callerDoc = await db.collection('users').doc(request.auth.uid).get();
   const callerData = callerDoc.data() || {};
   const callerRole = (callerData.role || "").toUpperCase();
-  if (callerRole !== "MASTER" && callerRole !== "SUPERADMIN") {
-    throw new HttpsError("permission-denied", "Only Master/SuperAdmin can change roles.");
+  if (callerRole !== "MASTER" && callerRole !== "HEADADMIN" && callerRole !== "SUPERADMIN") {
+    throw new HttpsError("permission-denied", "Only Head Admin/Master/SuperAdmin can change roles.");
   }
 
-  const { uid, newRole } = request.data;
+  const { uid, newRole } = request.data || {};
   if (!uid || !newRole) throw new HttpsError("invalid-argument", "UID and newRole required.");
 
   const targetDoc = await db.collection("users").doc(uid).get();
@@ -208,8 +208,8 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
       throw new HttpsError("permission-denied", "Super Admins can only change roles of users within their own organization.");
     }
 
-    if (oldRole === "MASTER" || oldRole === "SUPERADMIN") {
-      throw new HttpsError("permission-denied", "Super Admins cannot modify MASTER or SUPERADMIN accounts.");
+    if (oldRole === "MASTER" || oldRole === "HEADADMIN" || oldRole === "SUPERADMIN") {
+      throw new HttpsError("permission-denied", "Super Admins cannot modify MASTER, HEADADMIN, or SUPERADMIN accounts.");
     }
   }
 
@@ -237,11 +237,11 @@ exports.updateUserRole = onCall({ cors: true }, async (request) => {
  */
 exports.createUserIdentity = onCall({ cors: true }, async (request) => {
   const ctx = await getCallerContext(request.auth);
-  if (ctx.role !== "MASTER" && ctx.role !== "SUPERADMIN") {
-    throw new HttpsError("permission-denied", "Only Super Admin can create identities manually.");
+  if (ctx.role !== "MASTER" && ctx.role !== "HEADADMIN" && ctx.role !== "SUPERADMIN") {
+    throw new HttpsError("permission-denied", "Only Super Admin or Head Admin can create identities manually.");
   }
 
-  const { name, email, phone, institute, role } = request.data;
+  const { name, email, phone, institute, role } = request.data || {};
   if (!name || !email) {
     throw new HttpsError("invalid-argument", "Name and email are required.");
   }

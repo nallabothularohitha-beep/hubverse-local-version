@@ -85,9 +85,24 @@ const ProfileHeader = ({ userData, setUserData }) => {
     }
   };
 
+  const role = (userData?.role || localStorage.getItem('userRole') || '').toLowerCase();
+  const isAdmin = ['admin', 'superadmin', 'headadmin', 'master', 'host'].includes(role);
+  const roleLabel = role === 'headadmin' || role === 'master' ? 'Head Admin' :
+                    role === 'superadmin' ? 'Super Admin' :
+                    role === 'admin' ? 'Admin' :
+                    role === 'host' ? 'Host' : '';
+
   const handleBack = () => {
     const from = location.state?.from;
-    navigate(from && from !== location.pathname ? from : "/");
+    if (from && from !== location.pathname) {
+      navigate(from);
+      return;
+    }
+    if (role === 'admin') navigate('/admin');
+    else if (role === 'superadmin') navigate('/superadmin');
+    else if (role === 'headadmin' || role === 'master') navigate('/headadmin');
+    else if (role === 'host') navigate('/host/manage');
+    else navigate('/');
   };
 
   return (
@@ -164,10 +179,29 @@ const ProfileHeader = ({ userData, setUserData }) => {
 
         {/* Name + designation — always next to avatar */}
         <div className="profile-info">
-          <h1>{userData?.name}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <h1>{userData?.name}</h1>
+            {isAdmin && roleLabel && (
+              <span style={{
+                background: 'linear-gradient(135deg, #8B5A2B, #69381D)',
+                color: '#fff',
+                fontSize: '11px',
+                fontWeight: '700',
+                letterSpacing: '1px',
+                textTransform: 'uppercase',
+                padding: '4px 10px',
+                borderRadius: '12px',
+                boxShadow: '0 2px 8px rgba(105, 56, 29, 0.3)'
+              }}>
+                {roleLabel}
+              </span>
+            )}
+          </div>
           <p className="designation">
-            {userData?.title}
-            {userData?.company ? ` at ${userData.company}` : ""}
+            {isAdmin 
+              ? `${roleLabel} • Event Administrator at ${userData?.university || "Hubverse"}` 
+              : `${userData?.title || "Member"}${userData?.company ? ` at ${userData.company}` : ""}`
+            }
           </p>
 
           <motion.button
