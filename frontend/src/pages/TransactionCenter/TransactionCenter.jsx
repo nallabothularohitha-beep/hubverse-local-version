@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import { useAuth } from "../../context/AuthContext";
@@ -33,14 +33,13 @@ const NavIcon = ({ size = 22, className, style, children }) => (
     {children}
   </svg>
 );
-const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
+const NavSearchIcon = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
+const NavBellIcon = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
-const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // ── Firestore collections ─────────────────────────────────────────────────────
 const REGISTRATIONS_COL = "registrations";
-const REFUNDS_COL       = "refunds";
+const REFUNDS_COL = "refunds";
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 const fmt = (n) =>
@@ -49,7 +48,7 @@ const fmt = (n) =>
 const fmtShort = (n) => {
   const v = Number(n || 0);
   if (v >= 10_00_000) return `₹${(v / 10_00_000).toFixed(1)}L`;
-  if (v >= 1_000)     return `₹${(v / 1_000).toFixed(1)}K`;
+  if (v >= 1_000) return `₹${(v / 1_000).toFixed(1)}K`;
   return `₹${v.toFixed(2)}`;
 };
 
@@ -66,17 +65,17 @@ const fmtTime = (ts) => {
 const fmtDateTime = (ts) => {
   if (!ts) return "—";
   const d = ts.seconds ? new Date(ts.seconds * 1000) : new Date(ts);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 const STATUS_META = {
-  Success:  { label: "Completed", color: "#1C6F00", bg: "rgba(28,111,0,0.09)",   dot: "#1C6F00" },
-  Pending:  { label: "Pending",   color: "#C97A00", bg: "rgba(201,122,0,0.09)",  dot: "#C97A00" },
-  Failed:   { label: "Failed",    color: "#C93030", bg: "rgba(201,48,48,0.09)",  dot: "#C93030" },
-  Refunded: { label: "Refunded",  color: "#6B7280", bg: "rgba(107,114,128,0.09)",dot: "#6B7280" },
-  Free:     { label: "Free",      color: "#8B5A2B", bg: "rgba(139,90,43,0.09)",  dot: "#8B5A2B" },
-  Expense:  { label: "Expense",   color: "#C93030", bg: "rgba(201,48,48,0.09)",  dot: "#C93030" },
+  Success: { label: "Completed", color: "#1C6F00", bg: "rgba(28,111,0,0.09)", dot: "#1C6F00" },
+  Pending: { label: "Pending", color: "#C97A00", bg: "rgba(201,122,0,0.09)", dot: "#C97A00" },
+  Failed: { label: "Failed", color: "#C93030", bg: "rgba(201,48,48,0.09)", dot: "#C93030" },
+  Refunded: { label: "Refunded", color: "#6B7280", bg: "rgba(107,114,128,0.09)", dot: "#6B7280" },
+  Free: { label: "Free", color: "#8B5A2B", bg: "rgba(139,90,43,0.09)", dot: "#8B5A2B" },
+  Expense: { label: "Expense", color: "#C93030", bg: "rgba(201,48,48,0.09)", dot: "#C93030" },
 };
 
 const PAYMENT_LABELS = {
@@ -116,49 +115,43 @@ const MethodBadge = ({ label }) => (
 //  MAIN COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
 export default function TransactionCenter({ embedded = false }) {
-  const navigate    = useNavigate();
+  const navigate = useNavigate();
   const currentUser = auth.currentUser;
   const { userData } = useAuth();
 
-  const role      = (userData?.role || localStorage.getItem('userRole') || "").toLowerCase();
-  const isHeadAdmin = role === "headadmin" || role === "master";
-  const homeRoute = isHeadAdmin ? "/headadmin" : role === "superadmin" ? "/superadmin" : "/admin";
-
-  // If Head Admin lands on /transactions directly, redirect into the persistent Head Admin shell
-  if (!embedded && isHeadAdmin) {
-    return <Navigate to="/headadmin/transactions" replace />;
-  }
+  const role = (userData?.role || "").toLowerCase();
+  const homeRoute = role === "master" ? "/master/console" : "/admin";
 
   // ── Nav state ──────────────────────────────────────────────────────────────
-  const [openMenu, setOpenMenu]   = useState(null);
+  const [openMenu, setOpenMenu] = useState(null);
   const [navSearch, setNavSearch] = useState("");
-  const navRef    = useRef(null);
+  const navRef = useRef(null);
   const filterRef = useRef(null);
 
   // ── Data ───────────────────────────────────────────────────────────────────
   const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading]           = useState(true);
-  const [error, setError]               = useState("");
-  const [success, setSuccess]           = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   // ── KPIs ───────────────────────────────────────────────────────────────────
   const [kpi, setKpi] = useState({
     totalRevenue: 0, totalExpenses: 0, netProfit: 0,
-    completedTx: 0,  pendingTx: 0,    failedTx: 0,
-    totalRefunds: 0, freeTx: 0,       avgOrderValue: 0,
+    completedTx: 0, pendingTx: 0, failedTx: 0,
+    totalRefunds: 0, freeTx: 0, avgOrderValue: 0,
   });
 
   // ── Filters ────────────────────────────────────────────────────────────────
-  const [searchTerm,    setSearchTerm]    = useState("");
-  const [statusFilter,  setStatusFilter]  = useState("ALL");
-  const [dateFilter,    setDateFilter]    = useState("ALL");
-  const [sortBy,        setSortBy]        = useState("date_desc");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState("ALL");
+  const [sortBy, setSortBy] = useState("date_desc");
   const [showFilterMenu, setShowFilterMenu] = useState(false);
 
   // ── Detail / Refund modal ──────────────────────────────────────────────────
-  const [selectedTx,       setSelectedTx]       = useState(null);
-  const [showRefundModal,  setShowRefundModal]  = useState(false);
-  const [refundReason,     setRefundReason]     = useState("");
+  const [selectedTx, setSelectedTx] = useState(null);
+  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
   const [processingRefund, setProcessingRefund] = useState(false);
 
   // ── Export ─────────────────────────────────────────────────────────────────
@@ -169,7 +162,7 @@ export default function TransactionCenter({ embedded = false }) {
   // ── Outside click handlers & Body Scroll Lock ──────────────────────────────
   useEffect(() => {
     const handler = (e) => {
-      if (navRef.current    && !navRef.current.contains(e.target))    setOpenMenu(null);
+      if (navRef.current && !navRef.current.contains(e.target)) setOpenMenu(null);
       if (filterRef.current && !filterRef.current.contains(e.target)) setShowFilterMenu(false);
     };
     document.addEventListener("mousedown", handler);
@@ -190,12 +183,12 @@ export default function TransactionCenter({ embedded = false }) {
     if (success) { const t = setTimeout(() => setSuccess(""), 4000); return () => clearTimeout(t); }
   }, [success]);
   useEffect(() => {
-    if (error)   { const t = setTimeout(() => setError(""),   4000); return () => clearTimeout(t); }
+    if (error) { const t = setTimeout(() => setError(""), 4000); return () => clearTimeout(t); }
   }, [error]);
 
   // ── Logout ─────────────────────────────────────────────────────────────────
   const handleLogout = async () => {
-    try { await signOut(auth); } catch (_) {}
+    try { await signOut(auth); } catch (_) { }
     navigate("/login");
   };
 
@@ -300,7 +293,7 @@ export default function TransactionCenter({ embedded = false }) {
   // ── COMPUTE KPIs ───────────────────────────────────────────────────────────
   const computeKpi = (raw) => {
     let totalRevenue = 0, totalExpenses = 0, totalRefunds = 0;
-    let completedTx  = 0, pendingTx = 0, failedTx = 0, freeTx = 0;
+    let completedTx = 0, pendingTx = 0, failedTx = 0, freeTx = 0;
 
     raw.forEach((r) => {
       const status = getStatus(r);
@@ -309,11 +302,11 @@ export default function TransactionCenter({ embedded = false }) {
       if (r.fromLedger || r.txType === "expense" || status === "Expense") {
         totalExpenses += amount;
       } else {
-        if (status === "Success")  { totalRevenue  += amount; completedTx++; }
-        if (status === "Pending")  { pendingTx++; }
-        if (status === "Failed")   { failedTx++; }
-        if (status === "Refunded") { totalRefunds  += amount; }
-        if (status === "Free")     { freeTx++; }
+        if (status === "Success") { totalRevenue += amount; completedTx++; }
+        if (status === "Pending") { pendingTx++; }
+        if (status === "Failed") { failedTx++; }
+        if (status === "Refunded") { totalRefunds += amount; }
+        if (status === "Free") { freeTx++; }
         totalExpenses += Number(r.expenseAmount || 0);
       }
     });
@@ -325,7 +318,7 @@ export default function TransactionCenter({ embedded = false }) {
     setKpi({
       totalRevenue,
       totalExpenses,
-      netProfit:     totalRevenue - totalExpenses - totalRefunds,
+      netProfit: totalRevenue - totalExpenses - totalRefunds,
       completedTx,
       pendingTx,
       failedTx,
@@ -344,7 +337,7 @@ export default function TransactionCenter({ embedded = false }) {
     }
 
     if (dateFilter !== "ALL") {
-      const now  = Date.now();
+      const now = Date.now();
       const days = { "7D": 7, "30D": 30, "90D": 90 }[dateFilter];
       if (days) {
         arr = arr.filter((r) => {
@@ -357,23 +350,23 @@ export default function TransactionCenter({ embedded = false }) {
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase();
       arr = arr.filter((r) =>
-        r.email?.toLowerCase().includes(q)      ||
-        r.name?.toLowerCase().includes(q)       ||
+        r.email?.toLowerCase().includes(q) ||
+        r.name?.toLowerCase().includes(q) ||
         r.eventTitle?.toLowerCase().includes(q) ||
-        r.id?.toLowerCase().includes(q)         ||
-        r.txnId?.toLowerCase().includes(q)      ||
-        r.orderId?.toLowerCase().includes(q)    ||
-        r.purpose?.toLowerCase().includes(q)    ||
-        r.category?.toLowerCase().includes(q)   ||
+        r.id?.toLowerCase().includes(q) ||
+        r.txnId?.toLowerCase().includes(q) ||
+        r.orderId?.toLowerCase().includes(q) ||
+        r.purpose?.toLowerCase().includes(q) ||
+        r.category?.toLowerCase().includes(q) ||
         r.memo?.toLowerCase().includes(q)
       );
     }
 
     arr.sort((a, b) => {
-      if (sortBy === "date_desc")   return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
-      if (sortBy === "date_asc")    return (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0);
+      if (sortBy === "date_desc") return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+      if (sortBy === "date_asc") return (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0);
       if (sortBy === "amount_desc") return Number(b.finalPrice || 0) - Number(a.finalPrice || 0);
-      if (sortBy === "amount_asc")  return Number(a.finalPrice || 0) - Number(b.finalPrice || 0);
+      if (sortBy === "amount_asc") return Number(a.finalPrice || 0) - Number(b.finalPrice || 0);
       return 0;
     });
 
@@ -384,7 +377,7 @@ export default function TransactionCenter({ embedded = false }) {
   const groupedTx = (() => {
     const groups = {};
     const unassigned = [];
-    
+
     filteredTx.forEach(r => {
       const eid = r.eventId;
       if (!eid) {
@@ -400,14 +393,14 @@ export default function TransactionCenter({ embedded = false }) {
       txList.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       return {
         eventId: eid,
-        eventTitle: eventsMapState[eid]?.title || `Event (${eid.slice(0,6)})`,
+        eventTitle: eventsMapState[eid]?.title || `Event (${eid.slice(0, 6)})`,
         transactions: txList,
         latestDate: txList[0]?.createdAt?.seconds || 0,
       };
     });
 
     groupArr.sort((a, b) => b.latestDate - a.latestDate);
-    
+
     if (unassigned.length > 0) {
       unassigned.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       groupArr.push({
@@ -432,22 +425,22 @@ export default function TransactionCenter({ embedded = false }) {
       // Log to dedicated refunds collection
       await addDoc(collection(db, REFUNDS_COL), {
         registrationId: selectedTx.id,
-        userId:         selectedTx.uid || selectedTx.userId || null,
-        email:          selectedTx.email,
-        eventId:        selectedTx.eventId,
-        eventTitle:     selectedTx.eventTitle,
-        amount:         Number(selectedTx.finalPrice || 0),
-        reason:         refundReason,
-        status:         "Initiated",
-        initiatedBy:    { uid: currentUser?.uid, email: currentUser?.email },
-        createdAt:      serverTimestamp(),
+        userId: selectedTx.uid || selectedTx.userId || null,
+        email: selectedTx.email,
+        eventId: selectedTx.eventId,
+        eventTitle: selectedTx.eventTitle,
+        amount: Number(selectedTx.finalPrice || 0),
+        reason: refundReason,
+        status: "Initiated",
+        initiatedBy: { uid: currentUser?.uid, email: currentUser?.email },
+        createdAt: serverTimestamp(),
       });
 
       // Update the registration's payment status
       await updateDoc(doc(db, REGISTRATIONS_COL, selectedTx.id), {
         paymentStatus: "Refunded",
-        refundedAt:    serverTimestamp(),
-        refundReason:  refundReason,
+        refundedAt: serverTimestamp(),
+        refundReason: refundReason,
       });
 
       // Optimistic local update
@@ -478,12 +471,12 @@ export default function TransactionCenter({ embedded = false }) {
         const amt = Number(r.finalPrice || 0);
         const gst = r.gstAmount || (amt * 0.18).toFixed(2);
         return [
-          r.txnId  || r.id || "—",
+          r.txnId || r.id || "—",
           r.orderId || "—",
           fmtDate(r.createdAt),
           fmtTime(r.createdAt),
-          `"${(r.name       || "—").replace(/"/g, '""')}"`,
-          r.email  || "—",
+          `"${(r.name || "—").replace(/"/g, '""')}"`,
+          r.email || "—",
           `"${(r.eventTitle || "—").replace(/"/g, '""')}"`,
           amt,
           getStatus(r),
@@ -492,11 +485,11 @@ export default function TransactionCenter({ embedded = false }) {
         ].join(",");
       });
 
-      const csv  = header + rows.join("\n");
+      const csv = header + rows.join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href     = url;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
       a.download = `HUBVERSE_Transactions_${new Date().toISOString().split("T")[0]}.csv`;
       document.body.appendChild(a);
       a.click();
@@ -592,104 +585,121 @@ export default function TransactionCenter({ embedded = false }) {
               <button
                 type="button"
                 className="tc-nav-icon-btn"
-                aria-label="Admin Profile"
-                title="My Profile"
-                onClick={() => navigate("/profile", { state: { from: "/admin/transactions" } })}
+                aria-label="Account menu"
+                aria-expanded={openMenu === "profile"}
+                onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
               >
                 <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
               </button>
-            </div>
-
-            {/* Logout */}
-            <div className="tc-nav-action-wrap">
-              <button
-                type="button"
-                className="tc-nav-icon-btn"
-                aria-label="Log Out"
-                title="Log Out"
-                onClick={handleLogout}
-              >
-                <NavLogoutIcon className="tc-nav-icon" />
-              </button>
+              {openMenu === "profile" && (
+                <div className="tc-nav-dropdown">
+                  <p className="tc-nav-dropdown-email">
+                    {currentUser?.email || "admin@hubverse.in"}
+                  </p>
+                  <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
+                    Log Out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </nav>
       )}
 
       {/* ════════════════════ PAGE BODY ════════════════════ */}
-      <div className={`tc-body ${embedded ? "tc-body--embedded" : ""}`}>
+      <div className="tc-body">
 
-        {/* Back button — only when not embedded */}
-        {!embedded && (
-          <button className="tc-back-btn" onClick={() => navigate(homeRoute)}>
-            ← Back to Dashboard
-          </button>
-        )}
+        {/* Eyebrow */}
+        <div className="tc-page-eyebrow">
+          <span className="tc-page-eyebrow-dot" />
+          <span className="tc-page-eyebrow-text">FINANCIAL OVERVIEW</span>
+        </div>
 
-        {/* Header */}
-        <header className="ah-header tc-page-header" style={{ marginBottom: '24px' }}>
-          <div className="ah-eyebrow">
-            <div className="ah-eyebrow-dot" />
-            <span className="ah-eyebrow-text">Financial Overview</span>
-          </div>
-          <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Transactions</h1>
-          <p className="ah-subtitle" style={{ fontSize: '16px' }}>Track and review all financial activity across the institution.</p>
-        </header>
+        {/* Title */}
+        <h1 className="tc-page-title">Transactions</h1>
+        <p className="tc-page-subtitle">Unified view of Revenue and Expenses</p>
 
-        {/* ── 6 SUMMARY CARDS ── */}
-        <div className="tc-summary-grid-6">
-          {/* Total Transactions */}
-          <div className="tc-sum-card">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--brown">#</span>
+        {/* ── FINANCIAL CARDS ── */}
+        <div className="tc-financial-grid">
+
+          {/* Revenue */}
+          <div className="tc-fin-card">
+            <div className="tc-fin-card-top">
+              <div className="tc-fin-icon">₹</div>
             </div>
-            <span className="tc-sum-label">TOTAL TRANSACTIONS</span>
-            <span className="tc-sum-value">{transactions.length}</span>
+            <span className="tc-fin-label">REVENUE</span>
+            <span className="tc-fin-value">{fmtShort(kpi.totalRevenue)}</span>
           </div>
 
-          {/* Total Credits */}
-          <div className="tc-sum-card tc-sum-card--credit">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--green">↓</span>
+          {/* Expenses */}
+          <div className="tc-fin-card">
+            <div className="tc-fin-card-top">
+              <div className="tc-fin-icon">₹</div>
             </div>
-            <span className="tc-sum-label">TOTAL CREDITS</span>
-            <span className="tc-sum-value tc-sum-value--green">{fmtShort(kpi.totalRevenue)}</span>
+            <span className="tc-fin-label">EXPENSES</span>
+            <span className="tc-fin-value">{fmtShort(kpi.totalExpenses)}</span>
           </div>
 
-          {/* Total Debits */}
-          <div className="tc-sum-card tc-sum-card--debit">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--red">↑</span>
+          {/* Net Profit — green accent */}
+          <div className="tc-fin-card tc-fin-card--accent">
+            <div className="tc-fin-card-top">
+              <div className="tc-fin-icon tc-fin-icon--white">
+                {/* Trend-up icon */}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 11L6 7L9 10L14 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M11 5H14V8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
             </div>
-            <span className="tc-sum-label">TOTAL DEBITS</span>
-            <span className="tc-sum-value tc-sum-value--red">{fmtShort(kpi.totalExpenses + (kpi.totalRefunds || 0))}</span>
+            <span className="tc-fin-label tc-fin-label--white">NET PROFIT</span>
+            <span className="tc-fin-value tc-fin-value--white">{fmtShort(kpi.netProfit)}</span>
+          </div>
+        </div>
+
+        {/* ── STATUS COUNT CARDS ── */}
+        <div className="tc-status-grid">
+
+          {/* Completed */}
+          <div className="tc-stat-card">
+            <div className="tc-stat-card-header">
+              <span className="tc-stat-icon tc-stat-icon--green">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2" />
+                  <path d="M3.5 6.5L5.5 8.5L9.5 4.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span className="tc-stat-label">COMPLETED</span>
+            </div>
+            <span className="tc-stat-value">{kpi.completedTx}</span>
           </div>
 
           {/* Pending */}
-          <div className="tc-sum-card">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--orange">⏳</span>
+          <div className="tc-stat-card">
+            <div className="tc-stat-card-header">
+              <span className="tc-stat-icon tc-stat-icon--orange">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2" />
+                  <path d="M6.5 3.5V7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                  <circle cx="6.5" cy="9.2" r="0.6" fill="currentColor" />
+                </svg>
+              </span>
+              <span className="tc-stat-label">PENDING</span>
             </div>
-            <span className="tc-sum-label">PENDING</span>
-            <span className="tc-sum-value">{kpi.pendingTx}</span>
+            <span className="tc-stat-value">{kpi.pendingTx}</span>
           </div>
 
           {/* Failed */}
-          <div className="tc-sum-card">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--red">✕</span>
+          <div className="tc-stat-card">
+            <div className="tc-stat-card-header">
+              <span className="tc-stat-icon tc-stat-icon--red">
+                <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+                  <circle cx="6.5" cy="6.5" r="5.5" stroke="currentColor" strokeWidth="1.2" />
+                  <path d="M4.5 4.5L8.5 8.5M8.5 4.5L4.5 8.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </span>
+              <span className="tc-stat-label">FAILED</span>
             </div>
-            <span className="tc-sum-label">FAILED</span>
-            <span className="tc-sum-value">{kpi.failedTx}</span>
-          </div>
-
-          {/* Refunded */}
-          <div className="tc-sum-card">
-            <div className="tc-sum-top">
-              <span className="tc-sum-icon tc-sum-icon--gray">↩</span>
-            </div>
-            <span className="tc-sum-label">REFUNDED</span>
-            <span className="tc-sum-value">{transactions.filter(r => getStatus(r) === "Refunded").length}</span>
+            <span className="tc-stat-value">{kpi.failedTx}</span>
           </div>
         </div>
 
@@ -700,8 +710,8 @@ export default function TransactionCenter({ embedded = false }) {
           <div className="tc-toolbar">
             <div className="tc-search-wrap">
               <svg className="tc-search-svg" width="15" height="15" viewBox="0 0 15 15" fill="none">
-                <circle cx="6" cy="6" r="4.5" stroke="#9B8B7A" strokeWidth="1.3"/>
-                <path d="M9.5 9.5L13 13"   stroke="#9B8B7A" strokeWidth="1.3" strokeLinecap="round"/>
+                <circle cx="6" cy="6" r="4.5" stroke="#9B8B7A" strokeWidth="1.3" />
+                <path d="M9.5 9.5L13 13" stroke="#9B8B7A" strokeWidth="1.3" strokeLinecap="round" />
               </svg>
               <input
                 className="tc-search-input"
@@ -723,7 +733,7 @@ export default function TransactionCenter({ embedded = false }) {
                 >
                   Filter
                   <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ marginLeft: 5 }}>
-                    <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+                    <path d="M2 4L6 8L10 4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                   </svg>
                 </button>
 
@@ -732,7 +742,7 @@ export default function TransactionCenter({ embedded = false }) {
                     {/* Status */}
                     <div className="tc-filter-section">
                       <span className="tc-filter-section-label">Status</span>
-                      {["ALL","Success","Expense","Pending","Failed","Refunded","Free"].map((s) => (
+                      {["ALL", "Success", "Expense", "Pending", "Failed", "Refunded", "Free"].map((s) => (
                         <button
                           key={s}
                           className={`tc-filter-option${statusFilter === s ? " tc-filter-option--active" : ""}`}
@@ -745,7 +755,7 @@ export default function TransactionCenter({ embedded = false }) {
                     {/* Date */}
                     <div className="tc-filter-section">
                       <span className="tc-filter-section-label">Date Range</span>
-                      {[["ALL","All Time"],["7D","Last 7 Days"],["30D","Last 30 Days"],["90D","Last 90 Days"]].map(([val,lbl]) => (
+                      {[["ALL", "All Time"], ["7D", "Last 7 Days"], ["30D", "Last 30 Days"], ["90D", "Last 90 Days"]].map(([val, lbl]) => (
                         <button
                           key={val}
                           className={`tc-filter-option${dateFilter === val ? " tc-filter-option--active" : ""}`}
@@ -759,11 +769,11 @@ export default function TransactionCenter({ embedded = false }) {
                     <div className="tc-filter-section">
                       <span className="tc-filter-section-label">Sort By</span>
                       {[
-                        ["date_desc","Newest First"],
-                        ["date_asc","Oldest First"],
-                        ["amount_desc","Highest Amount"],
-                        ["amount_asc","Lowest Amount"],
-                      ].map(([val,lbl]) => (
+                        ["date_desc", "Newest First"],
+                        ["date_asc", "Oldest First"],
+                        ["amount_desc", "Highest Amount"],
+                        ["amount_asc", "Lowest Amount"],
+                      ].map(([val, lbl]) => (
                         <button
                           key={val}
                           className={`tc-filter-option${sortBy === val ? " tc-filter-option--active" : ""}`}
@@ -780,8 +790,8 @@ export default function TransactionCenter({ embedded = false }) {
               {/* Export */}
               <button className="tc-export-btn" onClick={handleExportCSV} disabled={exporting}>
                 <svg width="13" height="13" viewBox="0 0 13 13" fill="none" style={{ marginRight: 5 }}>
-                  <path d="M6.5 1V8.5M6.5 8.5L4 6M6.5 8.5L9 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M1 10.5H12"                            stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+                  <path d="M6.5 1V8.5M6.5 8.5L4 6M6.5 8.5L9 6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M1 10.5H12" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
                 </svg>
                 {exporting ? "Exporting…" : "Export"}
               </button>
@@ -801,8 +811,8 @@ export default function TransactionCenter({ embedded = false }) {
               ) : (
                 groupedTx.map((group) => (
                   <div key={group.eventId} className="tc-event-group">
-                    <div 
-                      className="tc-event-group-header" 
+                    <div
+                      className="tc-event-group-header"
                       onClick={() => setExpandedEventId(expandedEventId === group.eventId ? null : group.eventId)}
                       style={{
                         padding: "16px 20px", background: "#FAF6F0", borderRadius: expandedEventId === group.eventId ? "12px 12px 0 0" : "12px", border: "1px solid #E2D7C8", display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", marginBottom: expandedEventId === group.eventId ? 0 : 12, transition: "all 0.2s ease"
@@ -814,7 +824,7 @@ export default function TransactionCenter({ embedded = false }) {
                       </div>
                       <div>
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={{ transform: expandedEventId === group.eventId ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>
-                          <path d="M6 9L12 15L18 9" stroke="#8B7B6B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                          <path d="M6 9L12 15L18 9" stroke="#8B7B6B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </div>
                     </div>
@@ -836,12 +846,12 @@ export default function TransactionCenter({ embedded = false }) {
                                     <span style={{ fontSize: 13 }}>💸</span>
                                   ) : (
                                     <svg width="22" height="16" viewBox="0 0 22 16" fill="none">
-                                      <rect x="0.5" y="0.5" width="21" height="15" rx="3" stroke="#B8A898" strokeWidth="1"/>
-                                      <rect x="0.5" y="4"    width="21" height="3"  fill="#B8A898" opacity="0.4"/>
+                                      <rect x="0.5" y="0.5" width="21" height="15" rx="3" stroke="#B8A898" strokeWidth="1" />
+                                      <rect x="0.5" y="4" width="21" height="3" fill="#B8A898" opacity="0.4" />
                                     </svg>
                                   )}
                                 </div>
-        
+
                                 <div className="tc-tx-info">
                                   <div className="tc-tx-row-title-line">
                                     <span className="tc-tx-title">
@@ -888,7 +898,7 @@ export default function TransactionCenter({ embedded = false }) {
                                   </div>
                                 </div>
                               </div>
-        
+
                               <div className="tc-tx-amount" style={r.fromLedger || r.txType === "expense" ? { color: "#C93030" } : {}}>
                                 {r.fromLedger || r.txType === "expense"
                                   ? `−₹${Number(r.amount || r.finalPrice || 0).toLocaleString("en-IN")}`
@@ -939,15 +949,15 @@ export default function TransactionCenter({ embedded = false }) {
               {selectedTx.fromLedger || selectedTx.txType === "expense" ? (
                 <div className="tc-detail-grid">
                   {[
-                    { label: "Transaction Type",  value: "Budget Expense (Expenditure)" },
-                    { label: "Event Name",        value: selectedTx.eventTitle || selectedTx.eventName || "—" },
-                    { label: "Event ID",          value: selectedTx.eventId || "—" },
-                    { label: "Purpose / Item",    value: selectedTx.purpose || selectedTx.name || "—" },
-                    { label: "Category",          value: selectedTx.category || "—" },
-                    { label: "Expense Amount",    value: fmt(selectedTx.amount || selectedTx.finalPrice || 0) },
-                    { label: "Memo / Notes",      value: selectedTx.memo || "—" },
-                    { label: "Date Recorded",     value: `${fmtDate(selectedTx.createdAt)} at ${fmtTime(selectedTx.createdAt)}` },
-                    { label: "Ledger Record ID",  value: selectedTx.id },
+                    { label: "Transaction Type", value: "Budget Expense (Expenditure)" },
+                    { label: "Event Name", value: selectedTx.eventTitle || selectedTx.eventName || "—" },
+                    { label: "Event ID", value: selectedTx.eventId || "—" },
+                    { label: "Purpose / Item", value: selectedTx.purpose || selectedTx.name || "—" },
+                    { label: "Category", value: selectedTx.category || "—" },
+                    { label: "Expense Amount", value: fmt(selectedTx.amount || selectedTx.finalPrice || 0) },
+                    { label: "Memo / Notes", value: selectedTx.memo || "—" },
+                    { label: "Date Recorded", value: `${fmtDate(selectedTx.createdAt)} at ${fmtTime(selectedTx.createdAt)}` },
+                    { label: "Ledger Record ID", value: selectedTx.id },
                   ].map(({ label, value }) => (
                     <div key={label} className="tc-detail-row">
                       <span className="tc-detail-label">{label}</span>
@@ -964,8 +974,8 @@ export default function TransactionCenter({ embedded = false }) {
                         style={{ color: "#8B5A2B", fontWeight: 700, textDecoration: "underline", display: "inline-flex", alignItems: "center", gap: 6 }}
                       >
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                          <path d="M13 1H6C4.89543 1 4 1.89543 4 3V10C4 11.1046 4.89543 12 6 12H13C14.1046 12 15 11.1046 15 10V3C15 1.89543 14.1046 1 13 1Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-                          <path d="M1 4V13C1 14.1046 1.89543 15 3 15H12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
+                          <path d="M13 1H6C4.89543 1 4 1.89543 4 3V10C4 11.1046 4.89543 12 6 12H13C14.1046 12 15 11.1046 15 10V3C15 1.89543 14.1046 1 13 1Z" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                          <path d="M1 4V13C1 14.1046 1.89543 15 3 15H12" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                         View Receipt Document
                       </a>
@@ -975,18 +985,18 @@ export default function TransactionCenter({ embedded = false }) {
               ) : (
                 <div className="tc-detail-grid">
                   {[
-                    { label: "Transaction Type",  value: "Ticket Registration (Revenue)" },
-                    { label: "Name",              value: selectedTx.name || "—" },
-                    { label: "Email",             value: selectedTx.email || "—" },
-                    { label: "Phone",             value: selectedTx.phone || "—" },
-                    { label: "Event Title",       value: selectedTx.eventTitle || selectedTx.eventName || "—" },
-                    { label: "Date",              value: `${fmtDate(selectedTx.createdAt)} at ${fmtTime(selectedTx.createdAt)}` },
-                    { label: "Payment Status",    value: selectedTx.paymentStatus || "—" },
-                    { label: "Subtotal",          value: fmt(selectedTx.subtotal || 0) },
-                    { label: "Tax / GST",         value: fmt(selectedTx.gstAmount || ((selectedTx.finalPrice||0)*0.18)) },
-                    { label: "Final Paid",        value: fmt(selectedTx.finalPrice || 0) },
-                    { label: "Gateway Txn ID",    value: selectedTx.txnId || selectedTx.orderId || "—" },
-                    { label: "Ledger ID",         value: selectedTx.id },
+                    { label: "Transaction Type", value: "Ticket Registration (Revenue)" },
+                    { label: "Name", value: selectedTx.name || "—" },
+                    { label: "Email", value: selectedTx.email || "—" },
+                    { label: "Phone", value: selectedTx.phone || "—" },
+                    { label: "Event Title", value: selectedTx.eventTitle || selectedTx.eventName || "—" },
+                    { label: "Date", value: `${fmtDate(selectedTx.createdAt)} at ${fmtTime(selectedTx.createdAt)}` },
+                    { label: "Payment Status", value: selectedTx.paymentStatus || "—" },
+                    { label: "Subtotal", value: fmt(selectedTx.subtotal || 0) },
+                    { label: "Tax / GST", value: fmt(selectedTx.gstAmount || ((selectedTx.finalPrice || 0) * 0.18)) },
+                    { label: "Final Paid", value: fmt(selectedTx.finalPrice || 0) },
+                    { label: "Gateway Txn ID", value: selectedTx.txnId || selectedTx.orderId || "—" },
+                    { label: "Ledger ID", value: selectedTx.id },
                   ].map(({ label, value }) => (
                     <div key={label} className="tc-detail-row">
                       <span className="tc-detail-label">{label}</span>

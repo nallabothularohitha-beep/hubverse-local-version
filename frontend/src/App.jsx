@@ -49,6 +49,13 @@ import ErrorBoundary from "./components/Security/ErrorBoundary";
 const MasterRefunds = lazy(() => import("./pages/Master/MasterRefunds"));
 const ApiDashboard = lazy(() => import("./pages/Master/ApiDashboard"));
 const GlobalAudit = lazy(() => import("./pages/Master/GlobalAudit"));
+const HeadAdminDashboard = lazy(() => import("./pages/HeadAdmin/HeadAdminDashboard"));
+const HeadAdminRegistry = lazy(() => import("./pages/HeadAdmin/HeadAdminRegistry"));
+const HeadAdminUsers = lazy(() => import("./pages/HeadAdmin/HeadAdminUsers"));
+const HeadAdminApprovals = lazy(() => import("./pages/HeadAdmin/HeadAdminApprovals"));
+const HeadAdminAudit = lazy(() => import("./pages/HeadAdmin/HeadAdminAudit"));
+const HeadAdminRefunds = lazy(() => import("./pages/HeadAdmin/HeadAdminRefunds"));
+const HeadAdminApi = lazy(() => import("./pages/HeadAdmin/HeadAdminApi"));
 const TransactionCenter = lazy(() => import("./pages/TransactionCenter/TransactionCenter"));
 const HostFeedbackCenter = lazy(() => import("./pages/Host/HostFeedbackCenter"));
 const HostAttendanceCenter = lazy(() => import("./pages/Host/HostAttendanceCenter"));
@@ -257,14 +264,18 @@ function Layout() {
                   {/* ───────────────────────────────────────────────────────────── */}
                   {/* ROLE 1: HEAD ADMIN — Platform-level leadership & analytics   */}
                   {/* ───────────────────────────────────────────────────────────── */}
-                  <Route path="/headadmin"              element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><AdminConsole isHeadAdminView={true} /></PageTransition></RoleGuard>} />
-                  <Route path="/headadmin/organisations" element={<Navigate to="/headadmin/colleges" replace />} />
-                  <Route path="/headadmin/institutes"   element={<Navigate to="/headadmin/colleges" replace />} />
-                  <Route path="/headadmin/registry"     element={<Navigate to="/headadmin/colleges" replace />} />
-                  <Route path="/headadmin/refunds"      element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><MasterRefunds /></PageTransition></RoleGuard>} />
-                  <Route path="/headadmin/api"          element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><ApiDashboard /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin"              element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminDashboard /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/registry"     element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminRegistry /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/colleges"     element={<Navigate to="/headadmin/registry" replace />} />
+                  <Route path="/headadmin/institutes"   element={<Navigate to="/headadmin/registry" replace />} />
+                  <Route path="/headadmin/organisations" element={<Navigate to="/headadmin/registry" replace />} />
+                  <Route path="/headadmin/users"        element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminUsers /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/approvals"    element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminApprovals /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/audit"        element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminAudit /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/refunds"      element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminRefunds /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/api"          element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminApi /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/host"         element={<Navigate to="/host/manage" replace />} />
-                  <Route path="/headadmin/*"            element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><AdminConsole isHeadAdminView={true} /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/*"            element={<Navigate to="/headadmin" replace />} />
 
                   {/* ───────────────────────────────────────────────────────────── */}
                   {/* LEGACY COMPATIBILITY REDIRECTS                                */}
@@ -276,14 +287,14 @@ function Layout() {
                   <Route path="/master/refunds" element={<Navigate to="/headadmin/refunds" replace />} />
                   <Route path="/master/api"     element={<Navigate to="/headadmin/api" replace />} />
 
-                  <Route path="/browse"        element={<PageTransition><BrowsePage /></PageTransition>} />
-                  <Route path="/my-events"     element={<PageTransition><MyEvents /></PageTransition>} />
-                  <Route path="/networking"    element={<PageTransition><Networking /></PageTransition>} />
-                  <Route path="/notifications" element={<PageTransition><Notifications /></PageTransition>} />
+                  <Route path="/browse"        element={<ProtectedRoute><PageTransition><BrowsePage /></PageTransition></ProtectedRoute>} />
+                  <Route path="/my-events"     element={<ProtectedRoute><PageTransition><MyEvents /></PageTransition></ProtectedRoute>} />
+                  <Route path="/networking"    element={<ProtectedRoute><PageTransition><Networking /></PageTransition></ProtectedRoute>} />
+                  <Route path="/notifications" element={<ProtectedRoute><PageTransition><Notifications /></PageTransition></ProtectedRoute>} />
                   <Route path="/team"          element={<PageTransition><Team /></PageTransition>} />
 
                   <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
-                  <Route path="/event/register" element={<PageTransition><EventRegistration /></PageTransition>} />
+                  <Route path="/event/register" element={<ProtectedRoute><PageTransition><EventRegistration /></PageTransition></ProtectedRoute>} />
 
                   {/* HOST */}
                   <Route path="/host"                    element={<Navigate to="/host/manage" replace />} />
@@ -304,8 +315,8 @@ function Layout() {
                   {/* FEEDBACK */}
                   <Route path="/host/feedback/:eventId"    element={<RoleGuard allowedRoles={['admin', 'superadmin', 'headadmin', 'master']}><PageTransition><HostFeedbackCenter /></PageTransition></RoleGuard>} />
                   <Route path="/host/attendance/:eventId"  element={<RoleGuard allowedRoles={['admin', 'superadmin', 'headadmin', 'master']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
-                  <Route path="/feedback/:eventId"         element={<PageTransition><UserFeedbackPage /></PageTransition>} />
-                  <Route path="/feedback/:eventId/:dayKey" element={<PageTransition><UserFeedbackPage /></PageTransition>} />
+                  <Route path="/feedback/:eventId"         element={<ProtectedRoute><PageTransition><UserFeedbackPage /></PageTransition></ProtectedRoute>} />
+                  <Route path="/feedback/:eventId/:dayKey" element={<ProtectedRoute><PageTransition><UserFeedbackPage /></PageTransition></ProtectedRoute>} />
 
                   {/* LEGAL */}
                   <Route path="/privacy-policy"   element={<PageTransition><PrivacyPolicy /></PageTransition>} />

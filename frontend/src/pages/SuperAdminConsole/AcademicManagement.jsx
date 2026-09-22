@@ -11,7 +11,7 @@ const generatePeriods = (startTime) => {
   let [hours, mins] = startTime.split(":").map(Number);
   if (isNaN(hours)) hours = 9;
   if (isNaN(mins)) mins = 0;
-  
+
   const formatTime = (h, m) => {
     const hh = String(h > 12 ? h - 12 : (h === 0 ? 12 : h)).padStart(2, '0');
     const mm = String(m).padStart(2, '0');
@@ -50,85 +50,85 @@ const generatePeriods = (startTime) => {
 const pad2 = (n) => String(n).padStart(2, '0');
 
 const formatDisplayTime = (str) => {
-    if (!str) return '';
-    const [hStr, mStr] = str.split(':');
-    let h = parseInt(hStr, 10);
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    h = h % 12; if (h === 0) h = 12;
-    return `${h}:${mStr} ${ampm}`;
+  if (!str) return '';
+  const [hStr, mStr] = str.split(':');
+  let h = parseInt(hStr, 10);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  return `${h}:${mStr} ${ampm}`;
 };
 
 const useHcClickOutside = (ref, onOutside) => {
-    useEffect(() => {
-        const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) onOutside(); };
-        document.addEventListener('mousedown', handler);
-        return () => document.removeEventListener('mousedown', handler);
-    }, [ref, onOutside]);
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) onOutside(); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [ref, onOutside]);
 };
 
 const HcTimePicker = ({ value, onChange, placeholder = 'Select time' }) => {
-    const [open, setOpen] = useState(false);
-    const wrapRef = useRef(null);
-    const hourListRef = useRef(null);
-    const minListRef = useRef(null);
-    useHcClickOutside(wrapRef, () => setOpen(false));
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const hourListRef = useRef(null);
+  const minListRef = useRef(null);
+  useHcClickOutside(wrapRef, () => setOpen(false));
 
-    let h24 = 9, m = 0;
-    if (value) { const [hs, ms] = value.split(':'); h24 = parseInt(hs, 10); m = parseInt(ms, 10); }
-    const ampm = h24 >= 12 ? 'PM' : 'AM';
-    let h12 = h24 % 12; if (h12 === 0) h12 = 12;
+  let h24 = 9, m = 0;
+  if (value) { const [hs, ms] = value.split(':'); h24 = parseInt(hs, 10); m = parseInt(ms, 10); }
+  const ampm = h24 >= 12 ? 'PM' : 'AM';
+  let h12 = h24 % 12; if (h12 === 0) h12 = 12;
 
-    useEffect(() => {
-        if (open) {
-            setTimeout(() => {
-                hourListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
-                minListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
-            }, 0);
-        }
-    }, [open]);
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => {
+        hourListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
+        minListRef.current?.querySelector('.active')?.scrollIntoView({ block: 'center' });
+      }, 0);
+    }
+  }, [open]);
 
-    const commit = (nh12, nm, nAmpm) => {
-        let hh = nh12 % 12;
-        if (nAmpm === 'PM') hh += 12;
-        onChange(`${pad2(hh)}:${pad2(nm)}`);
-    };
+  const commit = (nh12, nm, nAmpm) => {
+    let hh = nh12 % 12;
+    if (nAmpm === 'PM') hh += 12;
+    onChange(`${pad2(hh)}:${pad2(nm)}`);
+  };
 
-    const hours = Array.from({ length: 12 }, (_, i) => i + 1);
-    const minuteOptions = Array.from({ length: 12 }, (_, i) => i * 5);
-    if (!minuteOptions.includes(m)) { minuteOptions.push(m); minuteOptions.sort((a, b) => a - b); }
+  const hours = Array.from({ length: 12 }, (_, i) => i + 1);
+  const minuteOptions = Array.from({ length: 12 }, (_, i) => i * 5);
+  if (!minuteOptions.includes(m)) { minuteOptions.push(m); minuteOptions.sort((a, b) => a - b); }
 
-    return (
-        <div className="hc-dt-wrap" ref={wrapRef} style={{ width: "100%" }}>
-            <button type="button" className="hc-dt-field" onClick={() => setOpen(o => !o)} style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box", background: "#FAF8F5", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className={value ? '' : 'hc-dt-placeholder'} style={{ color: value ? "#2C1B12" : "#A0A0A0" }}>{value ? formatDisplayTime(value) : placeholder}</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B5A2B" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
-            </button>
-            {open && (
-                <div className="hc-dt-popover hc-dt-time-popover" style={{ zIndex: 100 }}>
-                    <div className="hc-time-cols">
-                        <div className="hc-time-col" ref={hourListRef}>
-                            {hours.map(hh => (
-                                <button type="button" key={hh} className={`hc-time-item ${hh === h12 ? 'active' : ''}`} onClick={() => commit(hh, m, ampm)}>{hh}</button>
-                            ))}
-                        </div>
-                        <div className="hc-time-col" ref={minListRef}>
-                            {minuteOptions.map(mm => (
-                                <button type="button" key={mm} className={`hc-time-item ${mm === m ? 'active' : ''}`} onClick={() => commit(h12, mm, ampm)}>{pad2(mm)}</button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="hc-time-ampm">
-                        <button type="button" className={`hc-ampm-btn ${ampm === 'AM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'AM')}>AM</button>
-                        <button type="button" className={`hc-ampm-btn ${ampm === 'PM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'PM')}>PM</button>
-                    </div>
-                </div>
-            )}
+  return (
+    <div className="hc-dt-wrap" ref={wrapRef} style={{ width: "100%" }}>
+      <button type="button" className="hc-dt-field" onClick={() => setOpen(o => !o)} style={{ width: "100%", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#2C1B12", fontWeight: "600", boxSizing: "border-box", background: "#FAF8F5", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span className={value ? '' : 'hc-dt-placeholder'} style={{ color: value ? "#2C1B12" : "#A0A0A0" }}>{value ? formatDisplayTime(value) : placeholder}</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B5A2B" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>
+      </button>
+      {open && (
+        <div className="hc-dt-popover hc-dt-time-popover" style={{ zIndex: 100 }}>
+          <div className="hc-time-cols">
+            <div className="hc-time-col" ref={hourListRef}>
+              {hours.map(hh => (
+                <button type="button" key={hh} className={`hc-time-item ${hh === h12 ? 'active' : ''}`} onClick={() => commit(hh, m, ampm)}>{hh}</button>
+              ))}
+            </div>
+            <div className="hc-time-col" ref={minListRef}>
+              {minuteOptions.map(mm => (
+                <button type="button" key={mm} className={`hc-time-item ${mm === m ? 'active' : ''}`} onClick={() => commit(h12, mm, ampm)}>{pad2(mm)}</button>
+              ))}
+            </div>
+          </div>
+          <div className="hc-time-ampm">
+            <button type="button" className={`hc-ampm-btn ${ampm === 'AM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'AM')}>AM</button>
+            <button type="button" className={`hc-ampm-btn ${ampm === 'PM' ? 'active' : ''}`} onClick={() => commit(h12, m, 'PM')}>PM</button>
+          </div>
         </div>
-    );
+      )}
+    </div>
+  );
 };
 
 const MapIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{marginRight: '6px', verticalAlign: 'text-bottom'}}>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px', verticalAlign: 'text-bottom' }}>
     <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
     <line x1="9" y1="3" x2="9" y2="18"></line>
     <line x1="15" y1="6" x2="15" y2="21"></line>
@@ -163,16 +163,16 @@ export default function AcademicManagement() {
   const [showMappingModal, setShowMappingModal] = useState(false);
   const [mappingForm, setMappingForm] = useState({ subjectName: "", facultyName: "", facultyEmail: "" });
   const [editingSlot, setEditingSlot] = useState(null);
-  const [slotForm, setSlotForm] = useState({ 
-    subjectId: "", 
+  const [slotForm, setSlotForm] = useState({
+    subjectId: "",
     customSubject: "",
     isLab: false,
     mergeNext: false,
     break10m: false,
-    facultyName: "", 
+    facultyName: "",
     facultyEmail: "",
-    type: "Theory", 
-    remarks: "" 
+    type: "Theory",
+    remarks: ""
   });
 
   const activeStartTime = yearFilter === "Year 1" ? year1Start : year2Start;
@@ -328,8 +328,20 @@ export default function AcademicManagement() {
 
   // STYLES
   const containerStyle = { padding: "40px", color: "#1A1A1A", fontFamily: "'Inter', sans-serif", background: "transparent", minHeight: "100vh" };
-  const titleStyle = { fontSize: "32px", fontWeight: "800", color: "#4E3E34", margin: "0 0 8px 0" };
-  const subtitleStyle = { fontSize: "16px", color: "#A0A0A0", margin: "0 0 40px 0" };
+  const headerStyle = {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: "8px",
+    columnGap: "20px",
+    marginBottom: "40px",
+    position: "relative",
+    zIndex: 10,
+    boxSizing: "border-box",
+    fontFamily: "'Inter', sans-serif",
+    color: "#3F2E29"
+  };
+  const titleStyle = { fontSize: "32px", fontWeight: "800", color: "#4E3E34", margin: "0", letterSpacing: "-0.5px", lineHeight: "1.2" };
+  const subtitleStyle = { fontSize: "16px", fontWeight: "500", color: "#927262", margin: "0", lineHeight: "24px" };
 
   const toolbarStyle = {
     background: "#FFFFFF",
@@ -384,7 +396,8 @@ export default function AcademicManagement() {
         </div>
       )}
 
-      <div>
+      {/* HEADER */}
+      <div style={headerStyle}>
         <h1 style={titleStyle}>Timetable Management</h1>
         <p style={subtitleStyle}>Manage class schedules and notifications</p>
       </div>
@@ -392,9 +405,9 @@ export default function AcademicManagement() {
       {/* TOOLBAR */}
       <div style={toolbarStyle}>
         {/* Row 1 */}
-        <select 
-          value={instFilter} 
-          onChange={e => setInstFilter(e.target.value)} 
+        <select
+          value={instFilter}
+          onChange={e => setInstFilter(e.target.value)}
           style={{ ...inputStyle, width: "350px", borderColor: "#D5B57A", backgroundColor: "#FFFFFF" }}
         >
           <option value="Non-Institute (Inst 4)">Non-Institute (Inst 4)</option>
@@ -422,9 +435,9 @@ export default function AcademicManagement() {
           ))}
         </div>
 
-        <select 
-          value={deptFilter} 
-          onChange={e => setDeptFilter(e.target.value)} 
+        <select
+          value={deptFilter}
+          onChange={e => setDeptFilter(e.target.value)}
           style={{ ...inputStyle, minWidth: "140px" }}
         >
           <option value="CSE">CSE</option>
@@ -435,9 +448,9 @@ export default function AcademicManagement() {
         <div style={{ width: "100%", height: "0" }}></div>
 
         {/* Row 2 */}
-        <select 
-          value={secFilter} 
-          onChange={e => setSecFilter(e.target.value)} 
+        <select
+          value={secFilter}
+          onChange={e => setSecFilter(e.target.value)}
           style={{ ...inputStyle, minWidth: "160px" }}
         >
           <option value="Section A">Section A</option>
@@ -474,7 +487,7 @@ export default function AcademicManagement() {
                   {day === "Tuesday" && <div style={{ position: "absolute", left: "-4px", top: "50%", transform: "translateY(-50%)", height: "20px", width: "3px", background: "#8B5A2B", borderRadius: "2px" }}></div>}
                   <span style={{ marginLeft: day === "Tuesday" ? "12px" : "0" }}>{day}</span>
                 </td>
-                
+
                 {PERIODS.map(p => {
                   if (p.isLunch) {
                     return (
@@ -540,16 +553,16 @@ export default function AcademicManagement() {
                         <div
                           onClick={() => {
                             setEditingSlot({ day, slotNumber: p.num });
-                            setSlotForm({ 
-                              subjectId: "", 
+                            setSlotForm({
+                              subjectId: "",
                               customSubject: "",
                               isLab: false,
                               mergeNext: false,
                               break10m: false,
-                              facultyName: "", 
+                              facultyName: "",
                               facultyEmail: "",
-                              type: "Theory", 
-                              remarks: "" 
+                              type: "Theory",
+                              remarks: ""
                             });
                           }}
                           style={{
@@ -580,11 +593,11 @@ export default function AcademicManagement() {
 
       {/* CONFIGURATION SECTIONS */}
       <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-        
+
         <div style={{ background: "#FFFFFF", borderRadius: "24px", padding: "32px", boxShadow: "0 8px 30px rgba(0,0,0,0.02)" }}>
           <h3 style={{ margin: "0 0 24px 0", fontSize: "18px", fontWeight: "800", color: "#4E3E34" }}>Time Configuration (Head Admin Only)</h3>
           <div style={{ display: "flex", gap: "32px", flexWrap: "wrap", alignItems: "flex-end" }}>
-            
+
             <div style={{ flex: "1", minWidth: "250px" }}>
               <label style={{ display: "block", fontSize: "12px", fontWeight: "700", color: "#A0A0A0", marginBottom: "12px", textTransform: "uppercase", letterSpacing: "1px" }}>
                 YEAR 1 START TIME
@@ -603,7 +616,7 @@ export default function AcademicManagement() {
               </div>
             </div>
 
-            <button 
+            <button
               onClick={handleSaveConfig}
               style={{ background: "#8B5A2B", color: "#FFFFFF", border: "none", padding: "16px 32px", borderRadius: "30px", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}
             >
@@ -615,13 +628,13 @@ export default function AcademicManagement() {
         <div style={{ background: "#FFFFFF", borderRadius: "24px", padding: "32px", boxShadow: "0 8px 30px rgba(0,0,0,0.02)" }}>
           <h3 style={{ margin: "0 0 24px 0", fontSize: "18px", fontWeight: "800", color: "#4E3E34" }}>HOD Emails (For Auto-Alerts)</h3>
           <div style={{ display: "flex", gap: "24px", flexWrap: "wrap" }}>
-            <input 
-              type="email" 
+            <input
+              type="email"
               value={hodEmail}
               onChange={(e) => setHodEmail(e.target.value)}
               style={{ flex: "1", padding: "16px 20px", borderRadius: "12px", border: "1px solid rgba(139, 90, 43, 0.15)", outline: "none", fontSize: "15px", color: "#A0A0A0", fontWeight: "500", boxSizing: "border-box", background: "#FAF8F5" }}
             />
-            <button 
+            <button
               onClick={handleSaveConfig}
               style={{ background: "#8B5A2B", color: "#FFFFFF", border: "none", padding: "16px 40px", borderRadius: "12px", fontWeight: "700", fontSize: "15px", cursor: "pointer" }}
             >
@@ -686,12 +699,12 @@ export default function AcademicManagement() {
             </div>
           </div>
         </div>
-      , document.body)}
+        , document.body)}
 
       {editingSlot && createPortal(
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(44, 27, 18, 0.4)", backdropFilter: "blur(4px)", display: "flex", justifyContent: "center", alignItems: "center", zIndex: 99999 }}>
           <div style={{ background: "#FFFFFF", padding: "40px", borderRadius: "24px", width: "480px", border: "1px solid rgba(139, 90, 43, 0.2)", boxShadow: "0 20px 50px rgba(44, 27, 18, 0.15)" }}>
-            
+
             <div style={{ display: "flex", alignItems: "center", marginBottom: "32px", borderBottom: "1px solid rgba(139, 90, 43, 0.1)", paddingBottom: "24px" }}>
               <h3 style={{ margin: 0, color: "#4E3E34", fontSize: "32px", fontWeight: "900" }}>Edit Slot</h3>
               <span style={{ color: "#A06B3E", fontSize: "14px", fontWeight: "700", textTransform: "uppercase", marginLeft: "16px", marginTop: "8px" }}>
@@ -709,7 +722,7 @@ export default function AcademicManagement() {
                 <option value="">-- Custom Subject --</option>
                 {subjects.map(s => <option key={s.id} value={s.id}>{s.subjectName}</option>)}
               </select>
-              
+
               <input
                 type="text"
                 placeholder="Enter subject name..."
@@ -721,11 +734,11 @@ export default function AcademicManagement() {
 
             <div style={{ marginBottom: "24px" }}>
               <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer" }}>
-                <input 
-                  type="checkbox" 
-                  checked={slotForm.isLab} 
+                <input
+                  type="checkbox"
+                  checked={slotForm.isLab}
                   onChange={e => setSlotForm({ ...slotForm, isLab: e.target.checked })}
-                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }}
                 />
                 <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>Is Lab Session</span>
               </label>
@@ -733,21 +746,21 @@ export default function AcademicManagement() {
 
             <div style={{ display: "flex", gap: "16px", marginBottom: "24px" }}>
               <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", flex: 1 }}>
-                <input 
-                  type="checkbox" 
-                  checked={slotForm.mergeNext} 
+                <input
+                  type="checkbox"
+                  checked={slotForm.mergeNext}
                   onChange={e => setSlotForm({ ...slotForm, mergeNext: e.target.checked })}
-                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }}
                 />
                 <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>Merge Next Hour</span>
               </label>
 
               <label style={{ display: "flex", alignItems: "center", padding: "16px", background: "#FAF8F5", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", cursor: "pointer", flex: 1 }}>
-                <input 
-                  type="checkbox" 
-                  checked={slotForm.break10m} 
+                <input
+                  type="checkbox"
+                  checked={slotForm.break10m}
                   onChange={e => setSlotForm({ ...slotForm, break10m: e.target.checked })}
-                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }} 
+                  style={{ width: "20px", height: "20px", marginRight: "12px", accentColor: "#8B5A2B" }}
                 />
                 <span style={{ color: "#2C1B12", fontSize: "15px", fontWeight: "600" }}>10m Break</span>
               </label>
@@ -762,7 +775,7 @@ export default function AcademicManagement() {
                 style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "500", outline: "none" }}
               />
             </div>
-            
+
             <div style={{ marginBottom: "32px" }}>
               <input
                 type="email"
@@ -779,7 +792,7 @@ export default function AcademicManagement() {
             </div>
           </div>
         </div>
-      , document.body)}
+        , document.body)}
     </div>
   );
 }

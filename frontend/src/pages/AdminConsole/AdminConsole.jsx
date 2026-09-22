@@ -1482,7 +1482,7 @@ function AdminConsole({ isHeadAdminView = false }) {
               <span
                 className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
                 onClick={() => handleTabClick('pulse')}
-              >Dashboard</span>
+              >Home</span>
               <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
               <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
               <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
@@ -1543,19 +1543,6 @@ function AdminConsole({ isHeadAdminView = false }) {
               onClick={() => navigate('/profile', { state: { from: isHeadAdmin ? '/headadmin' : '/admin' } })}
             >
               <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
-            </button>
-          </div>
-
-          {/* Logout */}
-          <div className="ah-nav-action-wrap">
-            <button
-              type="button"
-              className="ah-nav-icon-btn"
-              aria-label="Log Out"
-              title="Log Out"
-              onClick={handleLogout}
-            >
-              <NavLogoutIcon className="ah-nav-icon" />
             </button>
           </div>
         </div>

@@ -26,7 +26,7 @@
 
 .header-actions { display: flex; gap: 12px; align-items: center; }
 
-.tab-btn {
+.header-actions .tab-btn {
   padding: 10px 24px;
   border-radius: 12px;
   border: 1px solid rgba(255,255,255,0.2);
@@ -38,7 +38,7 @@
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.tab-btn.active {
+.header-actions .tab-btn.active {
   background: #FFF5E9;
   color: #4A2C1A;
   border-color: white;

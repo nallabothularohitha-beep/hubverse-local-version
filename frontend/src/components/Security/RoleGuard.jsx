@@ -7,9 +7,12 @@ import { onAuthStateChanged } from 'firebase/auth';
 const RoleGuard = ({ children, allowedRoles }) => {
   const [authorized, setAuthorized] = useState(null);
   const location = useLocation();
-  const requiredRoles = (allowedRoles || []).map((role) => role?.toLowerCase?.() || role);
+  const requiredRolesKey = (allowedRoles || []).map((r) => (r?.toLowerCase?.() || r)).sort().join(',');
 
   useEffect(() => {
+    const requiredList = requiredRolesKey ? requiredRolesKey.split(',') : [];
+    const normalizedRequired = requiredList.map(r => r === 'master' ? 'headadmin' : r);
+
     const checkAuth = onAuthStateChanged(auth, async (user) => {
       if (user) {
         try {
@@ -18,9 +21,8 @@ const RoleGuard = ({ children, allowedRoles }) => {
             const data = userDoc.data();
             const rawRole = data.role?.toLowerCase() || 'user';
             const role = rawRole === 'master' ? 'headadmin' : rawRole;
-            const normalizedRequired = requiredRoles.map(r => r === 'master' ? 'headadmin' : r);
 
-            if (requiredRoles.length === 0 || normalizedRequired.includes(role)) {
+            if (normalizedRequired.length === 0 || normalizedRequired.includes(role)) {
               setAuthorized(true);
               return;
             } else if (location.pathname.startsWith('/host/')) {
@@ -76,8 +78,7 @@ const RoleGuard = ({ children, allowedRoles }) => {
             // 🛡️ FALLBACK: If doc is missing, check for hardcoded Master / Head Admin promotion
             if (user.email === 'mrpk@ieee.org' || user.email.endsWith('@ieee.org')) {
                 const role = 'headadmin';
-                const normalizedRequired = requiredRoles.map(r => r === 'master' ? 'headadmin' : r);
-                if (requiredRoles.length === 0 || normalizedRequired.includes(role)) {
+                if (normalizedRequired.length === 0 || normalizedRequired.includes(role)) {
                     setAuthorized(true);
                     return;
                 }
@@ -94,7 +95,7 @@ const RoleGuard = ({ children, allowedRoles }) => {
     });
 
     return () => checkAuth();
-  }, [requiredRoles, location.pathname]);
+  }, [requiredRolesKey, location.pathname]);
 
   if (authorized === null) {
     return (
@@ -106,23 +107,23 @@ const RoleGuard = ({ children, allowedRoles }) => {
   }
 
   if (!authorized) {
-    if (!auth.currentUser && !localStorage.getItem('user')) {
-      return <Navigate to="/login" replace state={{ from: location }} />;
+    if (!auth.currentUser) {
+      return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     }
     try {
       const localUser = JSON.parse(localStorage.getItem('user') || '{}');
       const role = (localUser?.role || '').toLowerCase();
-      if (role === 'headadmin' || role === 'master') {
+      if ((role === 'headadmin' || role === 'master') && !location.pathname.startsWith('/headadmin')) {
         return <Navigate to="/headadmin" replace />;
       }
-      if (role === 'superadmin') {
+      if (role === 'superadmin' && !location.pathname.startsWith('/superadmin')) {
         return <Navigate to="/superadmin" replace />;
       }
-      if (role === 'admin') {
+      if (role === 'admin' && !location.pathname.startsWith('/admin')) {
         return <Navigate to="/admin" replace />;
       }
     } catch (_) {}
-    return <Navigate to="/" replace state={{ from: location }} />;
+    return <Navigate to="/" replace />;
   }
 
   return children;

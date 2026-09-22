@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import React from 'react';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 // 🛡️ Mock Firebase Auth & Firestore
@@ -73,6 +73,10 @@ describe('Head Admin Shell & Unified Navigation Suite 👑', () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    cleanup();
+  });
+
   it('renders persistent shell with unified navigation items (Head Admin, Registry, Events, Audit, Transactions, Hub)', async () => {
     const AdminConsole = (await import('../pages/AdminConsole/AdminConsole')).default;
 
@@ -112,7 +116,7 @@ describe('Head Admin Shell & Unified Navigation Suite 👑', () => {
     );
 
     // Initial state: Head Admin / pulse
-    expect(screen.getByText('Head Admin Console')).toBeDefined();
+    expect(screen.getAllByText('Head Admin Console').length).toBeGreaterThan(0);
 
     const navLinks = document.querySelector('.ah-nav-links');
     const getNavLink = (text) => {
@@ -142,27 +146,26 @@ describe('Head Admin Shell & Unified Navigation Suite 👑', () => {
     // 4. Click Transactions
     fireEvent.click(getNavLink('Transactions'));
     await waitFor(() => {
-      expect(screen.getByText('Track and review all financial activity across the institution.')).toBeDefined();
-      // Verify 6 summary cards
-      expect(screen.getByText('TOTAL TRANSACTIONS')).toBeDefined();
-      expect(screen.getByText('TOTAL CREDITS')).toBeDefined();
-      expect(screen.getByText('TOTAL DEBITS')).toBeDefined();
+      expect(screen.getByText('Unified view of Revenue and Expenses')).toBeDefined();
+      // Verify summary cards
+      expect(screen.getByText('REVENUE')).toBeDefined();
+      expect(screen.getByText('EXPENSES')).toBeDefined();
+      expect(screen.getByText('NET PROFIT')).toBeDefined();
+      expect(screen.getByText('COMPLETED')).toBeDefined();
       expect(screen.getByText('PENDING')).toBeDefined();
       expect(screen.getByText('FAILED')).toBeDefined();
-      expect(screen.getByText('REFUNDED')).toBeDefined();
     });
 
     // 5. Click Hub
     fireEvent.click(getNavLink('Hub'));
     await waitFor(() => {
-      expect(screen.getByText('Create, manage and access your institutional utilities.')).toBeDefined();
-      expect(screen.getByText('Institutional Utilities')).toBeDefined();
+      expect(screen.getByText('Create short URLs and custom QR codes instantly')).toBeDefined();
     });
 
     // 6. Navigate back to Transactions → Registry
     fireEvent.click(getNavLink('Transactions'));
     await waitFor(() => {
-      expect(screen.getByText('Track and review all financial activity across the institution.')).toBeDefined();
+      expect(screen.getByText('Unified view of Revenue and Expenses')).toBeDefined();
     });
 
     fireEvent.click(getNavLink('Registry'));

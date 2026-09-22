@@ -3,23 +3,26 @@ import { motion } from "framer-motion";
 import "./ElevateSection.css"
 import { Link } from "react-router-dom"
 import ScheduleCarousel from "../ScheduleCarousel/ScheduleCarousel";
-import { db } from "../../config/firebase";
-import {  collection,  query,  where,  getDocs,  doc,  getDoc} from "firebase/firestore";
+import { db, auth } from "../../config/firebase";
+import { useAuth } from "../../context/AuthContext";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 
 export default function ElevateSection() {
+  const { user } = useAuth();
   const [scheduleEvents, setScheduleEvents] = useState([]);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
     const fetchMySchedule = async () => {
       try {
-        const storedUser = localStorage.getItem("user");
-        if (!storedUser) return;
+        const uid = user?.uid || auth.currentUser?.uid;
+        if (!uid) {
+          setIsAuthenticated(false);
+          setScheduleEvents([]);
+          return;
+        }
         
         setIsAuthenticated(true);
-        const user = JSON.parse(storedUser);
-        const uid = user.uid || user.id;
-        if (!uid) return;
 
         // Fetch User Registrations from private sub-collection for security
         const q = query(collection(db, "users", uid, "registrations"));
@@ -90,7 +93,7 @@ export default function ElevateSection() {
     };
 
     fetchMySchedule();
-  }, []);
+  }, [user]);
 
   return (
     <motion.section

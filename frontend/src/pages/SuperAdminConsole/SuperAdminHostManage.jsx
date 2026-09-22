@@ -170,12 +170,12 @@ const SuperAdminHostManage = () => {
                 setLoading(true);
 
 
-                let unsubOwned = () => {};
-                let unsubDelegated = () => {};
-                let unsubFests = () => {};
-                let unsubVolunteers = () => {};
+                let unsubOwned = () => { };
+                let unsubDelegated = () => { };
+                let unsubFests = () => { };
+                let unsubVolunteers = () => { };
                 let superAdminUnsubs = [];
-                
+
                 const updateEventsState = (newData, category) => {
                     setEvents(prev => {
                         const filtered = prev.filter(item => {
@@ -213,7 +213,7 @@ const SuperAdminHostManage = () => {
 
                         const qE = query(collection(db, "events"), where("college", "==", college));
                         const qF = query(collection(db, "fests"), where("college", "==", college));
-                        
+
                         const uE = onSnapshot(qE, (snapshot) => {
                             console.log("SUPERADMIN_EVENTS SNAPSHOT SIZE:", snapshot.size);
                             const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), type: 'event', isSuperAdmin: true }));
@@ -227,7 +227,7 @@ const SuperAdminHostManage = () => {
                         });
                         superAdminUnsubs.push(uE, uF);
                     }).catch(console.error);
-                    
+
                     superAdminUnsubs.push(() => { isMounted = false; });
                 } else {
                     const qOwned = query(collection(db, "events"), where("hostUid", "==", uid));
@@ -271,23 +271,23 @@ const SuperAdminHostManage = () => {
                                 }
 
                                 if (isCompleted) {
-                                    await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                                    await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => { });
                                 } else {
                                     volunteerEvents.push({ id: eSnap.id, ...eData, type: eSnap.ref.path.includes('fests') ? 'fest' : 'event', isVolunteerOnly: true });
                                 }
                             } else {
-                                await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => {});
+                                await deleteDoc(doc(db, "event_volunteers", vDoc.id)).catch(() => { });
                             }
                         }
                         updateEventsState(volunteerEvents, 'volunteered');
                     });
                 }
 
-                return () => { 
+                return () => {
                     if (isSuperAdmin) {
                         superAdminUnsubs.forEach(u => u());
                     } else {
-                        unsubOwned(); unsubDelegated(); unsubFests(); unsubVolunteers(); 
+                        unsubOwned(); unsubDelegated(); unsubFests(); unsubVolunteers();
                     }
                 };
             } else {
@@ -454,19 +454,32 @@ const SuperAdminHostManage = () => {
         const { eventId, title, confirmText, reason, type } = deleteModal;
         if (confirmText.toLowerCase() !== 'delete') { alert("Type 'delete' to confirm."); return; }
         if (!reason || reason.trim().length < 5) { alert("Please provide a valid reason for deletion."); return; }
-        
+
         const localUser = JSON.parse(localStorage.getItem('user') || "{}");
         const uid = auth.currentUser?.uid || localUser?.uid || 'unknown';
         const email = auth.currentUser?.email || localUser?.email || 'unknown';
-        
+
         const collectionName = type === 'fest' ? 'fests' : 'events';
-        
+
         // Fire and forget to prevent UI hanging
         deleteDoc(doc(db, collectionName, eventId)).catch(err => {
-            console.error("Delete failed:", err); 
+            console.error("Delete failed:", err);
             alert(`Failed to delete event: ${err.message}`);
         });
-        
+
+        // Cascade delete all attendee registrations for this event
+        getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId)))
+            .then(regSnap => {
+                regSnap.docs.forEach(rDoc => {
+                    const rData = rDoc.data();
+                    deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => { });
+                    if (rData && rData.uid) {
+                        deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => { });
+                    }
+                });
+            })
+            .catch(() => { });
+
         addDoc(collection(db, "audit_logs"), {
             action: "EVENT_DELETED",
             details: `Host deleted ${type}: ${title} (${eventId}). Reason: ${reason}`,
@@ -474,7 +487,7 @@ const SuperAdminHostManage = () => {
             performed_by: { uid, email },
             timestamp: serverTimestamp()
         }).catch(err => console.error("Audit log failed:", err));
-        
+
         setDeleteModal(prev => ({ ...prev, isOpen: false, confirmText: '', reason: '' }));
     };
 
@@ -489,7 +502,7 @@ const SuperAdminHostManage = () => {
                     <span className="hm-nav-wordmark">HUBVERSE</span>
                 </div>
                 <div className="hm-nav-links">
-                    <span className="hm-nav-link" onClick={() => navigate('/superadmin')}>Home</span>
+                    <span className="hm-nav-link" onClick={() => navigate('/admin')}>Home</span>
                     <span className="hm-nav-link active">Host</span>
                     <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
                     <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>
@@ -702,20 +715,20 @@ const SuperAdminHostManage = () => {
                 );
 
                 return (
-                <div className="hm-events-grid">
-                    <AnimatePresence>
-                        {filteredEvents.map((event) => (
-                            <HostEventManagementCard
-                                key={event.id}
-                                event={event}
-                                onShare={(ev, mode) => setShareModal({ isOpen: true, event: ev, mode })}
-                                onAnnounce={(ev) => setAnnounceModal({ isOpen: true, eventId: ev.id, title: ev.title })}
-                                onDelete={(id, title) => handleDeleteEvent(id, title)}
-                                onExportStats={(id, title) => handleExportEventCounts(id, title)}
-                            />
-                        ))}
-                    </AnimatePresence>
-                </div>
+                    <div className="hm-events-grid">
+                        <AnimatePresence>
+                            {filteredEvents.map((event) => (
+                                <HostEventManagementCard
+                                    key={event.id}
+                                    event={event}
+                                    onShare={(ev, mode) => setShareModal({ isOpen: true, event: ev, mode })}
+                                    onAnnounce={(ev) => setAnnounceModal({ isOpen: true, eventId: ev.id, title: ev.title })}
+                                    onDelete={(id, title) => handleDeleteEvent(id, title)}
+                                    onExportStats={(id, title) => handleExportEventCounts(id, title)}
+                                />
+                            ))}
+                        </AnimatePresence>
+                    </div>
                 );
             })()}
 

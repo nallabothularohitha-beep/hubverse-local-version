@@ -27,7 +27,7 @@ function HubRedirect() {
         const data = snap.data();
 
         // Fire-and-forget click tracking — don't block the redirect on it.
-        updateDoc(ref, { clicks: increment(1), lastClickAt: serverTimestamp() }).catch(() => {});
+        updateDoc(ref, { clicks: increment(1), lastClickAt: serverTimestamp() }).catch(() => { });
 
         if (cancelled) return;
 

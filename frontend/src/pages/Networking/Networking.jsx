@@ -14,12 +14,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-import {  useNetworkingScrollFX } from '../../utils/useNetworkingScrollFX';// ← IMPORT HOOK
+import { useAuth } from "../../context/AuthContext";
+import { useNetworkingScrollFX } from '../../utils/useNetworkingScrollFX';// ← IMPORT HOOK
 import "./Networking.css";
 
 gsap.registerPlugin(ScrollTrigger);
 
 function Networking() {
+  const { user, userData } = useAuth();
   const [activeTab, setActiveTab] = useState("explore"); // explore, connections, requests
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -74,6 +76,12 @@ function Networking() {
   // Fetch Explore Users
   const fetchExplore = useCallback(async (isLoadMore = false) => {
     if (activeTab !== 'explore') return;
+    if (!user && !auth.currentUser) {
+      setNetworkUsers([]);
+      setLoading(false);
+      setLoadingMore(false);
+      return;
+    }
     const cacheKey = "discovery_cache_v5";
     const cacheTimeKey = "discovery_cache_time_v5";
 
@@ -248,8 +256,12 @@ function Networking() {
   }, [myConnections, requests.incoming, requests.outgoing]);
 
   useEffect(() => {
-    fetchExplore();
-  }, [activeTab, activeFilter, debouncedSearch]);
+    if (user || auth.currentUser) {
+      fetchExplore();
+    } else {
+      setLoading(false);
+    }
+  }, [activeTab, activeFilter, debouncedSearch, user]);
 
   // Scroll to first newly loaded card after load-more appends
   useEffect(() => {
@@ -270,10 +282,12 @@ function Networking() {
 
   // MASTER SOCIAL STREAM (Reactive Pulse v8 - Deep Resolve)
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    const currentUser = storedUser ? JSON.parse(storedUser) : null;
-    const myId = currentUser?.uid || currentUser?.id;
-    if (!myId) return;
+    const myId = user?.uid || auth.currentUser?.uid;
+    if (!myId) {
+      setMyConnections([]);
+      setRequests({ incoming: [], outgoing: [] });
+      return;
+    }
 
     console.log("📡 NETWORKING PULSE: Initializing deep-resolve social stream...");
 
@@ -291,11 +305,15 @@ function Networking() {
           const cached = sessionStorage.getItem(cacheKey);
           if (cached) return JSON.parse(cached);
           
-          const s = await getDoc(doc(db, "users", targetId));
-          if (s.exists()) {
-            const payload = { id: s.id, ...s.data() };
-            sessionStorage.setItem(cacheKey, JSON.stringify(payload));
-            return payload;
+          try {
+            const s = await getDoc(doc(db, "users", targetId));
+            if (s.exists()) {
+              const payload = { id: s.id, ...s.data() };
+              sessionStorage.setItem(cacheKey, JSON.stringify(payload));
+              return payload;
+            }
+          } catch (e) {
+            console.warn("User fetch warning:", e);
           }
           return null;
         };
@@ -363,17 +381,18 @@ function Networking() {
       } catch (err) {
         console.error("Networking Pulse Error:", err);
       }
+    }, (err) => {
+      console.warn("Networking Pulse snapshot listener warning:", err);
     });
 
-    return () => unsubSocial();
-  }, [activeTab]);
+    return () => {
+      if (typeof unsubSocial === 'function') unsubSocial();
+    };
+  }, [activeTab, user]);
 
   const handleConnect = useThrottle(async (receiverId) => {
-    const storedUser = localStorage.getItem('user');
-    if (!storedUser) return alert("Please login to connect!");
-    
-    const currentUser = JSON.parse(storedUser);
-    const senderId = currentUser.uid || currentUser.id;
+    const senderId = user?.uid || auth.currentUser?.uid;
+    if (!senderId) return alert("Please login to connect!");
 
     try {
       const sortedIds = [senderId, receiverId].sort();
@@ -413,9 +432,8 @@ function Networking() {
   }, 2000);
 
   const handleRespond = useThrottle(async (receiverId, action) => {
-    const storedUser = localStorage.getItem('user');
-    const currentUser = JSON.parse(storedUser);
-    const myId = currentUser.uid || currentUser.id;
+    const myId = user?.uid || auth.currentUser?.uid;
+    if (!myId) return;
 
     try {
       const sortedIds = [myId, receiverId].sort();
@@ -441,7 +459,7 @@ function Networking() {
   // 🧠 AI PRIORITY SORTING FOR REQUESTS
   const getPriorityScore = (user) => {
     let score = 0;
-    const me = JSON.parse(localStorage.getItem("user"));
+    const me = userData || JSON.parse(localStorage.getItem("user") || "null");
     if (user.branch === me?.branch) score += 40;
     if (user.role === "student") score += 10;
     score += Math.random() * 10;
@@ -492,6 +510,16 @@ function Networking() {
             <button className="btn-retry" onClick={() => window.location.reload()}>
               Retry Connection
             </button>
+          </div>
+        ) : (!user && !auth.currentUser) ? (
+          <div className="no-results" style={{ textAlign: "center", padding: "48px 20px" }}>
+            <h2 style={{ fontSize: "1.35rem", fontWeight: "700", marginBottom: "10px", color: "var(--text-primary)" }}>Sign In to Access Networking</h2>
+            <p style={{ color: "var(--text-secondary)", marginBottom: "20px", maxWidth: "420px", margin: "0 auto 20px" }}>
+              Connect with fellow students, faculty, and speakers across colleges.
+            </p>
+            <a href="/login" className="load-more-btn" style={{ textDecoration: "none", display: "inline-block" }}>
+              Sign In
+            </a>
           </div>
         ) : loading ? (
           <div className="networking-grid">

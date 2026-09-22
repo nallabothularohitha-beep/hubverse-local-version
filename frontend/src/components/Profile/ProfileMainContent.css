@@ -16,7 +16,7 @@
 }
 
 /* ── Kill every default button style that causes the ghost box ── */
-.tab-btn {
+.profile-tabs .tab-btn {
   /* Reset */
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -54,19 +54,19 @@
   z-index: 1;
 }
 
-.tab-btn:focus,
-.tab-btn:focus-visible {
+.profile-tabs .tab-btn:focus,
+.profile-tabs .tab-btn:focus-visible {
   outline: none;
   box-shadow: none !important;
   background: transparent !important;
 }
 
-.tab-btn:hover {
+.profile-tabs .tab-btn:hover {
   color: #2f190e;
   background: transparent !important;
 }
 
-.tab-btn.active {
+.profile-tabs .tab-btn.active {
   color: #2f190e;
   font-weight: 600;
 }
@@ -282,7 +282,7 @@
     padding-bottom: 6px;
   }
 
-  .tab-btn {
+  .profile-tabs .tab-btn {
     font-size: 15px;
     padding-bottom: 10px;
   }
@@ -323,7 +323,7 @@
 /* ── Responsive: Small mobile (≤480px) ── */
 @media (max-width: 480px) {
   .profile-tabs { gap: 14px; }
-  .tab-btn { font-size: 15px; min-width: 56px; }
+  .profile-tabs .tab-btn { font-size: 15px; min-width: 56px; }
   .recent-activity h2, .featured-projects h2 { margin-bottom: 8px; }
   .activity-row { padding: 12px 16px; min-height: 80px; gap: 14px; }
   .activity-icon { flex: 0 0 38px; width: 38px; height: 38px; }

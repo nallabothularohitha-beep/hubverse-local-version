@@ -75,7 +75,7 @@ const RippleBurst = ({ origin, active }) => (
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = new URLSearchParams(location.search).get("redirect") || null;
+  const redirectTo = new URLSearchParams(location.search).get("redirect") || location.state?.from || null;
 
   const [loading, setLoading]           = useState(false);
   const [showPassword, setShowPassword] = useState(false);

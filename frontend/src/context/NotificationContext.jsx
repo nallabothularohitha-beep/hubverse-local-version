@@ -106,6 +106,8 @@ export const NotificationProvider = ({ children }) => {
 
         setNotifications(filtered);
         isFirstLoad.current = false;
+      }, (err) => {
+        console.warn("Announcement listener warning:", err);
       });
     };
 

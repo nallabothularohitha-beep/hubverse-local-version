@@ -2015,7 +2015,7 @@
   left            : 0;
   right           : 0;
   height          : var(--ah-navbar-h);
-  background      : var(--ah-nav-bg);
+  background      : rgba(255, 241, 225, 0.90);
   backdrop-filter : blur(3.3px);
   -webkit-backdrop-filter: blur(3.3px);
   display         : flex;
@@ -2023,6 +2023,7 @@
   justify-content : space-between;
   padding         : 0 41px;
   z-index         : 1000;
+  border-bottom   : 1px solid rgba(139, 90, 43, 0.12);
   animation       : navDropIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -2032,91 +2033,101 @@
 }
 
 .ah-nav-brand {
-  display    : flex;
-  align-items: center;
-  gap        : 0;
-  cursor     : pointer;
-  transition : opacity 0.2s;
+  display        : flex;
+  align-items    : center;
+  gap            : 6px;
+  cursor         : pointer;
+  flex-shrink    : 0;
+  margin-right   : 12px;
+  transition     : opacity 0.2s;
 }
 .ah-nav-brand:hover { opacity: 0.85; }
 
 .ah-nav-logo {
-  height    : 68px;
-  width     : 85px;
-  object-fit: cover;
+  height         : 44px;
+  width          : auto;
+  max-width      : 55px;
+  object-fit     : contain;
 }
 
 .ah-nav-wordmark {
-  font-size  : 24px;
-  font-weight: 700;
-  color      : #8E5945;
-  letter-spacing: 0.96px;
-  margin-left: 4px;
+  font-size      : 20px;
+  font-weight    : 800;
+  color          : #8E5945;
+  letter-spacing : 0.8px;
+  margin-left    : 2px;
 }
 
 .ah-nav-links {
-  display    : flex;
-  align-items: center;
-  gap        : 40px;
+  position       : absolute;
+  left           : 50%;
+  transform      : translateX(-50%);
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  gap            : 40px;
 }
 
 .ah-nav-link {
-  position     : relative;
-  font-size    : 16.13px;
-  font-weight  : 500;
-  color        : #927262;
-  letter-spacing: 0.65px;
-  cursor       : pointer;
+  position       : relative;
+  font-size      : 16.13px;
+  font-weight    : 500;
+  color          : #927262;
+  letter-spacing : 0.65px;
+  cursor         : pointer;
   text-decoration: none;
-  padding-bottom: 4px;
-  transition   : color 0.2s, transform 0.2s;
-  user-select  : none;
-  display      : inline-block;
+  padding-bottom : 4px;
+  white-space    : nowrap;
+  transition     : color 0.2s, transform 0.2s;
+  user-select    : none;
+  display        : inline-block;
 }
 
 .ah-nav-link::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -2px;
-  width: 100%;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  transform: scaleX(0);
+  content        : "";
+  position       : absolute;
+  left           : 0;
+  bottom         : -2px;
+  width          : 100%;
+  height         : 2px;
+  border-radius  : 2px;
+  background     : currentColor;
+  transform      : scaleX(0);
   transform-origin: left;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition     : transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .ah-nav-link:hover {
-  color: var(--ah-brown);
-  transform: translateY(-2px);
+  color          : #8E5945;
+  transform      : translateY(-2px);
 }
 
 .ah-nav-link:hover::after {
-  transform: scaleX(1);
+  transform      : scaleX(1);
 }
 
 .ah-nav-link--active {
-  font-size    : 19px;
-  font-weight  : 700;
-  color        : #966C54;
-  letter-spacing: 0.76px;
+  font-size      : 19px;
+  font-weight    : 700;
+  color          : #966C54;
+  letter-spacing : 0.76px;
 }
 
 .ah-nav-link--active::after {
-  transform: scaleX(1);
+  transform      : scaleX(1);
 }
 
 .ah-nav-actions {
-  display    : flex;
-  align-items: center;
-  gap        : 16px;
+  display        : flex;
+  align-items    : center;
+  gap            : 12px;
+  flex-shrink    : 0;
+  margin-left    : auto;
 }
 
 .ah-nav-icon {
-  width     : 25px;
-  height    : 25px;
+  width     : 22px;
+  height    : 22px;
   object-fit: contain;
   cursor    : pointer;
   opacity   : 0.75;

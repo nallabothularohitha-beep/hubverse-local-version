@@ -28,8 +28,8 @@ class DataCipher {
             const user = JSON.parse(localStorage.getItem("user") || "{}");
             const role = (user.role || "").toLowerCase();
             
-            // 🛡️ SECURITY GATE: Only Admins/Masters/Hosts can call cloud decryption
-            if (!['admin', 'master', 'host'].includes(role)) {
+            // 🛡️ SECURITY GATE: Only Admins/Masters/Hosts/HeadAdmins/SuperAdmins can call cloud decryption
+            if (!['admin', 'master', 'host', 'headadmin', 'superadmin'].includes(role)) {
                 // For students, if local decrypt failed, we return a cleaned version 
                 // to prevent raw hex strings from leaking in the UI
                 if (tokenStr.startsWith("v2:")) return "Secure Data";

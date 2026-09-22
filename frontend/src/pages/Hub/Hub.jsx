@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import {
   collection, query, doc, getDoc, setDoc,
@@ -35,10 +35,9 @@ const NavIcon = ({ size = 22, className, style, children }) => (
     {children}
   </svg>
 );
-const NavSearchIcon  = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon    = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
+const NavSearchIcon = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
+const NavBellIcon = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
 const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
-const NavLogoutIcon  = (p) => <NavIcon {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></NavIcon>;
 
 // Cosmetic short-link domain shown in the UI (matches the Figma design).
 // The link itself still resolves through the app's real /h/:code route —
@@ -47,65 +46,65 @@ const SHORT_DOMAIN = "hub.vrs";
 
 // ── ICONS (inline SVG, stroke = currentColor so CSS controls color) ────
 const IconBack = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconSparkle = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
 );
 const IconLink = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M9.5 14.5l5-5M8 16.5l-1.5 1.5a3.5 3.5 0 01-5-5L3 11.5a3.5 3.5 0 015-5L9.5 5M14.5 19l1.5-1.5a3.5 3.5 0 005-5L19.5 11a3.5 3.5 0 00-5-5L13 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M9.5 14.5l5-5M8 16.5l-1.5 1.5a3.5 3.5 0 01-5-5L3 11.5a3.5 3.5 0 015-5L9.5 5M14.5 19l1.5-1.5a3.5 3.5 0 005-5L19.5 11a3.5 3.5 0 00-5-5L13 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconShield = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="7" stroke="currentColor" strokeWidth="1.8"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="7" stroke="currentColor" strokeWidth="1.8" /></svg>
 );
 const IconQR = (p) => (
   <svg viewBox="0 0 24 24" fill="none" {...p}>
-    <rect x="3" y="3" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6"/>
-    <rect x="15" y="3" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6"/>
-    <rect x="3" y="15" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6"/>
-    <path d="M15 15h2.5M15 18.5h2.5M18.5 15v2.5M18.5 19.5h2.5M21 16.5v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
+    <rect x="3" y="3" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6" />
+    <rect x="15" y="3" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6" />
+    <rect x="3" y="15" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.6" />
+    <path d="M15 15h2.5M15 18.5h2.5M18.5 15v2.5M18.5 19.5h2.5M21 16.5v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 );
 const IconArrow = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconClock = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6"/><path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" /><path d="M12 7.5V12l3 2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconChart = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M4 19V10M10 19V5M16 19v-7M22 19H2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M4 19V10M10 19V5M16 19v-7M22 19H2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconBolt = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
 );
 const IconPalette = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3a9 9 0 100 18c1.2 0 2-1 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-7.5-9-7.5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor"/><circle cx="9.5" cy="7.2" r="1.1" fill="currentColor"/><circle cx="14.5" cy="7.2" r="1.1" fill="currentColor"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3a9 9 0 100 18c1.2 0 2-1 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-7.5-9-7.5z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="7.5" cy="11" r="1.1" fill="currentColor" /><circle cx="9.5" cy="7.2" r="1.1" fill="currentColor" /><circle cx="14.5" cy="7.2" r="1.1" fill="currentColor" /></svg>
 );
 const IconGlobe = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9S9.5 5.5 12 3z" stroke="currentColor" strokeWidth="1.6"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" /><path d="M3 12h18M12 3c2.5 2.5 3.8 5.7 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.7-3.8-9S9.5 5.5 12 3z" stroke="currentColor" strokeWidth="1.6" /></svg>
 );
 const IconCopy = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.6"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1" stroke="currentColor" strokeWidth="1.6"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.6" /><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1" stroke="currentColor" strokeWidth="1.6" /></svg>
 );
 const IconExternal = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M14 4h6v6M20 4l-9 9M19 13v6a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M14 4h6v6M20 4l-9 9M19 13v6a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 const IconDownload = (p) => (
-  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+  <svg viewBox="0 0 24 24" fill="none" {...p}><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
 
 // ── HELPERS ──────────────────────────────────────────────────────────
 const timeAgo = (timestamp) => {
   if (!timestamp) return 'just now';
-  const now  = Date.now();
+  const now = Date.now();
   const then = timestamp.seconds ? timestamp.seconds * 1000 : new Date(timestamp).getTime();
   const diff = now - then;
   const mins = Math.floor(diff / 60000);
-  if (mins < 1)  return 'just now';
+  if (mins < 1) return 'just now';
   if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
-  const hrs  = Math.floor(mins / 60);
-  if (hrs  < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
-  const days = Math.floor(hrs  / 24);
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+  const days = Math.floor(hrs / 24);
   return `${days} day${days === 1 ? '' : 's'} ago`;
 };
 
@@ -120,44 +119,38 @@ const generateCode = (len = 6) => {
 // Loose check — good enough to nudge users without being a strict validator.
 const looksLikeUrl = (val) => /^https?:\/\/.+\..+/i.test(val.trim()) || /^[\w-]+\.[a-z]{2,}(\/.*)?$/i.test(val.trim());
 
-function Hub({ embedded = false }) {
+function Hub() {
   const navigate = useNavigate();
   const { userData } = useAuth();
   const currentUser = auth.currentUser;
-  const role = (userData?.role || localStorage.getItem('userRole') || '').toLowerCase();
-  const isHeadAdmin = role === 'headadmin' || role === 'master';
-
-  // If Head Admin lands on /hub directly, redirect into persistent Head Admin shell
-  if (!embedded && isHeadAdmin) {
-    return <Navigate to="/headadmin/hub" replace />;
-  }
+  const role = (userData?.role || '').toLowerCase();
 
   // ── Nav UI state (mirrors AdminConsole's ah-navbar behaviour) ──
-  const [openMenu, setOpenMenu]   = useState(null);
+  const [openMenu, setOpenMenu] = useState(null);
   const [navSearch, setNavSearch] = useState('');
-  const navActionsRef             = useRef(null);
+  const navActionsRef = useRef(null);
 
   // ── Links data (shared by both tools + recent links list + stats) ──
-  const [links, setLinks]                 = useState([]);
+  const [links, setLinks] = useState([]);
   const [fetchingLinks, setFetchingLinks] = useState(true);
-  const [showAllLinks, setShowAllLinks]   = useState(false);
+  const [showAllLinks, setShowAllLinks] = useState(false);
 
   // ── URL Shortener state ──
   const [longUrlInput, setLongUrlInput] = useState('');
-  const [shortening, setShortening]     = useState(false);
+  const [shortening, setShortening] = useState(false);
   const [lastShortLink, setLastShortLink] = useState(null); // { code, displayUrl, realUrl }
 
   // ── QR Generator state ──
-  const [qrInput, setQrInput]       = useState('');
-  const [qrLoading, setQrLoading]   = useState(false);
-  const [qrResult, setQrResult]     = useState(null); // { dataUrl, code }
+  const [qrInput, setQrInput] = useState('');
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrResult, setQrResult] = useState(null); // { dataUrl, code }
 
-  const [error, setError]     = useState('');
+  const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [copiedCode, setCopiedCode] = useState('');
 
-  // canonical home route per role
-  const homeRoute = (role === 'headadmin' || role === 'master') ? '/headadmin' : (role === 'superadmin' ? '/superadmin' : (role === 'host' ? '/host/manage' : '/admin'));
+  // master goes back to the master console, admin to the admin console
+  const homeRoute = role === 'master' ? '/master/console' : (role === 'host' ? '/host/manage' : '/admin');
 
   // Close nav dropdowns on outside click
   useEffect(() => {
@@ -178,7 +171,7 @@ function Hub({ embedded = false }) {
   }, [error, success]);
 
   const handleLogout = async () => {
-    try { await signOut(auth); } catch (_) {}
+    try { await signOut(auth); } catch (_) { }
     navigate('/login');
   };
 
@@ -315,119 +308,97 @@ function Hub({ embedded = false }) {
   const visibleLinks = showAllLinks ? links : links.slice(0, 5);
 
   return (
-    <div className={`ah-page ${embedded ? "ah-page--embedded" : ""}`}>
-      {/* Ambient blobs — only when not embedded, since parent console already renders them */}
-      {!embedded && (
-        <>
-          <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
-          <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
-          <div className="ah-blob ah-blob-5" />
-        </>
-      )}
+    <div className="ah-page">
+      {/* Ambient blobs — same as AdminConsole's pulse tab */}
+      <div className="ah-blob ah-blob-1" /><div className="ah-blob ah-blob-2" />
+      <div className="ah-blob ah-blob-3" /><div className="ah-blob ah-blob-4" />
+      <div className="ah-blob ah-blob-5" />
 
       {/* ════════ FIGMA NAVBAR (identical to AdminConsole — untouched) ════════ */}
-      {!embedded && (
-        <nav className="ah-navbar">
-          <div className="ah-nav-brand">
-            <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
-            <span className="ah-nav-wordmark">HUBVERSE</span>
+      <nav className="ah-navbar">
+        <div className="ah-nav-brand">
+          <img src={HubverseLogo} alt="Hubverse" className="ah-nav-logo" />
+          <span className="ah-nav-wordmark">HUBVERSE</span>
+        </div>
+
+        <div className="ah-nav-links">
+          <span className="ah-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
+          <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
+          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
+          <span className="ah-nav-link ah-nav-link--active">Hub</span>
+        </div>
+
+        <div className="ah-nav-actions" ref={navActionsRef}>
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn"
+              aria-label="Search"
+              aria-expanded={openMenu === 'search'}
+              onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
+            >
+              <NavSearchIcon className="ah-nav-icon" />
+            </button>
+            {openMenu === 'search' && (
+              <div className="ah-nav-search-box">
+                <input
+                  autoFocus
+                  value={navSearch}
+                  onChange={e => setNavSearch(e.target.value)}
+                  placeholder="Search activity…"
+                />
+              </div>
+            )}
           </div>
 
-          <div className="ah-nav-links">
-            <span className="ah-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-            <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-            <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-            <span className="ah-nav-link ah-nav-link--active">Hub</span>
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn ah-nav-bell-wrap"
+              aria-label="Notifications"
+              aria-expanded={openMenu === 'bell'}
+              onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
+            >
+              <NavBellIcon className="ah-nav-icon" />
+              <span className="ah-nav-dot" />
+            </button>
+            {openMenu === 'bell' && (
+              <div className="ah-nav-dropdown">
+                <p className="ah-nav-dropdown-empty">No new notifications</p>
+              </div>
+            )}
           </div>
 
-          <div className="ah-nav-actions" ref={navActionsRef}>
-            <div className="ah-nav-action-wrap">
-              <button
-                type="button"
-                className="ah-nav-icon-btn"
-                aria-label="Search"
-                aria-expanded={openMenu === 'search'}
-                onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
-              >
-                <NavSearchIcon className="ah-nav-icon" />
-              </button>
-              {openMenu === 'search' && (
-                <div className="ah-nav-search-box">
-                  <input
-                    autoFocus
-                    value={navSearch}
-                    onChange={e => setNavSearch(e.target.value)}
-                    placeholder="Search activity…"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="ah-nav-action-wrap">
-              <button
-                type="button"
-                className="ah-nav-icon-btn ah-nav-bell-wrap"
-                aria-label="Notifications"
-                aria-expanded={openMenu === 'bell'}
-                onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
-              >
-                <NavBellIcon className="ah-nav-icon" />
-                <span className="ah-nav-dot" />
-              </button>
-              {openMenu === 'bell' && (
-                <div className="ah-nav-dropdown">
-                  <p className="ah-nav-dropdown-empty">No new notifications</p>
-                </div>
-              )}
-            </div>
-
-            {/* Profile */}
-            <div className="ah-nav-action-wrap">
-              <button
-                type="button"
-                className="ah-nav-icon-btn"
-                aria-label="Profile"
-                title="My Profile"
-                onClick={() => navigate('/profile', { state: { from: '/hub' } })}
-              >
-                <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
-              </button>
-            </div>
-
-            {/* Logout */}
-            <div className="ah-nav-action-wrap">
-              <button
-                type="button"
-                className="ah-nav-icon-btn"
-                aria-label="Log Out"
-                title="Log Out"
-                onClick={handleLogout}
-              >
-                <NavLogoutIcon className="ah-nav-icon" />
-              </button>
-            </div>
+          <div className="ah-nav-action-wrap">
+            <button
+              type="button"
+              className="ah-nav-icon-btn"
+              aria-label="Account menu"
+              aria-expanded={openMenu === 'profile'}
+              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+            >
+              <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
+            </button>
+            {openMenu === 'profile' && (
+              <div className="ah-nav-dropdown">
+                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
+                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
+              </div>
+            )}
           </div>
-        </nav>
-      )}
+        </div>
+      </nav>
 
-      <div className={`ah-body hub-body ${embedded ? "hub-body--embedded" : ""}`}>
-        {/* ── BACK TO DASHBOARD ── */}
-        {!embedded && (
-          <div className="hub-back-link" onClick={() => navigate(homeRoute)}>
-            <IconBack className="hub-back-icon" />
-            <span>Back to Dashboard</span>
-          </div>
-        )}
-
+      <div className="ah-body hub-body">
         {/* ── HERO ── */}
-        <header className="ah-header hub-page-header" style={{ marginBottom: '24px' }}>
-          <div className="ah-eyebrow">
-            <div className="ah-eyebrow-dot" />
-            <span className="ah-eyebrow-text">Institutional Utilities</span>
+        <div className="hub-hero">
+          <div className="hub-eyebrow-pill">
+            <IconSparkle className="hub-eyebrow-pill-icon" />
+            <span>HUBVERSE TOOLS</span>
           </div>
-          <h1 className="ah-title" style={{ fontSize: '38px', lineHeight: '46px', margin: '4px 0 6px 0' }}>Hub</h1>
-          <p className="ah-subtitle" style={{ fontSize: '16px' }}>Create, manage and access your institutional utilities.</p>
-        </header>
+          <h1 className="hub-hero-title">Hub</h1>
+          <p className="hub-hero-sub">Create short URLs and custom QR codes instantly</p>
+        </div>
 
         {(error || success) && (
           <div className={`hub-toast ${error ? 'hub-toast--error' : 'hub-toast--success'}`}>
