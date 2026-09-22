@@ -502,10 +502,10 @@ const SuperAdminHostManage = () => {
                     <span className="hm-nav-wordmark">HUBVERSE</span>
                 </div>
                 <div className="hm-nav-links">
-                    <span className="hm-nav-link" onClick={() => navigate('/admin')}>Home</span>
+                    <span className="hm-nav-link" onClick={() => navigate('/superadmin')}>Home</span>
                     <span className="hm-nav-link active">Host</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>
+                    <span className="hm-nav-link" onClick={() => navigate('/superadmin/transactions')}>Transactions</span>
+                    <span className="hm-nav-link" onClick={() => navigate('/superadmin/hub')}>Hub</span>
                 </div>
                 <div className="hm-nav-actions" ref={navActionsRef}>
                     <div className="hm-nav-action-wrap">
@@ -556,6 +556,24 @@ const SuperAdminHostManage = () => {
                         {openMenu === 'profile' && (
                             <div className="hm-nav-dropdown hm-nav-dropdown--profile">
                                 <p className="hm-nav-dropdown-email">{auth.currentUser?.email || 'Host Account'}</p>
+                                <button
+                                    onClick={() => { setOpenMenu(null); navigate('/superadmin/profile'); }}
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        textAlign: 'left',
+                                        background: 'none',
+                                        border: 'none',
+                                        color: '#8B5A2B',
+                                        fontWeight: '600',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        borderRadius: '6px',
+                                        marginBottom: '6px'
+                                    }}
+                                >
+                                    My Profile
+                                </button>
                                 <button className="hm-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
                             </div>
                         )}
@@ -571,7 +589,7 @@ const SuperAdminHostManage = () => {
                 </div>
                 <motion.button
                     className="hm-create-btn"
-                    onClick={() => navigate('/host/create')}
+                    onClick={() => navigate('/superadmin/host/create')}
                     whileHover={{ y: -3, filter: 'brightness(1.1)' }}
                     whileTap={{ scale: 0.96 }}
                 >

@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { getRoleEventsRoute, getRoleEventSubRoute } from "../../utils/navigation";
 import "./ProfileAdminSections.css";
 
 /* ── Crisp icons ── */
@@ -69,7 +70,7 @@ export const AdminQuickActions = () => {
         <span className="admin-action-arrow">→</span>
       </div>
 
-      <div className="admin-action-card" onClick={() => navigate("/host/create")}>
+      <div className="admin-action-card" onClick={() => navigate(getRoleEventSubRoute(role, "create"))}>
         <div className="admin-action-icon">{AdminIcons.create}</div>
         <div className="admin-action-body">
           <h3>Create Event</h3>
@@ -78,7 +79,7 @@ export const AdminQuickActions = () => {
         <span className="admin-action-arrow">→</span>
       </div>
 
-      <div className="admin-action-card" onClick={() => navigate("/host/manage")}>
+      <div className="admin-action-card" onClick={() => navigate(getRoleEventsRoute(role))}>
         <div className="admin-action-icon">{AdminIcons.manage}</div>
         <div className="admin-action-body">
           <h3>Event Hub</h3>
@@ -108,7 +109,7 @@ export const AdminManagedEventsSection = ({ events = [] }) => {
         </div>
         <button
           className="admin-create-event-btn"
-          onClick={() => navigate("/host/create")}
+          onClick={() => navigate(getRoleEventSubRoute(role, "create"))}
           type="button"
         >
           + Create Event
@@ -126,7 +127,7 @@ export const AdminManagedEventsSection = ({ events = [] }) => {
           <div className="admin-empty-actions">
             <button
               className="admin-primary-btn"
-              onClick={() => navigate("/host/create")}
+              onClick={() => navigate(getRoleEventSubRoute(role, "create"))}
               type="button"
             >
               Create Campus Event
@@ -185,7 +186,7 @@ export const AdminManagedEventsSection = ({ events = [] }) => {
                   <div className="admin-event-actions">
                     <button
                       className="admin-event-btn primary"
-                      onClick={() => navigate("/host/manage")}
+                      onClick={() => navigate(getRoleEventsRoute(role))}
                       type="button"
                     >
                       Manage Registrations
@@ -266,7 +267,7 @@ export const AdminGovernanceSection = ({ userData = {} }) => {
           </button>
           <button
             className="admin-secondary-btn"
-            onClick={() => navigate("/host/manage")}
+            onClick={() => navigate(getRoleEventsRoute(role))}
             type="button"
           >
             Event Management Hub

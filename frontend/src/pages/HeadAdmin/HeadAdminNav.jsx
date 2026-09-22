@@ -153,9 +153,29 @@ export default function HeadAdminNav() {
                 </div>
               </div>
               <button
+                onClick={() => { setOpenMenu(null); navigate("/headadmin/profile"); }}
+                style={{
+                  marginTop: 10,
+                  width: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  padding: "10px 12px",
+                  background: "rgba(139, 90, 43, 0.08)",
+                  color: "#8E5945",
+                  border: "none",
+                  borderRadius: 10,
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: "pointer"
+                }}
+              >
+                <User size={16} /> My Profile
+              </button>
+              <button
                 onClick={handleLogout}
                 style={{
-                  marginTop: 12,
+                  marginTop: 8,
                   width: "100%",
                   display: "flex",
                   alignItems: "center",

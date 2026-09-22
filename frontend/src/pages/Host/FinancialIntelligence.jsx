@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db, auth } from '../../config/firebase';
 import { doc, getDoc, collection, onSnapshot, addDoc, setDoc, deleteDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -27,6 +28,7 @@ const ReceiptIcon = (p) => <Icon {...p}><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1
 const FinancialIntelligence = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { handleBack } = useSmartBack();
   const notificationsCtx = useNotifications();
   const addToast = notificationsCtx?.addToast;
   const localUser = JSON.parse(localStorage.getItem('user') || "{}");
@@ -231,7 +233,7 @@ const FinancialIntelligence = () => {
       {/* ── Header ── */}
       <div className="hsp-header" style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-          <button className="hsp-back-btn" onClick={() => navigate('/host/manage')}>
+          <button className="hsp-back-btn" onClick={() => handleBack()}>
             <BackIcon size={24} />
           </button>
           <div>

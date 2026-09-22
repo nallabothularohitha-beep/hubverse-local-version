@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import { getEventImageUrl, getEventVenue } from "../../utils/eventMotion";
+import { getRoleEventSubRoute } from "../../utils/navigation";
 import "./HostEventManagementCard.css";
 
 // Helper for date badge: e.g. { month: "APR", day: "28" }
@@ -27,6 +28,22 @@ const HostEventManagementCard = ({
   onExportStats,
 }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = location.pathname + location.search;
+  const contextRole = location.pathname.startsWith('/superadmin')
+    ? 'superadmin'
+    : location.pathname.startsWith('/headadmin')
+    ? 'headadmin'
+    : location.pathname.startsWith('/admin')
+    ? 'admin'
+    : (() => {
+        try {
+          const u = JSON.parse(localStorage.getItem('user') || '{}');
+          return (u?.role || localStorage.getItem('userRole') || '').toLowerCase();
+        } catch (_) {
+          return (localStorage.getItem('userRole') || '').toLowerCase();
+        }
+      })();
   const baseUrl = import.meta.env.VITE_API_URL || "";
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -186,7 +203,7 @@ const HostEventManagementCard = ({
                   className="host-menu-item"
                   onClick={() => {
                     setMenuOpen(false);
-                    navigate(`/host/edit/${event.id}`);
+                    navigate(getRoleEventSubRoute(contextRole, 'edit', event.id), { state: { from: currentPath } });
                   }}
                 >
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -284,7 +301,7 @@ const HostEventManagementCard = ({
                   onClick={() => {
                     setMenuOpen(false);
                     if (onShare) onShare(event, "sub");
-                    else navigate(`/host/create?parentEventId=${event.id}`);
+                    else navigate(getRoleEventSubRoute(contextRole, 'create', '', `parentEventId=${event.id}`), { state: { from: currentPath } });
                   }}
                 >
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -427,7 +444,7 @@ const HostEventManagementCard = ({
           <button
             type="button"
             className="host-btn-primary"
-            onClick={() => navigate(`/host/attendees/${event.id}`)}
+            onClick={() => navigate(getRoleEventSubRoute(contextRole, 'attendees', event.id), { state: { from: currentPath } })}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -441,7 +458,7 @@ const HostEventManagementCard = ({
             className="host-btn-secondary"
             onClick={() => {
               if (onAnnounce) onAnnounce(event);
-              else navigate(`/host/manage`);
+              else navigate(`/host/manage`, { state: { from: currentPath } });
             }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -454,14 +471,14 @@ const HostEventManagementCard = ({
 
         {/* Bottom Quick Links */}
         <div className="host-quick-links">
-          <button type="button" onClick={() => navigate(`/host/resources/${event.id}`)}>
+          <button type="button" onClick={() => navigate(getRoleEventSubRoute(contextRole, 'resources', event.id), { state: { from: currentPath } })}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z" />
             </svg>
             <span>Resources</span>
           </button>
 
-          <button type="button" onClick={() => navigate(`/host/budget/${event.id}`)}>
+          <button type="button" onClick={() => navigate(getRoleEventSubRoute(contextRole, 'budget', event.id), { state: { from: currentPath } })}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5" />
               <path d="M16 12h5v4h-5a2 2 0 0 1 0-4Z" />
@@ -471,7 +488,7 @@ const HostEventManagementCard = ({
 
           <button
             type="button"
-            onClick={() => navigate(`/host/volunteers/${event.id}`)}
+            onClick={() => navigate(getRoleEventSubRoute(contextRole, 'volunteers', event.id), { state: { from: currentPath } })}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -483,7 +500,7 @@ const HostEventManagementCard = ({
 
           <button
             type="button"
-            onClick={() => navigate(`/host/feedback/${event.id}?view=analytics`)}
+            onClick={() => navigate(getRoleEventSubRoute(contextRole, 'feedback', event.id, 'view=analytics'), { state: { from: currentPath } })}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 3v18h18" />
@@ -496,7 +513,7 @@ const HostEventManagementCard = ({
             type="button"
             onClick={() => {
               if (onExportStats) onExportStats(event.id, event.title);
-              else navigate(`/host/attendance/${event.id}`);
+              else navigate(getRoleEventSubRoute(contextRole, 'attendance', event.id), { state: { from: currentPath } });
             }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

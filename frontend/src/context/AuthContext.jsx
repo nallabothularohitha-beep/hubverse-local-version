@@ -23,9 +23,13 @@ export const AuthProvider = ({ children }) => {
         unsubscribeDoc = onSnapshot(doc(db, "users", currentUser.uid), (snap) => {
           if (snap.exists()) {
             const data = snap.data();
-            setUserData(data);
-            // 🔄 KEEP CACHE SYNCED: Ensure EventRegistration reads the latest flags
-            localStorage.setItem("user", JSON.stringify({ id: snap.id, ...data }));
+            const rawRole = (data.role || 'user').toLowerCase();
+            const normalizedRole = rawRole === 'master' ? 'headadmin' : rawRole;
+            const updatedProfile = { id: snap.id, ...data, role: normalizedRole };
+            setUserData(updatedProfile);
+            // 🔄 KEEP CACHE SYNCED: Ensure all modules read consistent, normalized role
+            localStorage.setItem("user", JSON.stringify(updatedProfile));
+            localStorage.setItem("userRole", normalizedRole);
           }
           setLoading(false);
         }, (err) => {
@@ -34,6 +38,8 @@ export const AuthProvider = ({ children }) => {
         });
       } else {
         setUserData(null);
+        localStorage.removeItem("user");
+        localStorage.removeItem("userRole");
         setLoading(false);
       }
     });

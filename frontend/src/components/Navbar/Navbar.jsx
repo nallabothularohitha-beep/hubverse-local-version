@@ -9,6 +9,7 @@ import logo from "../../assets/Fotter_logo.png";
 import searchIcon from "../../assets/search.svg";
 import bellIcon from "../../assets/nav_noti.svg";
 import bellIconNone from "../../assets/nav_noti_none.svg";
+import { getRoleProfileRoute } from "../../utils/navigation";
 import profileIcon from "../../assets/profile-symbol.svg";
 import hamburgerIcon from "../../assets/Handburger.svg";
 import "./Navbar.css";
@@ -190,8 +191,8 @@ const Navbar = () => {
 
           <div>
             <Link
-              to="/profile"
-              state={{ from: location.pathname === "/profile" ? location.state?.from || "/" : location.pathname }}
+              to={getRoleProfileRoute(userRole)}
+              state={{ from: location.pathname }}
               className="icon-button"
             >
               {profileAvatar ? (

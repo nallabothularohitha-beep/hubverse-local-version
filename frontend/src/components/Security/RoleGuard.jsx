@@ -112,15 +112,18 @@ const RoleGuard = ({ children, allowedRoles }) => {
     }
     try {
       const localUser = JSON.parse(localStorage.getItem('user') || '{}');
-      const role = (localUser?.role || '').toLowerCase();
+      const role = (localUser?.role || localStorage.getItem('userRole') || '').toLowerCase();
       if ((role === 'headadmin' || role === 'master') && !location.pathname.startsWith('/headadmin')) {
-        return <Navigate to="/headadmin" replace />;
+        const dest = (location.pathname.includes('/host') || location.pathname.includes('/event')) ? '/headadmin/events' : '/headadmin';
+        return <Navigate to={dest} replace />;
       }
       if (role === 'superadmin' && !location.pathname.startsWith('/superadmin')) {
-        return <Navigate to="/superadmin" replace />;
+        const dest = (location.pathname.includes('/host') || location.pathname.includes('/event')) ? '/superadmin?tab=events' : '/superadmin';
+        return <Navigate to={dest} replace />;
       }
       if (role === 'admin' && !location.pathname.startsWith('/admin')) {
-        return <Navigate to="/admin" replace />;
+        const dest = (location.pathname.includes('/host') || location.pathname.includes('/event')) ? '/admin/host' : '/admin';
+        return <Navigate to={dest} replace />;
       }
     } catch (_) {}
     return <Navigate to="/" replace />;

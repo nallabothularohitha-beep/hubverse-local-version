@@ -26,9 +26,10 @@ const BottomNav = () => {
         try {
           const userDoc = await getDoc(doc(db, "users", user.uid));
           if (userDoc.exists()) {
-            const role = userDoc.data().role?.toLowerCase() || 'student';
+            const rawRole = userDoc.data().role?.toLowerCase() || 'student';
+            const role = rawRole === 'master' ? 'headadmin' : rawRole;
             setUserRole(role);
-            setIsAdmin(role === 'admin' || role === 'host' || role === 'master');
+            setIsAdmin(role === 'admin' || role === 'host' || role === 'master' || role === 'headadmin' || role === 'superadmin');
           }
         } catch (e) {
           console.error("BottomNav Auth Failure:", e);
@@ -49,20 +50,34 @@ const BottomNav = () => {
   ];
 
   const adminItems = [
-    { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
-    { name: 'Host', path: '/host/manage', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
-    { name: 'Profile', path: '/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
+    { name: 'Home', path: '/admin', Icon: HiOutlineHome, ActiveIcon: HiHome },
+    { name: 'Host', path: '/admin/host', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Transactions', path: '/admin/transactions', Icon: HiOutlineCreditCard, ActiveIcon: HiCreditCard },
+    { name: 'Profile', path: '/admin/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
   ];
 
-  const masterItems = [
-    { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
-    { name: 'Master', path: '/master/console', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
-    { name: 'Audit', path: '/transactions', Icon: HiOutlineCreditCard, ActiveIcon: HiCreditCard },
-    { name: 'API', path: '/master/api', Icon: HiOutlineGlobeAsiaAustralia, ActiveIcon: HiGlobeAsiaAustralia },
-    { name: 'Profile', path: '/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
+  const superAdminItems = [
+    { name: 'Home', path: '/superadmin', Icon: HiOutlineHome, ActiveIcon: HiHome },
+    { name: 'Host', path: '/superadmin?tab=events', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Hub', path: '/superadmin/hub', Icon: HiOutlineGlobeAsiaAustralia, ActiveIcon: HiGlobeAsiaAustralia },
+    { name: 'Profile', path: '/superadmin/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
   ];
 
-  const navItems = userRole === 'master' ? masterItems : (isAdmin ? adminItems : studentItems);
+  const headAdminItems = [
+    { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
+    { name: 'Head Admin', path: '/headadmin', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Audit', path: '/headadmin/audit', Icon: HiOutlineCreditCard, ActiveIcon: HiCreditCard },
+    { name: 'API', path: '/headadmin/api', Icon: HiOutlineGlobeAsiaAustralia, ActiveIcon: HiGlobeAsiaAustralia },
+    { name: 'Profile', path: '/headadmin/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },
+  ];
+
+  const navItems = (userRole === 'headadmin' || userRole === 'master')
+    ? headAdminItems
+    : userRole === 'superadmin'
+    ? superAdminItems
+    : isAdmin
+    ? adminItems
+    : studentItems;
 
   return (
     <nav className="bottom-nav">
@@ -72,7 +87,7 @@ const BottomNav = () => {
             key={item.name}
             to={item.path}
             data-name={item.name}
-            state={item.path === '/profile' ? { from: location.pathname === '/profile' ? location.state?.from || '/' : location.pathname } : undefined}
+            state={item.name === 'Profile' ? { from: location.pathname } : undefined}
             className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
             end={item.path === '/'}
           >

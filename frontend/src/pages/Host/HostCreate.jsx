@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db, auth } from '../../config/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, addDoc, setDoc, doc, getDoc, serverTimestamp, Timestamp, deleteDoc, query, where, getDocs } from 'firebase/firestore';
@@ -416,6 +417,7 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
 const HostCreate = () => {
     const navigate = useNavigate();
     const { eventId } = useParams();
+    const { handleBack } = useSmartBack();
 
     const pillStyle = (active) => ({
         padding: '6px 12px',
@@ -966,7 +968,7 @@ const HostCreate = () => {
                 const title = formData.title;
                 await deleteDoc(doc(db, "events", eventId));
                 await createAuditLog("EVENT_DELETED", `Host deleted event: ${title} (${eventId})`);
-                navigate('/host/manage');
+                handleBack();
             } catch (error) {
                 console.error("Deletion Failure:", error);
                 showToast('error', 'Permission Denied', 'Delete failed. Please check your permissions.');
@@ -1456,7 +1458,7 @@ const HostCreate = () => {
                 eventId
                     ? 'Your event has been updated successfully.'
                     : `Your event is now live on Hubverse.${copySuccess ? ' Event link copied to clipboard.' : ''}`,
-                () => navigate('/host/manage')
+                () => handleBack()
             );
         } catch (error) {
             console.error("Cloud Synchro Failure:", error);
@@ -1562,7 +1564,7 @@ const HostCreate = () => {
                 )}
             </AnimatePresence>
             <div className="hc-content-wrap">
-            <div className="hc-breadcrumb" onClick={() => navigate('/host/manage')}>
+            <div className="hc-breadcrumb" onClick={() => handleBack()}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
                 Event Builder
             </div>

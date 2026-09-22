@@ -8,6 +8,7 @@ import {
   collection, query, getDocs, doc, updateDoc,
   orderBy, limit, serverTimestamp, addDoc,
 } from "firebase/firestore";
+import { getRoleHomeRoute, getRoleEventsRoute, getRoleHubRoute, getRoleProfileRoute } from "../../utils/navigation";
 import "./TransactionCenter.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 
@@ -119,8 +120,10 @@ export default function TransactionCenter({ embedded = false }) {
   const currentUser = auth.currentUser;
   const { userData } = useAuth();
 
-  const role = (userData?.role || "").toLowerCase();
-  const homeRoute = role === "master" ? "/master/console" : "/admin";
+  const role = (userData?.role || localStorage.getItem("userRole") || "").toLowerCase();
+  const homeRoute = getRoleHomeRoute(role);
+  const hostRoute = getRoleEventsRoute(role);
+  const hubRoute = getRoleHubRoute(role);
 
   // ── Nav state ──────────────────────────────────────────────────────────────
   const [openMenu, setOpenMenu] = useState(null);
@@ -531,9 +534,9 @@ export default function TransactionCenter({ embedded = false }) {
           {/* Links */}
           <div className="tc-nav-links">
             <span className="tc-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-            <span className="tc-nav-link" onClick={() => navigate("/host/manage")}>Host</span>
+            <span className="tc-nav-link" onClick={() => navigate(hostRoute)}>Host</span>
             <span className="tc-nav-link tc-nav-link--active">Transactions</span>
-            <span className="tc-nav-link" onClick={() => navigate("/hub")}>Hub</span>
+            <span className="tc-nav-link" onClick={() => navigate(hubRoute)}>Hub</span>
           </div>
 
           {/* Icons */}
@@ -596,6 +599,25 @@ export default function TransactionCenter({ embedded = false }) {
                   <p className="tc-nav-dropdown-email">
                     {currentUser?.email || "admin@hubverse.in"}
                   </p>
+                  <button
+                    className="tc-nav-dropdown-item"
+                    onClick={() => { setOpenMenu(null); navigate(getRoleProfileRoute(userRole)); }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      textAlign: 'left',
+                      background: 'none',
+                      border: 'none',
+                      color: '#8B5A2B',
+                      fontWeight: '600',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      borderRadius: '6px',
+                      marginBottom: '6px'
+                    }}
+                  >
+                    My Profile
+                  </button>
                   <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
                     Log Out
                   </button>

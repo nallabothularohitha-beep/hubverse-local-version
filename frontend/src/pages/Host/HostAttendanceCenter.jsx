@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db } from '../../config/firebase';
 import { doc, getDoc, updateDoc, onSnapshot, collection, query, where } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -262,6 +263,7 @@ import DataCipher from '../../utils/DataCipher';
 const HostAttendanceCenter = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { handleBack } = useSmartBack();
   const [event, setEvent] = useState(null);
   const [slots, setSlots] = useState({});
   const [loading, setLoading] = useState(true);
@@ -397,7 +399,7 @@ const HostAttendanceCenter = () => {
       
       <header className="glass-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <button className="back-btn-modern" onClick={() => navigate('/host/manage')} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <button className="back-btn-modern" onClick={() => handleBack()} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
             BACK
           </button>

@@ -7,6 +7,7 @@ import {
 } from "firebase/firestore";
 import { db, auth } from "../../config/firebase";
 import { useAuth } from "../../context/AuthContext";
+import { getRoleHomeRoute, getRoleEventsRoute, getRoleTransactionsRoute, getRoleProfileRoute } from "../../utils/navigation";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 
 
@@ -149,8 +150,10 @@ function Hub() {
   const [success, setSuccess] = useState('');
   const [copiedCode, setCopiedCode] = useState('');
 
-  // master goes back to the master console, admin to the admin console
-  const homeRoute = role === 'master' ? '/master/console' : (role === 'host' ? '/host/manage' : '/admin');
+  // 4-tier architecture home routing
+  const homeRoute = getRoleHomeRoute(role);
+  const hostRoute = getRoleEventsRoute(role);
+  const transactionsRoute = getRoleTransactionsRoute(role);
 
   // Close nav dropdowns on outside click
   useEffect(() => {
@@ -323,8 +326,8 @@ function Hub() {
 
         <div className="ah-nav-links">
           <span className="ah-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
-          <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-          <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
+          <span className="ah-nav-link" onClick={() => navigate(hostRoute)}>Host</span>
+          <span className="ah-nav-link" onClick={() => navigate(transactionsRoute)}>Transactions</span>
           <span className="ah-nav-link ah-nav-link--active">Hub</span>
         </div>
 
@@ -382,6 +385,25 @@ function Hub() {
             {openMenu === 'profile' && (
               <div className="ah-nav-dropdown">
                 <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
+                <button
+                  className="ah-nav-dropdown-item"
+                  onClick={() => { setOpenMenu(null); navigate(getRoleProfileRoute(userRole)); }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    textAlign: 'left',
+                    background: 'none',
+                    border: 'none',
+                    color: '#8B5A2B',
+                    fontWeight: '600',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    borderRadius: '6px',
+                    marginBottom: '6px'
+                  }}
+                >
+                  My Profile
+                </button>
                 <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
               </div>
             )}

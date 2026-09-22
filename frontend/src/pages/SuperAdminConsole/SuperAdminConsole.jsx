@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth, functions } from "../../config/firebase";
 import { signOut } from "firebase/auth";
@@ -109,6 +109,19 @@ const getActivityMeta = (action = '') => {
 };
 
 function SuperAdminConsole() {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const VALID_TABS = ['pulse', 'events', 'approvals', 'transactions', 'academic', 'users', 'admins', 'analytics', 'audit'];
+  const getTabFromLocation = useCallback(() => {
+    const fromSearch = searchParams.get('tab');
+    if (fromSearch && VALID_TABS.includes(fromSearch)) return fromSearch;
+    const fromState = location.state?.activeTab;
+    if (fromState && VALID_TABS.includes(fromState)) return fromState;
+    return 'pulse';
+  }, [searchParams, location.state]);
+
   const [searchEmail, setSearchEmail] = useState("");
   const [foundUser, setFoundUser] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -120,8 +133,33 @@ function SuperAdminConsole() {
   const [newInst, setNewInst] = useState({ name: "", code: "", short: "", type: "JNTUH" });
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingData, setEditingData] = useState([]); // [{code, name}, ...]
-  const [activeTab, setActiveTab] = useState("pulse"); // pulse, users, institutes, rules, analytics
-  const [activeGroup, setActiveGroup] = useState("dashboard"); // dashboard, events, academic, users, analytics
+  const [activeTab, setActiveTabState] = useState(getTabFromLocation);
+  const [activeGroup, setActiveGroup] = useState(() => {
+    const tab = getTabFromLocation();
+    if (['pulse'].includes(tab)) return 'dashboard';
+    if (['events', 'approvals', 'transactions'].includes(tab)) return 'events';
+    if (['academic'].includes(tab)) return 'academic';
+    if (['users', 'admins'].includes(tab)) return 'users';
+    if (['analytics', 'audit'].includes(tab)) return 'analytics';
+    return 'dashboard';
+  });
+
+  const setActiveTab = (tab) => {
+    setActiveTabState(tab);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (tab === 'pulse') next.delete('tab');
+      else next.set('tab', tab);
+      return next;
+    }, { replace: true });
+  };
+
+  useEffect(() => {
+    const currentTab = getTabFromLocation();
+    if (currentTab !== activeTab) {
+      setActiveTabState(currentTab);
+    }
+  }, [location.search, location.state, getTabFromLocation]);
 
   useEffect(() => {
     setError("");
@@ -183,7 +221,6 @@ function SuperAdminConsole() {
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [newUserManual, setNewUserManual] = useState({ name: "", email: "", phone: "", role: "student", institute: "" });
   const currentUser = auth.currentUser;
-  const navigate = useNavigate();
   const localUser = JSON.parse(localStorage.getItem("user") || "{}");
 
   const isMyAdminActivity = useCallback((item) => {
@@ -346,7 +383,7 @@ function SuperAdminConsole() {
         events: eventsTotal,
         hits: "N/A",
         revenue: revenueTotal,
-        env: db.app.options.projectId
+        env: db?.app?.options?.projectId || 'hubverse-apps'
       });
 
       // Also feed the Figma landing panel stats
@@ -1901,15 +1938,18 @@ function SuperAdminConsole() {
 
   // ── Action cards for the Figma landing panel ──
   const actionCards = [
-    { icon: ICON_HOST_ACT, title: 'Host an Event', sub: 'Launch new technical events', cta: 'Get Started', path: '/host/create', onCard: null },
+    { icon: ICON_HOST_ACT, title: 'Host an Event', sub: 'Launch new technical events', cta: 'Get Started', path: '/superadmin/host/create', onCard: () => navigate('/superadmin/host/create', { state: { from: location.pathname + location.search } }) },
     { icon: ICON_QR, title: 'QR Scanner', sub: 'Verify attendees instantly', cta: 'Open Scanner', path: null, onCard: startQRScanner },
-    { icon: ICON_TRANSACT, title: 'Transactions', sub: 'Track payment analytics', cta: 'View All', path: '/transactions', onCard: null },
-    { icon: ICON_QR, title: 'Hub', sub: "Generate Links and QR codes", cta: 'Create', path: '/hub', onCard: null },
+    { icon: ICON_TRANSACT, title: 'Transactions', sub: 'Track payment analytics', cta: 'View All', path: null, onCard: () => { setActiveGroup('events'); setActiveTab('transactions'); } },
+    { icon: ICON_QR, title: 'Hub', sub: "Generate Links and QR codes", cta: 'Create', path: '/superadmin/hub', onCard: () => navigate('/superadmin/hub', { state: { from: location.pathname + location.search } }) },
   ];
 
   const quickLinks = [
-    { icon: ICON_ANALYTICS, label: 'Analytics', path: '/master/api' },
-    { icon: ICON_SETTINGS, label: 'Settings', path: '/master/console' },
+    { icon: ICON_EVENTS, label: 'Host Operations', onLink: () => { setActiveGroup('events'); setActiveTab('events'); } },
+    { icon: ICON_ANALYTICS, label: 'Academic Management', onLink: () => { setActiveGroup('academic'); setActiveTab('academic'); } },
+    { icon: ICON_USERS_IC, label: 'User Directory', onLink: () => { setActiveGroup('users'); setActiveTab('users'); } },
+    { icon: ICON_TRANSACT, label: 'Transactions', onLink: () => { setActiveGroup('events'); setActiveTab('transactions'); } },
+    { icon: ICON_QR, label: 'Hub & QR Codes', onLink: () => navigate('/superadmin/hub', { state: { from: location.pathname + location.search } }) },
   ];
 
   const statCards = [
@@ -1959,11 +1999,11 @@ function SuperAdminConsole() {
             </button>
             {openMenu === 'create' && (
               <div className="ah-quick-create-dropdown">
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/host/create'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/superadmin/host/create', { state: { from: location.pathname + location.search } }); }}>
                   <Plus size={18} strokeWidth={2} />
                   <span>Create Event</span>
                 </div>
-                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); navigate('/host/manage'); }}>
+                <div className="ah-qc-item" onClick={() => { setOpenMenu(null); startQRScanner(); }}>
                   <QrCode size={18} strokeWidth={2} />
                   <span>Scan QR Checkin</span>
                 </div>
@@ -2039,6 +2079,25 @@ function SuperAdminConsole() {
             {openMenu === 'profile' && (
               <div className="ah-nav-dropdown">
                 <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
+                <button
+                  className="ah-nav-dropdown-item"
+                  onClick={() => { setOpenMenu(null); navigate('/superadmin/profile'); }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    textAlign: 'left',
+                    background: 'none',
+                    border: 'none',
+                    color: '#8B5A2B',
+                    fontWeight: '600',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    borderRadius: '6px',
+                    marginBottom: '6px'
+                  }}
+                >
+                  My Profile
+                </button>
                 <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
               </div>
             )}
@@ -2202,7 +2261,7 @@ function SuperAdminConsole() {
                   <h3 className="ah-sidebar-title">Quick Links</h3>
                   <div className="ah-quick-links">
                     {quickLinks.map((link, i) => (
-                      <div key={i} className="ah-quick-link" onClick={() => navigate(link.path)}>
+                      <div key={i} className="ah-quick-link" onClick={() => link.onLink ? link.onLink() : navigate(link.path)}>
                         <div className="ah-quick-link-left">
                           <link.icon className="ah-quick-link-icon" />
                           <span className="ah-quick-link-label">{link.label}</span>
@@ -2628,7 +2687,7 @@ function SuperAdminConsole() {
                   <motion.button
                     type="button"
                     className="hm-create-btn"
-                    onClick={() => navigate('/host/create')}
+                    onClick={() => navigate('/superadmin/host/create', { state: { from: location.pathname + location.search } })}
                     whileHover={{ y: -3, filter: 'brightness(1.1)' }}
                     whileTap={{ scale: 0.96 }}
                   >

@@ -3,6 +3,7 @@ import { auth } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { isRoleSafePath } from "../../utils/navigation";
 import backIcon from "../../assets/back-profile.svg";
 import headerBg from "../../assets/Profile-header.png";
 import editIcon from "../../assets/ic_outline-edit.svg";
@@ -89,19 +90,17 @@ const ProfileHeader = ({ userData, setUserData }) => {
   const isAdmin = ['admin', 'superadmin', 'headadmin', 'master', 'host'].includes(role);
   const roleLabel = role === 'headadmin' || role === 'master' ? 'Head Admin' :
                     role === 'superadmin' ? 'Super Admin' :
-                    role === 'admin' ? 'Admin' :
-                    role === 'host' ? 'Host' : '';
+                    (role === 'admin' || role === 'host') ? 'Admin' : '';
 
   const handleBack = () => {
     const from = location.state?.from;
-    if (from && from !== location.pathname) {
+    if (from && from !== location.pathname && isRoleSafePath(from, role)) {
       navigate(from);
       return;
     }
-    if (role === 'admin') navigate('/admin');
+    if (role === 'admin' || role === 'host') navigate('/admin');
     else if (role === 'superadmin') navigate('/superadmin');
     else if (role === 'headadmin' || role === 'master') navigate('/headadmin');
-    else if (role === 'host') navigate('/host/manage');
     else navigate('/');
   };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db, auth } from '../../config/firebase';
 import { doc, getDoc, getDocs, collection, onSnapshot, addDoc, deleteDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -22,6 +23,7 @@ const TrashIcon = (p) => <Icon {...p}><polyline points="3 6 5 6 21 6" /><path d=
 const VolunteersHub = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { handleBack } = useSmartBack();
 
   const [event, setEvent] = useState(null);
   const [volunteers, setVolunteers] = useState([]);
@@ -144,7 +146,7 @@ const VolunteersHub = () => {
     <div className="hsp-page">
       {/* ── Header ── */}
       <div className="hsp-header">
-        <button className="hsp-back-btn" onClick={() => navigate('/host/manage')}>
+        <button className="hsp-back-btn" onClick={() => handleBack()}>
           <BackIcon size={24} />
         </button>
         <div>

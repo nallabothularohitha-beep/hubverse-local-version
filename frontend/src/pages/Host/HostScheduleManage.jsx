@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { db, auth } from '../../config/firebase';
 import { collection, query, where, getDocs, doc, getDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, onSnapshot } from 'firebase/firestore';
@@ -21,6 +22,7 @@ const PlusIcon = (p) => <Icon {...p}><line x1="12" y1="5" x2="12" y2="19"/><line
 const HostScheduleManage = () => {
     const { eventId } = useParams();
     const navigate = useNavigate();
+    const { handleBack } = useSmartBack();
 
     const [eventData, setEventData] = useState(null);
     const [subEvents, setSubEvents] = useState([]);
@@ -176,7 +178,7 @@ const HostScheduleManage = () => {
         <div className="hsm-container">
             <header className="hsm-header">
                 <div className="hsm-header-left">
-                    <button className="hsm-back-btn" onClick={() => navigate('/host/manage')}>
+                    <button className="hsm-back-btn" onClick={() => handleBack()}>
                         ← Back
                     </button>
                     <div>

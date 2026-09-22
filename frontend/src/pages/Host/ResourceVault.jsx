@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db, auth, storage } from '../../config/firebase';
 import { doc, getDoc, collection, onSnapshot, addDoc, serverTimestamp, query, where, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
@@ -28,6 +29,7 @@ const ExternalIcon = (p) => <Icon {...p}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0
 const ResourceVault = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { handleBack } = useSmartBack();
   const localUser = JSON.parse(localStorage.getItem('user') || "{}");
   const isSuperAdmin = localUser.role === 'superadmin';
 
@@ -204,7 +206,7 @@ const ResourceVault = () => {
       {/* ── Header ── */}
       <div className="hsp-header" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-          <button className="hsp-back-btn" onClick={() => navigate('/host/manage')}>
+          <button className="hsp-back-btn" onClick={() => handleBack()}>
             <BackIcon size={24} />
           </button>
           <div>

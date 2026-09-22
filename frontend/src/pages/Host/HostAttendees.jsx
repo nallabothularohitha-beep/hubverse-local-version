@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -66,6 +67,7 @@ const HostAttendees = () => {
     const localUser = storedUser ? JSON.parse(storedUser) : {};
     const localRole = (localUser?.role || "").toLowerCase();
     const isSuperAdmin = localRole === 'superadmin' || localRole === 'master';
+    const { handleBack } = useSmartBack();
 
     const [attendees, setAttendees] = useState([]);
     const [eventData, setEventData] = useState(null);
@@ -743,7 +745,7 @@ const HostAttendees = () => {
         try {
             await deleteDoc(doc(db, eventData?.type === 'fest' ? 'fests' : 'events', eventId));
             alert("Event deleted.");
-            navigate('/host/manage');
+            handleBack(isVolunteerOnly ? '/my-events' : undefined);
         } catch (error) {
             console.error("Delete Event Error:", error);
             alert("Failed to delete event.");
@@ -1447,7 +1449,7 @@ const HostAttendees = () => {
     return (
         <motion.div className="host-attendees-page" initial="hidden" animate="show" variants={pageStagger}>
             <motion.header className="ha-header" variants={riseIn}>
-                <motion.button className="ha-back-btn" onClick={() => navigate(isVolunteerOnly ? '/my-events' : '/host/manage')} whileHover={{ x: -3, backgroundColor: '#8B5A2B', color: '#fff' }} whileTap={springTap}>
+                <motion.button className="ha-back-btn" onClick={() => handleBack(isVolunteerOnly ? '/my-events' : undefined)} whileHover={{ x: -3, backgroundColor: '#8B5A2B', color: '#fff' }} whileTap={springTap}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                     {isVolunteerOnly ? 'My Events' : 'Dashboard'}
                 </motion.button>

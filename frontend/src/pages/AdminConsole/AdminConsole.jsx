@@ -268,7 +268,7 @@ function AdminConsole({ isHeadAdminView = false }) {
         events: eventsTotal,
         hits: statsSnap.exists() ? statsSnap.data().hits : 0,
         revenue: 0,
-        env: db.app.options.projectId
+        env: db?.app?.options?.projectId || 'hubverse-apps'
       });
 
       // Also feed the Figma landing panel stats
@@ -1404,10 +1404,10 @@ function AdminConsole({ isHeadAdminView = false }) {
 
   // ── Action cards for the Figma landing panel ──
   const actionCards = [
-    { icon: ICON_HOST_ACT, title: 'Host an Event',  sub: 'Launch new technical events',  cta: 'Get Started',  path: '/host/create',  onCard: null           },
+    { icon: ICON_HOST_ACT, title: 'Host an Event',  sub: 'Launch new technical events',  cta: 'Get Started',  path: '/admin/host/create',  onCard: null           },
     { icon: ICON_QR,       title: 'QR Scanner',     sub: 'Verify attendees instantly',   cta: 'Open Scanner', path: null,            onCard: startQRScanner },
-    { icon: ICON_TRANSACT, title: 'Transactions',   sub: 'Track payment analytics',      cta: 'View All',     path: isHeadAdmin ? '/headadmin/transactions' : '/transactions', onCard: isHeadAdmin ? () => handleTabClick('transactions') : null },
-    { icon: ICON_QR,       title: 'Hub',            sub: "Generate Links and QR codes",  cta: 'Create',       path: isHeadAdmin ? '/headadmin/hub' : '/hub',          onCard: isHeadAdmin ? () => handleTabClick('hub') : null },
+    { icon: ICON_TRANSACT, title: 'Transactions',   sub: 'Track payment analytics',      cta: 'View All',     path: isHeadAdmin ? '/headadmin/transactions' : '/admin/transactions', onCard: isHeadAdmin ? () => handleTabClick('transactions') : null },
+    { icon: ICON_QR,       title: 'Hub',            sub: "Generate Links and QR codes",  cta: 'Create',       path: isHeadAdmin ? '/headadmin/hub' : '/admin/hub',          onCard: isHeadAdmin ? () => handleTabClick('hub') : null },
   ];
 
   const quickLinks = isHeadAdmin ? [
@@ -1419,9 +1419,9 @@ function AdminConsole({ isHeadAdminView = false }) {
     { icon: ICON_TRANSACT,  label: 'Transactions',       onLink: () => handleTabClick('transactions') },
     { icon: ICON_QR,        label: 'Hub Utilities',      onLink: () => handleTabClick('hub') },
   ] : [
-    { icon: ICON_EVENTS,    label: 'Manage Events',  path: '/host/manage' },
-    { icon: ICON_TRANSACT,  label: 'Transactions',  path: '/transactions' },
-    { icon: ICON_QR,        label: 'Hub & QR Codes', path: '/hub' },
+    { icon: ICON_EVENTS,    label: 'Manage Events',  path: '/admin/host' },
+    { icon: ICON_TRANSACT,  label: 'Transactions',  path: '/admin/transactions' },
+    { icon: ICON_QR,        label: 'Hub & QR Codes', path: '/admin/hub' },
   ];
 
   const statCards = [
@@ -1483,9 +1483,9 @@ function AdminConsole({ isHeadAdminView = false }) {
                 className={`ah-nav-link ${activeTab === 'pulse' ? 'ah-nav-link--active' : ''}`}
                 onClick={() => handleTabClick('pulse')}
               >Home</span>
-              <span className="ah-nav-link" onClick={() => navigate('/host/manage')}>Host</span>
-              <span className="ah-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-              <span className="ah-nav-link" onClick={() => navigate('/hub')}>Hub</span>
+              <span className="ah-nav-link" onClick={() => navigate('/admin/host')}>Host</span>
+              <span className="ah-nav-link" onClick={() => navigate('/admin/transactions')}>Transactions</span>
+              <span className="ah-nav-link" onClick={() => navigate('/admin/hub')}>Hub</span>
             </>
           )}
         </div>
@@ -1540,10 +1540,36 @@ function AdminConsole({ isHeadAdminView = false }) {
               className="ah-nav-icon-btn"
               aria-label="Admin Profile"
               title="My Profile"
-              onClick={() => navigate('/profile', { state: { from: isHeadAdmin ? '/headadmin' : '/admin' } })}
+              aria-expanded={openMenu === 'profile'}
+              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
             >
               <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
             </button>
+            {openMenu === 'profile' && (
+              <div className="ah-nav-dropdown">
+                <p className="ah-nav-dropdown-email">{currentUser?.email || (authContextUser?.email || 'admin@hubverse.in')}</p>
+                <button
+                  className="ah-nav-dropdown-item"
+                  onClick={() => { setOpenMenu(null); navigate(isHeadAdmin ? '/headadmin/profile' : '/admin/profile'); }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    textAlign: 'left',
+                    background: 'none',
+                    border: 'none',
+                    color: '#8B5A2B',
+                    fontWeight: '600',
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                    borderRadius: '6px',
+                    marginBottom: '6px'
+                  }}
+                >
+                  My Profile
+                </button>
+                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
+              </div>
+            )}
           </div>
         </div>
       </nav>

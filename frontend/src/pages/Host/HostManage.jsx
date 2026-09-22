@@ -9,6 +9,7 @@ import ShareModal from '../../components/Host/ShareModal';
 import EliteBroadcaster from '../../components/Host/EliteBroadcaster';
 import HostEventManagementCard from '../../components/Host/HostEventManagementCard';
 import DataCipher from '../../utils/DataCipher';
+import { getRoleHomeRoute, getRoleTransactionsRoute, getRoleHubRoute } from '../../utils/navigation';
 import LogoImage from '../../assets/Fotter_logo.png';
 import './HostManage.css';
 
@@ -102,9 +103,21 @@ const formatDisplayTime = (timeStr) => {
 const HostManage = () => {
     const navigate = useNavigate();
     const localUser = JSON.parse(localStorage.getItem('user') || "{}");
-    const role = (localUser?.role || "").toLowerCase();
-    const homeRoute = (role === 'headadmin' || role === 'master') ? '/headadmin' : (role === 'superadmin' ? '/superadmin' : '/admin');
-    const isSuperAdmin = false;
+    const role = (localUser?.role || localStorage.getItem('userRole') || "").toLowerCase();
+    const homeRoute = getRoleHomeRoute(role);
+    const transactionsRoute = getRoleTransactionsRoute(role);
+    const hubRoute = getRoleHubRoute(role);
+    const isSuperAdmin = role === 'superadmin';
+
+    // 🛡️ Guard: Super Admin & Head Admin must never stay on Admin-style HostManage screen
+    useEffect(() => {
+        if (role === 'superadmin') {
+            navigate('/superadmin?tab=events', { replace: true });
+        } else if (role === 'headadmin' || role === 'master') {
+            navigate('/headadmin/events', { replace: true });
+        }
+    }, [role, navigate]);
+
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState([
@@ -446,8 +459,8 @@ const HostManage = () => {
                 <div className="hm-nav-links">
                     <span className="hm-nav-link" onClick={() => navigate(homeRoute)}>Home</span>
                     <span className="hm-nav-link active">Host</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/transactions')}>Transactions</span>
-                    <span className="hm-nav-link" onClick={() => navigate('/hub')}>Hub</span>
+                    <span className="hm-nav-link" onClick={() => navigate(transactionsRoute)}>Transactions</span>
+                    <span className="hm-nav-link" onClick={() => navigate(hubRoute)}>Hub</span>
                 </div>
                 <div className="hm-nav-actions" ref={navActionsRef}>
                     <div className="hm-nav-action-wrap">
@@ -498,6 +511,24 @@ const HostManage = () => {
                         {openMenu === 'profile' && (
                             <div className="hm-nav-dropdown hm-nav-dropdown--profile">
                                 <p className="hm-nav-dropdown-email">{auth.currentUser?.email || 'Host Account'}</p>
+                                <button
+                                    onClick={() => { setOpenMenu(null); navigate('/admin/profile'); }}
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        textAlign: 'left',
+                                        background: 'none',
+                                        border: 'none',
+                                        color: '#8B5A2B',
+                                        fontWeight: '600',
+                                        fontSize: '13px',
+                                        cursor: 'pointer',
+                                        borderRadius: '6px',
+                                        marginBottom: '6px'
+                                    }}
+                                >
+                                    My Profile
+                                </button>
                                 <button className="hm-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
                             </div>
                         )}

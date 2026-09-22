@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSmartBack } from '../../utils/navigation';
 import { db } from '../../config/firebase';
 import { doc, getDoc, updateDoc, collection, query, where, getDocs, orderBy } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -28,6 +29,7 @@ const KEY_STYLES = `
 const HostFeedbackCenter = () => {
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const { handleBack } = useSmartBack();
   const [searchParams, setSearchParams] = useSearchParams();
   const [event, setEvent] = useState(null);
   // Deep-link support: /host/feedback/:eventId?view=analytics opens straight to Insights
@@ -223,7 +225,7 @@ const HostFeedbackCenter = () => {
       <style>{KEY_STYLES}</style>
       <header className="center-header">
         <div className="header-left">
-          <button className="tab-btn" onClick={() => navigate('/host/manage')} style={{ marginRight: '10px' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+          <button className="tab-btn" onClick={() => handleBack()} style={{ marginRight: '10px' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
           <div className="header-text">
             <h1>Feedback Intelligence</h1>
             <p>{event?.title} • {activeTab === 'config' ? 'Setup Builder' : 'Intelligence Dashboard'}</p>
