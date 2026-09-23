@@ -9,7 +9,7 @@ import ShareModal from '../../components/Host/ShareModal';
 import EliteBroadcaster from '../../components/Host/EliteBroadcaster';
 import HostEventManagementCard from '../../components/Host/HostEventManagementCard';
 import DataCipher from '../../utils/DataCipher';
-import { getRoleHomeRoute, getRoleTransactionsRoute, getRoleHubRoute, getRoleProfileRoute } from '../../utils/navigation';
+import { getRoleHomeRoute, getRoleTransactionsRoute, getRoleHubRoute, getRoleProfileRoute, getRoleEventSubRoute } from '../../utils/navigation';
 import LogoImage from '../../assets/Fotter_logo.png';
 import searchIcon from '../../assets/search.svg';
 import bellIcon from '../../assets/nav_noti.svg';
@@ -523,7 +523,7 @@ const HostManage = () => {
                 </div>
                 <motion.button
                     className="hm-create-btn"
-                    onClick={() => navigate('/host/create')}
+                    onClick={() => navigate(getRoleEventSubRoute(role, 'create'))}
                     whileHover={{ y: -3, filter: 'brightness(1.1)' }}
                     whileTap={{ scale: 0.96 }}
                 >
@@ -630,7 +630,7 @@ const HostManage = () => {
                         <p className="hm-empty-sub">You haven't created any events to manage.</p>
                         <motion.button
                             className="hm-empty-cta"
-                            onClick={() => navigate('/host/create')}
+                            onClick={() => navigate(getRoleEventSubRoute(role, 'create'))}
                             whileHover={{ x: 4 }}
                             whileTap={{ scale: 0.96 }}
                         >

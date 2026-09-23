@@ -133,7 +133,7 @@ const Navbar = () => {
                       <NavLink to="/superadmin/host/manage" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
+                      <NavLink to="/superadmin/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
                     </li>
                   </>
                 ) : (userRole === 'headadmin' || userRole === 'master') ? (
@@ -148,10 +148,10 @@ const Navbar = () => {
                       <NavLink to="/headadmin/api" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>API</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/transactions" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Audit</NavLink>
+                      <NavLink to="/headadmin/audit" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Audit</NavLink>
                     </li>
                     <li>
-                      <NavLink to="/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
+                      <NavLink to="/headadmin/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
                     </li>
                   </>
                 ) : (
@@ -162,15 +162,15 @@ const Navbar = () => {
                       </li>
                     )}
                     <li>
-                      <NavLink to="/host/manage" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
+                      <NavLink to="/admin/host" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Host</NavLink>
                     </li>
                     {userRole === 'admin' && (
                       <li>
-                        <NavLink to="/transactions" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Transactions</NavLink>
+                        <NavLink to="/admin/transactions" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Transactions</NavLink>
                       </li>
                     )}
                     <li>
-                      <NavLink to="/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
+                      <NavLink to="/admin/hub" className={({ isActive }) => isActive ? "nav-link active" : "nav-link"}>Hub</NavLink>
                     </li>
                   </>
                 )}

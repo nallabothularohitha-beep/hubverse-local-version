@@ -64,8 +64,8 @@ const BottomNav = () => {
   ];
 
   const headAdminItems = [
-    { name: 'Home', path: '/', Icon: HiOutlineHome, ActiveIcon: HiHome },
-    { name: 'Head Admin', path: '/headadmin', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
+    { name: 'Home', path: '/headadmin', Icon: HiOutlineHome, ActiveIcon: HiHome },
+    { name: 'Registry', path: '/headadmin/registry', Icon: HiOutlineRectangleGroup, ActiveIcon: HiRectangleGroup },
     { name: 'Audit', path: '/headadmin/audit', Icon: HiOutlineCreditCard, ActiveIcon: HiCreditCard },
     { name: 'API', path: '/headadmin/api', Icon: HiOutlineGlobeAsiaAustralia, ActiveIcon: HiGlobeAsiaAustralia },
     { name: 'Profile', path: '/headadmin/profile', Icon: HiOutlineUserCircle, ActiveIcon: HiUserCircle },

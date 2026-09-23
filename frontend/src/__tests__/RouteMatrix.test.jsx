@@ -345,15 +345,158 @@ describe('Comprehensive Route Integrity & Security Matrix 🚀', () => {
       );
 
       await waitFor(() => {
-        const haLink = container.querySelector('[data-name="Head Admin"]');
+        const homeLink = container.querySelector('[data-name="Home"]');
+        const regLink = container.querySelector('[data-name="Registry"]');
         const auditLink = container.querySelector('[data-name="Audit"]');
         const apiLink = container.querySelector('[data-name="API"]');
-        expect(haLink).not.toBeNull();
-        expect(haLink.getAttribute('href')).toBe('/headadmin');
+        expect(homeLink).not.toBeNull();
+        expect(homeLink.getAttribute('href')).toBe('/headadmin');
+        expect(regLink).not.toBeNull();
+        expect(regLink.getAttribute('href')).toBe('/headadmin/registry');
         expect(auditLink).not.toBeNull();
         expect(auditLink.getAttribute('href')).toBe('/headadmin/audit');
         expect(apiLink).not.toBeNull();
         expect(apiLink.getAttribute('href')).toBe('/headadmin/api');
+      });
+    });
+
+    it('renders BottomNav with correct items for Admin', async () => {
+      const { auth, onAuthStateChanged } = await import('firebase/auth');
+      const { getDoc } = await import('firebase/firestore');
+
+      const mockUser = { uid: 'admin-02', email: 'admin@college.edu' };
+      auth.currentUser = mockUser;
+      onAuthStateChanged.mockImplementation((_, cb) => {
+        cb(mockUser);
+        return () => {};
+      });
+
+      getDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({ role: 'admin' })
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/']}>
+          <BottomNav />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const homeLink = container.querySelector('[data-name="Home"]');
+        const hostLink = container.querySelector('[data-name="Host"]');
+        const txLink = container.querySelector('[data-name="Transactions"]');
+        const profileLink = container.querySelector('[data-name="Profile"]');
+        expect(homeLink).not.toBeNull();
+        expect(homeLink.getAttribute('href')).toBe('/admin');
+        expect(hostLink).not.toBeNull();
+        expect(hostLink.getAttribute('href')).toBe('/admin/host');
+        expect(txLink).not.toBeNull();
+        expect(txLink.getAttribute('href')).toBe('/admin/transactions');
+        expect(profileLink).not.toBeNull();
+        expect(profileLink.getAttribute('href')).toBe('/admin/profile');
+      });
+    });
+
+    it('renders Navbar with strictly role-namespaced links for Super Admin', async () => {
+      const { auth, onAuthStateChanged } = await import('firebase/auth');
+      const { getDoc } = await import('firebase/firestore');
+
+      const mockUser = { uid: 'sa-03', email: 'sa@college.edu' };
+      auth.currentUser = mockUser;
+      onAuthStateChanged.mockImplementation((_, cb) => {
+        cb(mockUser);
+        return () => {};
+      });
+
+      getDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({ role: 'superadmin' })
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/']}>
+          <Navbar />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const links = Array.from(container.querySelectorAll('.nav-link')).map(el => el.getAttribute('href'));
+        expect(links).toContain('/superadmin');
+        expect(links).toContain('/superadmin/host/manage');
+        expect(links).toContain('/superadmin/hub');
+        // Ensure no un-namespaced routes leak into Navbar
+        expect(links).not.toContain('/hub');
+        expect(links).not.toContain('/host/manage');
+      });
+    });
+
+    it('renders Navbar with strictly role-namespaced links for Head Admin', async () => {
+      const { auth, onAuthStateChanged } = await import('firebase/auth');
+      const { getDoc } = await import('firebase/firestore');
+
+      const mockUser = { uid: 'ha-03', email: 'ha@college.edu' };
+      auth.currentUser = mockUser;
+      onAuthStateChanged.mockImplementation((_, cb) => {
+        cb(mockUser);
+        return () => {};
+      });
+
+      getDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({ role: 'headadmin' })
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/']}>
+          <Navbar />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const links = Array.from(container.querySelectorAll('.nav-link')).map(el => el.getAttribute('href'));
+        expect(links).toContain('/headadmin');
+        expect(links).toContain('/headadmin/refunds');
+        expect(links).toContain('/headadmin/api');
+        expect(links).toContain('/headadmin/audit');
+        expect(links).toContain('/headadmin/hub');
+        // Ensure no un-namespaced routes leak into Navbar
+        expect(links).not.toContain('/transactions');
+        expect(links).not.toContain('/hub');
+      });
+    });
+
+    it('renders Navbar with strictly role-namespaced links for Admin', async () => {
+      const { auth, onAuthStateChanged } = await import('firebase/auth');
+      const { getDoc } = await import('firebase/firestore');
+
+      const mockUser = { uid: 'admin-03', email: 'admin@college.edu' };
+      auth.currentUser = mockUser;
+      onAuthStateChanged.mockImplementation((_, cb) => {
+        cb(mockUser);
+        return () => {};
+      });
+
+      getDoc.mockResolvedValue({
+        exists: () => true,
+        data: () => ({ role: 'admin' })
+      });
+
+      const { container } = render(
+        <MemoryRouter initialEntries={['/']}>
+          <Navbar />
+        </MemoryRouter>
+      );
+
+      await waitFor(() => {
+        const links = Array.from(container.querySelectorAll('.nav-link')).map(el => el.getAttribute('href'));
+        expect(links).toContain('/admin');
+        expect(links).toContain('/admin/host');
+        expect(links).toContain('/admin/transactions');
+        expect(links).toContain('/admin/hub');
+        // Ensure no un-namespaced routes leak into Navbar
+        expect(links).not.toContain('/transactions');
+        expect(links).not.toContain('/hub');
       });
     });
   });

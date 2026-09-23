@@ -98,7 +98,13 @@ function GodModeRedirect() {
   if (role === "headadmin" || role === "master") {
     return <Navigate to="/headadmin" replace />;
   }
-  return <Navigate to="/admin" replace />;
+  if (role === "superadmin") {
+    return <Navigate to="/superadmin" replace />;
+  }
+  if (role === "admin" || role === "host") {
+    return <Navigate to="/admin" replace />;
+  }
+  return <Navigate to="/login" replace />;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
