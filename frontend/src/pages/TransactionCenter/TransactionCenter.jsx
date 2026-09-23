@@ -11,32 +11,16 @@ import {
 import { getRoleHomeRoute, getRoleEventsRoute, getRoleHubRoute, getRoleProfileRoute } from "../../utils/navigation";
 import "./TransactionCenter.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import searchIcon from "../../assets/search.svg";
+import bellIcon from "../../assets/nav_noti.svg";
+import bellIconNone from "../../assets/nav_noti_none.svg";
+import profileIcon from "../../assets/profile-symbol.svg";
 
 // Logo now uses the real asset (see import above) instead of the old
 // figma.com/api/mcp/asset/... URL, which only resolved during a local
 // Figma Dev-Mode MCP session and 404'd everywhere else.
 
-// ── Nav icons — inline SVGs (stable, no expiring Figma links) ──
-// Kept in sync with HostManage.jsx / AdminConsole.jsx / Hub.jsx so every page's navbar matches exactly.
-const NavIcon = ({ size = 22, className, style, children }) => (
-  <svg
-    className={className}
-    style={style}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-const NavSearchIcon = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
-const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+
 
 // ── Firestore collections ─────────────────────────────────────────────────────
 const REGISTRATIONS_COL = "registrations";
@@ -550,7 +534,7 @@ export default function TransactionCenter({ embedded = false }) {
                 aria-expanded={openMenu === "search"}
                 onClick={() => setOpenMenu(openMenu === "search" ? null : "search")}
               >
-                <NavSearchIcon className="tc-nav-icon" />
+                <img src={searchIcon} alt="Search" className="tc-nav-icon" width="26" height="26" />
               </button>
               {openMenu === "search" && (
                 <div className="tc-nav-dropdown tc-nav-search-box">
@@ -573,8 +557,7 @@ export default function TransactionCenter({ embedded = false }) {
                 aria-expanded={openMenu === "bell"}
                 onClick={() => setOpenMenu(openMenu === "bell" ? null : "bell")}
               >
-                <NavBellIcon className="tc-nav-icon" />
-                <span className="tc-nav-dot" />
+                <img src={bellIconNone} alt="Notifications" className="tc-nav-icon" width="26" height="26" />
               </button>
               {openMenu === "bell" && (
                 <div className="tc-nav-dropdown">
@@ -589,40 +572,11 @@ export default function TransactionCenter({ embedded = false }) {
                 type="button"
                 className="tc-nav-icon-btn"
                 aria-label="Account menu"
-                aria-expanded={openMenu === "profile"}
-                onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
+                title="Profile"
+                onClick={() => navigate(getRoleProfileRoute(userRole))}
               >
-                <NavProfileIcon className="tc-nav-icon tc-nav-icon--profile" />
+                <img src={profileIcon} alt="Profile" className="tc-nav-icon tc-nav-icon--profile" width="25" height="26" />
               </button>
-              {openMenu === "profile" && (
-                <div className="tc-nav-dropdown">
-                  <p className="tc-nav-dropdown-email">
-                    {currentUser?.email || "admin@hubverse.in"}
-                  </p>
-                  <button
-                    className="tc-nav-dropdown-item"
-                    onClick={() => { setOpenMenu(null); navigate(getRoleProfileRoute(userRole)); }}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      textAlign: 'left',
-                      background: 'none',
-                      border: 'none',
-                      color: '#8B5A2B',
-                      fontWeight: '600',
-                      fontSize: '13px',
-                      cursor: 'pointer',
-                      borderRadius: '6px',
-                      marginBottom: '6px'
-                    }}
-                  >
-                    My Profile
-                  </button>
-                  <button className="tc-nav-dropdown-logout" onClick={handleLogout}>
-                    Log Out
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </nav>

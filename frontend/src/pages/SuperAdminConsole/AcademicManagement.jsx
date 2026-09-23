@@ -7,6 +7,31 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Test Day"];
 
+const BRANCH_OPTIONS = [
+  "Computer Science Engineering (CSE)",
+  "Information Technology (IT)",
+  "Electronics & Communication Engineering (ECE)",
+  "Electrical & Electronics Engineering (EEE)",
+  "Mechanical Engineering (ME)",
+  "Civil Engineering (CE)",
+  "Artificial Intelligence & Machine Learning (AIML / CSM)",
+  "Artificial Intelligence & Data Science (AIDS)",
+  "Data Science (CSD)",
+  "Computer Science & Business Systems (CSBS)",
+  "Information Security (CSG)",
+  "Cyber Security (CSC / CYBER)",
+  "Electronics & Instrumentation Engineering (EIE)",
+  "Automobile Engineering (AE)",
+  "Chemical Engineering",
+  "Aeronautical / Aerospace Engineering",
+  "Bio-Technology",
+  "BBA / MBA",
+  "BCA / MCA",
+  "B.Com / M.Com",
+  "B.Sc / M.Sc",
+  "Other / Non-Engineering"
+];
+
 const generatePeriods = (startTime) => {
   let [hours, mins] = startTime.split(":").map(Number);
   if (isNaN(hours)) hours = 9;
@@ -141,7 +166,7 @@ export default function AcademicManagement() {
 
   // Filters
   const [instFilter, setInstFilter] = useState("Non-Institute (Inst 4)");
-  const [deptFilter, setDeptFilter] = useState("CSE");
+  const [deptFilter, setDeptFilter] = useState("Computer Science Engineering (CSE)");
   const [yearFilter, setYearFilter] = useState("Year 2");
   const [semFilter, setSemFilter] = useState("5"); // kept for backward logic compatibility
   const [secFilter, setSecFilter] = useState("Section A");
@@ -438,11 +463,13 @@ export default function AcademicManagement() {
         <select
           value={deptFilter}
           onChange={e => setDeptFilter(e.target.value)}
-          style={{ ...inputStyle, minWidth: "140px" }}
+          style={{ ...inputStyle, minWidth: "220px", maxWidth: "340px" }}
         >
-          <option value="CSE">CSE</option>
-          <option value="ECE">ECE</option>
-          <option value="MECH">MECH</option>
+          {BRANCH_OPTIONS.map((branch) => (
+            <option key={branch} value={branch}>
+              {branch}
+            </option>
+          ))}
         </select>
 
         <div style={{ width: "100%", height: "0" }}></div>

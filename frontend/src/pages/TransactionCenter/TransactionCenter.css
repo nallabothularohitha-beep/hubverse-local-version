@@ -194,7 +194,7 @@
 .tc-nav-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 24px;
   flex-shrink: 0;
 }
 
@@ -205,25 +205,16 @@
 }
 
 .tc-nav-icon {
-  width: 25px;
-  height: 25px;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
   cursor: pointer;
-  opacity: 0.75;
-  transition: opacity 0.2s, transform 0.15s;
-}
-
-.tc-nav-icon:hover {
-  opacity: 1;
-  transform: scale(1.08);
-}
-
-.tc-nav-icon:active {
-  transform: scale(0.92);
+  display: block;
 }
 
 .tc-nav-icon--profile {
   width: 25px;
-  height: 25px;
+  height: 26px;
 }
 
 .tc-nav-bell-wrap {
@@ -233,25 +224,27 @@
 }
 
 .tc-nav-icon-btn {
-  background: var(--tc-white, #fff);
-  border: 0.753px solid rgba(26, 26, 26, 0.12);
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  background: transparent;
+  border: none;
+  width: auto;
+  height: auto;
   padding: 0;
   margin: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font: inherit;
-  color: inherit;
-  transition: border-color 0.2s, background 0.2s;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .tc-nav-icon-btn:hover {
-  border-color: var(--tc-brown, #8B5A2B);
-  background: rgba(139, 90, 43, 0.06);
+  background: transparent;
+  transform: scale(1.15);
+  border-color: transparent;
+}
+
+.tc-nav-icon-btn:active {
+  transform: scale(0.9);
 }
 
 .tc-nav-icon-btn:focus-visible {

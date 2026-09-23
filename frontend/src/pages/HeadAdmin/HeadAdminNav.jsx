@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Search, Bell, User, LogOut, Shield } from "lucide-react";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import searchIcon from "../../assets/search.svg";
+import bellIcon from "../../assets/nav_noti.svg";
+import bellIconNone from "../../assets/nav_noti_none.svg";
+import profileIcon from "../../assets/profile-symbol.svg";
 import { auth } from "../../config/firebase";
 import { signOut } from "firebase/auth";
 import "./HeadAdmin.css";
@@ -32,6 +35,8 @@ export default function HeadAdminNav() {
       console.error("Logout failed:", err);
     }
   };
+
+  const currentUser = auth.currentUser;
 
   return (
     <nav className="ha-navbar" ref={navRef}>
@@ -97,9 +102,10 @@ export default function HeadAdminNav() {
             type="button"
             className="ha-nav-icon-btn"
             aria-label="Search"
+            aria-expanded={openMenu === "search"}
             onClick={() => setOpenMenu(openMenu === "search" ? null : "search")}
           >
-            <Search size={20} />
+            <img src={searchIcon} alt="Search" className="ha-nav-icon" width="26" height="26" />
           </button>
           {openMenu === "search" && (
             <div className="ha-nav-dropdown" style={{ width: 320 }}>
@@ -120,11 +126,12 @@ export default function HeadAdminNav() {
         <div className="ha-nav-action-wrap">
           <button
             type="button"
-            className="ha-nav-icon-btn"
+            className="ha-nav-icon-btn ha-nav-bell-wrap"
             aria-label="Notifications"
+            aria-expanded={openMenu === "bell"}
             onClick={() => setOpenMenu(openMenu === "bell" ? null : "bell")}
           >
-            <Bell size={20} />
+            <img src={bellIconNone} alt="Notifications" className="ha-nav-icon" width="26" height="26" />
           </button>
           {openMenu === "bell" && (
             <div className="ha-nav-dropdown">
@@ -139,61 +146,11 @@ export default function HeadAdminNav() {
             type="button"
             className="ha-nav-icon-btn"
             aria-label="Profile"
-            onClick={() => setOpenMenu(openMenu === "profile" ? null : "profile")}
+            title="Profile"
+            onClick={() => navigate("/headadmin/profile")}
           >
-            <User size={20} />
+            <img src={profileIcon} alt="Profile" className="ha-nav-icon ha-nav-icon--profile" width="25" height="26" />
           </button>
-          {openMenu === "profile" && (
-            <div className="ha-nav-dropdown">
-              <div style={{ display: "flex", alignItems: "center", gap: 10, paddingBottom: 12, borderBottom: "1px solid rgba(139, 90, 43, 0.12)" }}>
-                <Shield size={20} color="#8E5945" />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: "#2C1B12" }}>Head Administrator</div>
-                  <div style={{ fontSize: 12, color: "#8C7B72" }}>Platform Executive</div>
-                </div>
-              </div>
-              <button
-                onClick={() => { setOpenMenu(null); navigate("/headadmin/profile"); }}
-                style={{
-                  marginTop: 10,
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "10px 12px",
-                  background: "rgba(139, 90, 43, 0.08)",
-                  color: "#8E5945",
-                  border: "none",
-                  borderRadius: 10,
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-              >
-                <User size={16} /> My Profile
-              </button>
-              <button
-                onClick={handleLogout}
-                style={{
-                  marginTop: 8,
-                  width: "100%",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "10px 12px",
-                  background: "rgba(220, 38, 38, 0.08)",
-                  color: "#DC2626",
-                  border: "none",
-                  borderRadius: 10,
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-              >
-                <LogOut size={16} /> Sign Out
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </nav>

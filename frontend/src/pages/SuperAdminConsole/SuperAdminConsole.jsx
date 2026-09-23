@@ -16,6 +16,10 @@ import ShareModal from "../../components/Host/ShareModal";
 import EliteBroadcaster from "../../components/Host/EliteBroadcaster";
 import HostEventManagementCard from "../../components/Host/HostEventManagementCard";
 import HubverseLogo from "../../assets/Fotter_logo.png";
+import searchIcon from "../../assets/search.svg";
+import bellIcon from "../../assets/nav_noti.svg";
+import bellIconNone from "../../assets/nav_noti_none.svg";
+import profileIcon from "../../assets/profile-symbol.svg";
 import AcademicManagement from "./AcademicManagement";
 import IdentityService from "../../services/IdentityService";
 import TransactionCenter from "../TransactionCenter/TransactionCenter";
@@ -60,27 +64,7 @@ const ICON_SETTINGS = (p) => <Icon {...p}><circle cx="12" cy="12" r="3.25" /><pa
 const ICON_ACT1 = (p) => <Icon {...p}><rect x="3" y="4.5" width="18" height="16" rx="2" /><line x1="3" y1="9.5" x2="21" y2="9.5" /><line x1="8" y1="2.5" x2="8" y2="6.5" /><line x1="16" y1="2.5" x2="16" y2="6.5" /></Icon>;
 const ICON_ACT2 = (p) => <Icon {...p}><circle cx="9" cy="8" r="3.25" /><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" /><path d="M16 4.3c1.6.6 2.75 2.15 2.75 3.95 0 1.8-1.15 3.35-2.75 3.95" /><path d="M18.5 13.8c2.15.7 3.75 2.75 4 5.2" /></Icon>;
 const ICON_ACT3 = (p) => <Icon {...p}><rect x="2.5" y="5.5" width="19" height="13" rx="2.2" /><line x1="2.5" y1="9.5" x2="21.5" y2="9.5" /><line x1="6" y1="14.5" x2="10" y2="14.5" /></Icon>;
-// ── Nav icons — inline SVGs (stable, no expiring Figma links) ──
-// Kept in sync with HostManage.jsx's icon set so every page's navbar matches exactly.
-const NavIcon = ({ size = 22, className, style, children }) => (
-  <svg
-    className={className}
-    style={style}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-const NavSearchIcon = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
-const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+
 
 // ── HELPERS ──────────────────────────────────────────────────────────
 const timeAgo = (timestamp) => {
@@ -690,15 +674,19 @@ function SuperAdminConsole() {
     try {
       const getAdminRegistry = httpsCallable(functions, "getAdminUserRegistry");
 
-      // Determine which role to fetch based on active tab
-      const targetRole = activeTab === 'admins' ? 'admin' : 'student';
+      // Fetch both students and admins in parallel
+      const [studentRes, adminRes] = await Promise.all([
+        getAdminRegistry({ targetRole: 'student' }).catch(err => { console.warn("student fetch error:", err); return { data: [] }; }),
+        getAdminRegistry({ targetRole: 'admin' }).catch(err => { console.warn("admin fetch error:", err); return { data: [] }; })
+      ]);
 
-      const response = await getAdminRegistry({ targetRole });
-      const rawList = response.data || [];
+      const rawStudents = studentRes.data || [];
+      const rawAdmins = adminRes.data || [];
+      const allRaw = [...rawStudents, ...rawAdmins];
 
       // 🔐 Batch Decrypt via Secure Cloud Tunnel
       const allTokens = [];
-      rawList.forEach(u => {
+      allRaw.forEach(u => {
         if (u.name) allTokens.push(u.name);
         if (u.phone) allTokens.push(u.phone);
         if (u.mobile) allTokens.push(u.mobile);
@@ -720,61 +708,66 @@ function SuperAdminConsole() {
         await DataCipher.decryptBatch([...new Set(allTokens.filter(Boolean))]);
       }
 
-      const newProfiles = {};
-      const decryptedList = await Promise.all(rawList.map(async u => {
-        const name = getCleanVal(u.name) || u.name || "Unnamed User";
-        const phone = getCleanVal(u.phone || u.mobile || u.contact);
-        const institute = getCleanVal(u.institute || u.college || u.university || u.institute_name);
-        let roll_no = getCleanVal(u.roll_no || u.rollNumber || u.rollNo);
-        let branch = getCleanVal(u.branch || u.department);
-        let year = getCleanVal(u.year || u.academic_year);
+      const processList = async (list) => {
+        const newProfiles = {};
+        const decrypted = await Promise.all(list.map(async u => {
+          const name = getCleanVal(u.name) || u.name || "Unnamed User";
+          const phone = getCleanVal(u.phone || u.mobile || u.contact);
+          const institute = getCleanVal(u.institute || u.college || u.university || u.institute_name);
+          let roll_no = getCleanVal(u.roll_no || u.rollNumber || u.rollNo);
+          let branch = getCleanVal(u.branch || u.department);
+          let year = getCleanVal(u.year || u.academic_year);
 
-        if (year) {
-          const yearMatch = year.match(/([1-4])(?:st|nd|rd|th)?/i);
-          if (yearMatch) {
-            const num = yearMatch[1];
-            const s = num === '1' ? '1st' : num === '2' ? '2nd' : num === '3' ? '3rd' : '4th';
-            year = `${s} Year`;
+          if (year) {
+            const yearMatch = year.match(/([1-4])(?:st|nd|rd|th)?/i);
+            if (yearMatch) {
+              const num = yearMatch[1];
+              const s = num === '1' ? '1st' : num === '2' ? '2nd' : num === '3' ? '3rd' : '4th';
+              year = `${s} Year`;
+            }
           }
-        }
 
-        if ((!branch || branch === "N/A" || !year || year === "N/A") && roll_no) {
-          try {
-            const enriched = await IdentityService.getDetails(roll_no, u.institute_id || "1");
-            if (!branch || branch === "N/A") branch = enriched?.branch || "";
-            if (!year || year === "N/A") year = enriched?.year || "";
-          } catch (_) { }
-        }
+          if ((!branch || branch === "N/A" || !year || year === "N/A") && roll_no) {
+            try {
+              const enriched = await IdentityService.getDetails(roll_no, u.institute_id || "1");
+              if (!branch || branch === "N/A") branch = enriched?.branch || "";
+              if (!year || year === "N/A") year = enriched?.year || "";
+            } catch (_) { }
+          }
 
-        newProfiles[u.id] = {
-          name,
-          phone,
-          institute,
-          roll_no,
-          branch,
-          year
-        };
+          newProfiles[u.id] = {
+            name,
+            phone,
+            institute,
+            roll_no,
+            branch,
+            year
+          };
 
-        return {
-          ...u,
-          name,
-          phone,
-          institute,
-          roll_no,
-          rollNumber: roll_no,
-          branch,
-          department: branch,
-          year
-        };
-      }));
+          return {
+            ...u,
+            name,
+            phone,
+            institute,
+            roll_no,
+            rollNumber: roll_no,
+            branch,
+            department: branch,
+            year
+          };
+        }));
 
-      setDecryptedProfiles(prev => ({ ...prev, ...newProfiles }));
+        setDecryptedProfiles(prev => ({ ...prev, ...newProfiles }));
+        return decrypted;
+      };
 
-      if (activeTab === 'admins') {
-        setAdmins(decryptedList);
-      } else {
-        setUsers(decryptedList);
-      }
+      const [decryptedStudents, decryptedAdmins] = await Promise.all([
+        processList(rawStudents),
+        processList(rawAdmins)
+      ]);
+
+      setUsers(decryptedStudents);
+      setAdmins(decryptedAdmins);
 
     } catch (err) {
       console.error("User Fetch Error:", err);
@@ -2032,7 +2025,7 @@ function SuperAdminConsole() {
               aria-expanded={openMenu === 'search'}
               onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
             >
-              <NavSearchIcon className="ah-nav-icon" />
+              <img src={searchIcon} alt="Search" className="ah-nav-icon" width="26" height="26" />
             </button>
             {openMenu === 'search' && (
               <div className="ah-nav-search-box">
@@ -2055,8 +2048,7 @@ function SuperAdminConsole() {
               aria-expanded={openMenu === 'bell'}
               onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
             >
-              <NavBellIcon className="ah-nav-icon" />
-              <span className="ah-nav-dot" />
+              <img src={bellIconNone} alt="Notifications" className="ah-nav-icon" width="26" height="26" />
             </button>
             {openMenu === 'bell' && (
               <div className="ah-nav-dropdown">
@@ -2071,36 +2063,11 @@ function SuperAdminConsole() {
               type="button"
               className="ah-nav-icon-btn"
               aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+              title="Profile"
+              onClick={() => navigate('/superadmin/profile')}
             >
-              <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
+              <img src={profileIcon} alt="Profile" className="ah-nav-icon ah-nav-icon--profile" width="25" height="26" />
             </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button
-                  className="ah-nav-dropdown-item"
-                  onClick={() => { setOpenMenu(null); navigate('/superadmin/profile'); }}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    textAlign: 'left',
-                    background: 'none',
-                    border: 'none',
-                    color: '#8B5A2B',
-                    fontWeight: '600',
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                    borderRadius: '6px',
-                    marginBottom: '6px'
-                  }}
-                >
-                  My Profile
-                </button>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
           </div>
         </div>
       </header>
@@ -2952,6 +2919,10 @@ function SuperAdminConsole() {
             if (selectedInstFilter !== "ALL") {
               if (activeTab === 'users') {
                 filteredUsers = filteredUsers.filter(u => {
+                  const roleStr = (u.role || "student").toLowerCase();
+                  if (selectedInstFilter === "student") return roleStr === "student" || roleStr === "user";
+                  if (selectedInstFilter === "faculty") return roleStr === "faculty";
+                  if (selectedInstFilter === "admin") return ["admin", "host", "coadmin"].includes(roleStr);
                   const yearStr = String(u.year || (decryptedProfiles[u.id]?.year) || "Unknown");
                   return yearStr.includes(selectedInstFilter) || selectedInstFilter === yearStr;
                 });
@@ -2970,10 +2941,11 @@ function SuperAdminConsole() {
 
             const displayUsers = foundUser ? [foundUser] : filteredUsers;
 
-            const totalUsers = displayUsers.length;
-            const facultyCount = displayUsers.filter(u => (u.role || '').toLowerCase() === 'faculty').length;
-            const adminsCount = displayUsers.filter(u => ['admin', 'superadmin', 'master'].includes((u.role || '').toLowerCase())).length;
-            const studentsCount = totalUsers - facultyCount - adminsCount;
+            const totalStudentsCount = users.filter(u => (u.role || '').toLowerCase() !== 'faculty').length;
+            const facultyCount = users.filter(u => (u.role || '').toLowerCase() === 'faculty').length;
+            const adminsCount = admins.length;
+            const totalUsersCount = totalStudentsCount + facultyCount + adminsCount;
+            const studentsCount = totalStudentsCount;
 
             return (
               <div className="um-container">
@@ -3069,7 +3041,7 @@ function SuperAdminConsole() {
                     <div className="um-stat-icon-wrap"><Users size={22} color="#7D4C33" strokeWidth={2} /></div>
                     <div className="um-stat-info">
                       <div className="um-stat-label">Total Users</div>
-                      <div className="um-stat-value">{totalUsers}</div>
+                      <div className="um-stat-value">{totalUsersCount}</div>
                       <div className="um-stat-sub">Across all roles</div>
                     </div>
                   </div>

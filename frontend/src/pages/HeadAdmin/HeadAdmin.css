@@ -145,31 +145,67 @@
 .ha-nav-actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 24px;
   z-index: 10;
+  margin-left: auto;
 }
 
 .ha-nav-action-wrap {
   position: relative;
 }
 
+.ha-nav-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  cursor: pointer;
+  display: block;
+}
+
+.ha-nav-bell-wrap {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
 .ha-nav-icon-btn {
   background: transparent;
   border: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #8E5945;
-  transition: background 0.2s, transform 0.15s;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .ha-nav-icon-btn:hover {
-  background: rgba(142, 89, 69, 0.1);
-  transform: translateY(-1px);
+  background: transparent;
+  transform: scale(1.15);
+  border-color: transparent;
+}
+
+.ha-nav-icon-btn:active {
+  transform: scale(0.9);
+}
+
+.ha-nav-dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #EF4444;
+  border: 1.5px solid #FFF1E1;
+}
+
+.ha-nav-icon--profile {
+  width: 25px;
+  height: 25px;
 }
 
 .ha-nav-dropdown {
@@ -185,11 +221,41 @@
   z-index: 1001;
 }
 
+.ha-nav-dropdown-email {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2C1B12;
+  margin: 0 0 10px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(139, 90, 43, 0.12);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ha-nav-dropdown-empty {
   font-size: 13.5px;
   color: #8C7B72;
   text-align: center;
   margin: 12px 0;
+}
+
+.ha-nav-dropdown-logout {
+  width: 100%;
+  padding: 8px 12px;
+  background: rgba(220, 38, 38, 0.08);
+  color: #DC2626;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.ha-nav-dropdown-logout:hover {
+  background: rgba(220, 38, 38, 0.15);
 }
 
 /* ── MAIN CONTENT CONTAINER ── */

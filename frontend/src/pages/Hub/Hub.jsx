@@ -9,8 +9,10 @@ import { db, auth } from "../../config/firebase";
 import { useAuth } from "../../context/AuthContext";
 import { getRoleHomeRoute, getRoleEventsRoute, getRoleTransactionsRoute, getRoleProfileRoute } from "../../utils/navigation";
 import HubverseLogo from "../../assets/Fotter_logo.png";
-
-
+import searchIcon from "../../assets/search.svg";
+import bellIcon from "../../assets/nav_noti.svg";
+import bellIconNone from "../../assets/nav_noti_none.svg";
+import profileIcon from "../../assets/profile-symbol.svg";
 import "../AdminConsole/AdminConsole.css";
 import "./Hub.css";
 
@@ -18,27 +20,7 @@ import "./Hub.css";
 // figma.com/api/mcp/asset/... URL, which only resolved during a local
 // Figma Dev-Mode MCP session and 404'd everywhere else.
 
-// ── Nav icons — inline SVGs (stable, no expiring Figma links) ──
-// Kept in sync with HostManage.jsx / AdminConsole.jsx so every page's navbar matches exactly.
-const NavIcon = ({ size = 22, className, style, children }) => (
-  <svg
-    className={className}
-    style={style}
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-const NavSearchIcon = (p) => <NavIcon {...p}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></NavIcon>;
-const NavBellIcon = (p) => <NavIcon {...p}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></NavIcon>;
-const NavProfileIcon = (p) => <NavIcon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 4-7 8-7s8 3 8 7" /></NavIcon>;
+
 
 // Cosmetic short-link domain shown in the UI (matches the Figma design).
 // The link itself still resolves through the app's real /h/:code route —
@@ -340,7 +322,7 @@ function Hub() {
               aria-expanded={openMenu === 'search'}
               onClick={() => setOpenMenu(openMenu === 'search' ? null : 'search')}
             >
-              <NavSearchIcon className="ah-nav-icon" />
+              <img src={searchIcon} alt="Search" className="ah-nav-icon" width="26" height="26" />
             </button>
             {openMenu === 'search' && (
               <div className="ah-nav-search-box">
@@ -362,8 +344,7 @@ function Hub() {
               aria-expanded={openMenu === 'bell'}
               onClick={() => setOpenMenu(openMenu === 'bell' ? null : 'bell')}
             >
-              <NavBellIcon className="ah-nav-icon" />
-              <span className="ah-nav-dot" />
+              <img src={bellIconNone} alt="Notifications" className="ah-nav-icon" width="26" height="26" />
             </button>
             {openMenu === 'bell' && (
               <div className="ah-nav-dropdown">
@@ -377,36 +358,11 @@ function Hub() {
               type="button"
               className="ah-nav-icon-btn"
               aria-label="Account menu"
-              aria-expanded={openMenu === 'profile'}
-              onClick={() => setOpenMenu(openMenu === 'profile' ? null : 'profile')}
+              title="Profile"
+              onClick={() => navigate(getRoleProfileRoute(userRole))}
             >
-              <NavProfileIcon className="ah-nav-icon ah-nav-icon--profile" />
+              <img src={profileIcon} alt="Profile" className="ah-nav-icon ah-nav-icon--profile" width="25" height="26" />
             </button>
-            {openMenu === 'profile' && (
-              <div className="ah-nav-dropdown">
-                <p className="ah-nav-dropdown-email">{currentUser?.email || 'admin@hubverse.in'}</p>
-                <button
-                  className="ah-nav-dropdown-item"
-                  onClick={() => { setOpenMenu(null); navigate(getRoleProfileRoute(userRole)); }}
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    textAlign: 'left',
-                    background: 'none',
-                    border: 'none',
-                    color: '#8B5A2B',
-                    fontWeight: '600',
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                    borderRadius: '6px',
-                    marginBottom: '6px'
-                  }}
-                >
-                  My Profile
-                </button>
-                <button className="ah-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-              </div>
-            )}
           </div>
         </div>
       </nav>

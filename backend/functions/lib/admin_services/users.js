@@ -119,11 +119,12 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
     return []; // Cannot filter if we don't know their institute
   }
 
-  let rolesToQuery = [targetRole.toLowerCase(), targetRole.toUpperCase()];
-  if (targetRole.toLowerCase() === 'student' || targetRole.toLowerCase() === 'user') {
-    rolesToQuery = ["student", "user", "USER", "Student", "STUDENT"];
-  } else if (targetRole.toLowerCase() === 'admin' || targetRole.toLowerCase() === 'host') {
-    rolesToQuery = ["admin", "ADMIN", "host", "HOST", "Admin"];
+  const targetRoleLower = (targetRole || "").toLowerCase();
+  let rolesToQuery = null;
+  if (targetRoleLower === 'student' || targetRoleLower === 'user') {
+    rolesToQuery = ["student", "user", "faculty"];
+  } else if (targetRoleLower === 'admin' || targetRoleLower === 'host') {
+    rolesToQuery = ["admin", "host", "coadmin"];
   }
 
   // Fetch and filter in memory to avoid composite index errors and missing fields
@@ -140,10 +141,12 @@ exports.getAdminUserRegistry = onCall({ cors: true }, async (request) => {
   });
 
   // Filter by role
-  results = results.filter(u => {
-    const r = u.role || "user";
-    return rolesToQuery.includes(r);
-  });
+  if (rolesToQuery) {
+    results = results.filter(u => {
+      const r = (u.role || "user").toLowerCase();
+      return rolesToQuery.includes(r);
+    });
+  }
 
   // Enforce college isolation for SUPERADMIN
   if (callerRole === "SUPERADMIN") {

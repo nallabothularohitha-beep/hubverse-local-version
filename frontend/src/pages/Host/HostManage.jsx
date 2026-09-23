@@ -9,8 +9,12 @@ import ShareModal from '../../components/Host/ShareModal';
 import EliteBroadcaster from '../../components/Host/EliteBroadcaster';
 import HostEventManagementCard from '../../components/Host/HostEventManagementCard';
 import DataCipher from '../../utils/DataCipher';
-import { getRoleHomeRoute, getRoleTransactionsRoute, getRoleHubRoute } from '../../utils/navigation';
+import { getRoleHomeRoute, getRoleTransactionsRoute, getRoleHubRoute, getRoleProfileRoute } from '../../utils/navigation';
 import LogoImage from '../../assets/Fotter_logo.png';
+import searchIcon from '../../assets/search.svg';
+import bellIcon from '../../assets/nav_noti.svg';
+import bellIconNone from '../../assets/nav_noti_none.svg';
+import profileIcon from '../../assets/profile-symbol.svg';
 import './HostManage.css';
 
 // NOTE: This used to point at Figma-exported asset URLs (figma.com/api/mcp/asset/...).
@@ -470,7 +474,7 @@ const HostManage = () => {
                             aria-label="Search your events"
                             aria-expanded={navSearchOpen}
                             onClick={() => { setNavSearchOpen(o => !o); setOpenMenu(null); }}
-                        ><SearchIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} /></button>
+                        ><img src={searchIcon} alt="Search" className="hm-nav-icon" width="26" height="26" /></button>
                         {navSearchOpen && (
                             <div className="hm-nav-search-box">
                                 <input
@@ -491,8 +495,7 @@ const HostManage = () => {
                             aria-expanded={openMenu === 'bell'}
                             onClick={() => { setOpenMenu(m => (m === 'bell' ? null : 'bell')); setNavSearchOpen(false); }}
                         >
-                            <BellIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} />
-                            <span className="hm-nav-dot" />
+                            <img src={bellIconNone} alt="Notifications" className="hm-nav-icon" width="26" height="26" />
                         </button>
                         {openMenu === 'bell' && (
                             <div className="hm-nav-dropdown">
@@ -505,33 +508,9 @@ const HostManage = () => {
                             type="button"
                             className="hm-nav-icon-btn"
                             aria-label="Account menu"
-                            aria-expanded={openMenu === 'profile'}
-                            onClick={() => { setOpenMenu(m => (m === 'profile' ? null : 'profile')); setNavSearchOpen(false); }}
-                        ><ProfileIcon size={22} className="hm-nav-icon" style={{ display: 'block' }} /></button>
-                        {openMenu === 'profile' && (
-                            <div className="hm-nav-dropdown hm-nav-dropdown--profile">
-                                <p className="hm-nav-dropdown-email">{auth.currentUser?.email || 'Host Account'}</p>
-                                <button
-                                    onClick={() => { setOpenMenu(null); navigate('/admin/profile'); }}
-                                    style={{
-                                        width: '100%',
-                                        padding: '8px 12px',
-                                        textAlign: 'left',
-                                        background: 'none',
-                                        border: 'none',
-                                        color: '#8B5A2B',
-                                        fontWeight: '600',
-                                        fontSize: '13px',
-                                        cursor: 'pointer',
-                                        borderRadius: '6px',
-                                        marginBottom: '6px'
-                                    }}
-                                >
-                                    My Profile
-                                </button>
-                                <button className="hm-nav-dropdown-logout" onClick={handleLogout}>Log Out</button>
-                            </div>
-                        )}
+                            title="Profile"
+                            onClick={() => navigate(getRoleProfileRoute(role))}
+                        ><img src={profileIcon} alt="Profile" className="hm-nav-icon" width="25" height="26" /></button>
                     </div>
                 </div>
             </nav>

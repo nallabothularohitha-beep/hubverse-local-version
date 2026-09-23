@@ -62,9 +62,9 @@ const HostAttendanceCenter = lazy(() => import("./pages/Host/HostAttendanceCente
 const UserFeedbackPage = lazy(() => import("./pages/Registration/UserFeedbackPage"));
 const ComingSoon = lazy(() => import("./pages/Common/ComingSoon"));
 const NotFound = lazy(() => import("./pages/NotFound/NotFound"));
-const AdminProfileWrapper = lazy(() => import("./pages/AdminConsole/AdminProfileWrapper"));
-const SuperAdminProfileWrapper = lazy(() => import("./pages/SuperAdminConsole/SuperAdminProfileWrapper"));
-const HeadAdminProfileWrapper = lazy(() => import("./pages/HeadAdmin/HeadAdminProfileWrapper"));
+const AdminProfile = lazy(() => import("./pages/Profile/AdminProfile"));
+const SuperAdminProfile = lazy(() => import("./pages/Profile/SuperAdminProfile"));
+const HeadAdminProfile = lazy(() => import("./pages/Profile/HeadAdminProfile"));
 import SEO from "./components/Security/SEO";
 import useCachePurge from "./hooks/useCachePurge";
 
@@ -74,11 +74,16 @@ import useCachePurge from "./hooks/useCachePurge";
 function getStoredRole() {
   try {
     const stored = localStorage.getItem("user");
-    if (!stored) return null;
-    const r = JSON.parse(stored).role?.toLowerCase() || null;
-    return r === 'master' ? 'headadmin' : r;
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      const r = (parsed.role || localStorage.getItem("userRole") || "").toLowerCase();
+      if (r) return r === 'master' ? 'headadmin' : r;
+    }
+    const r2 = (localStorage.getItem("userRole") || "").toLowerCase();
+    return r2 === 'master' ? 'headadmin' : (r2 || null);
   } catch {
-    return null;
+    const r3 = (localStorage.getItem("userRole") || "").toLowerCase();
+    return r3 === 'master' ? 'headadmin' : (r3 || null);
   }
 }
 
@@ -304,7 +309,7 @@ function Layout() {
                   <Route path="/admin/host/attendance/:eventId" element={<RoleGuard allowedRoles={['admin']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
                   <Route path="/admin/transactions"          element={<RoleGuard allowedRoles={['admin']}><PageTransition><TransactionCenter /></PageTransition></RoleGuard>} />
                   <Route path="/admin/hub"                   element={<RoleGuard allowedRoles={['admin']}><PageTransition><Hub /></PageTransition></RoleGuard>} />
-                  <Route path="/admin/profile"               element={<RoleGuard allowedRoles={['admin']}><PageTransition><AdminProfileWrapper /></PageTransition></RoleGuard>} />
+                  <Route path="/admin/profile"               element={<RoleGuard allowedRoles={['admin', 'host']}><PageTransition><AdminProfile /></PageTransition></RoleGuard>} />
 
                   {/* ───────────────────────────────────────────────────────────── */}
                   {/* ROLE 4: SUPER ADMIN — College-level leadership & academics    */}
@@ -323,7 +328,7 @@ function Layout() {
                   <Route path="/superadmin/host/attendance/:eventId"    element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
                   <Route path="/superadmin/transactions"                element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><TransactionCenter /></PageTransition></RoleGuard>} />
                   <Route path="/superadmin/hub"                         element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><Hub /></PageTransition></RoleGuard>} />
-                  <Route path="/superadmin/profile"                     element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminProfileWrapper /></PageTransition></RoleGuard>} />
+                  <Route path="/superadmin/profile"                     element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminProfile /></PageTransition></RoleGuard>} />
                   <Route path="/superadmin/host/manage"                 element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminHostManage /></PageTransition></RoleGuard>} />
                   <Route path="/superadmin/*"                           element={<RoleGuard allowedRoles={['superadmin']}><PageTransition><SuperAdminConsole /></PageTransition></RoleGuard>} />
 
@@ -353,7 +358,7 @@ function Layout() {
                   <Route path="/headadmin/host/attendance/:eventId"     element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HostAttendanceCenter /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/transactions"                 element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><TransactionCenter /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/hub"                          element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><Hub /></PageTransition></RoleGuard>} />
-                  <Route path="/headadmin/profile"                      element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminProfileWrapper /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/profile"                      element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminProfile /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/*"                            element={<Navigate to="/headadmin" replace />} />
 
                   {/* ───────────────────────────────────────────────────────────── */}

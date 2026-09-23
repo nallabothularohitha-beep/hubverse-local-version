@@ -18,8 +18,28 @@ const Navbar = () => {
   const location = useLocation();
   const { unreadCount } = useNotifications();
   const [scrolled, setScrolled] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [userRole, setUserRole] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      const r = (stored ? JSON.parse(stored).role : localStorage.getItem("userRole") || "").toLowerCase();
+      return ['admin', 'host', 'headadmin', 'superadmin', 'master'].includes(r);
+    } catch {
+      return false;
+    }
+  });
+  const [userRole, setUserRole] = useState(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (stored) {
+        const u = JSON.parse(stored);
+        const r = (u.role || localStorage.getItem("userRole") || "").toLowerCase();
+        return r === "master" ? "headadmin" : (r || null);
+      }
+      return (localStorage.getItem("userRole") || "").toLowerCase() || null;
+    } catch {
+      return null;
+    }
+  });
   const [authLoading, setAuthLoading] = useState(true);
   const [profileAvatar, setProfileAvatar] = useState("");
 

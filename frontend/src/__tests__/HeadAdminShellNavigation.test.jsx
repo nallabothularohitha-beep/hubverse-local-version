@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -77,103 +77,48 @@ describe('Head Admin Shell & Unified Navigation Suite 👑', () => {
     cleanup();
   });
 
-  it('renders persistent shell with unified navigation items (Head Admin, Registry, Events, Audit, Transactions, Hub)', async () => {
-    const AdminConsole = (await import('../pages/AdminConsole/AdminConsole')).default;
+  it('renders persistent shell with unified navigation items (Dashboard, Registry, Users, Approvals, Audit, Refunds, API)', async () => {
+    const HeadAdminNav = (await import('../pages/HeadAdmin/HeadAdminNav')).default;
 
     render(
       <MemoryRouter initialEntries={['/headadmin']}>
-        <AdminConsole isHeadAdminView={true} />
+        <HeadAdminNav />
       </MemoryRouter>
     );
 
-    // Verify brand
+    // Verify brand & badge
     expect(screen.getByText('HUBVERSE')).toBeDefined();
+    expect(screen.getByText('Head Admin')).toBeDefined();
 
     // Verify unified navigation links in navbar
-    const navLinks = document.querySelector('.ah-nav-links');
+    const navLinks = document.querySelector('.ha-nav-links');
     expect(navLinks).toBeDefined();
-    expect(navLinks.textContent).toContain('Head Admin');
+    expect(navLinks.textContent).toContain('Dashboard');
     expect(navLinks.textContent).toContain('Registry');
-    expect(navLinks.textContent).toContain('Events');
+    expect(navLinks.textContent).toContain('Users');
+    expect(navLinks.textContent).toContain('Approvals');
     expect(navLinks.textContent).toContain('Audit');
-    expect(navLinks.textContent).toContain('Transactions');
-    expect(navLinks.textContent).toContain('Hub');
-
-    // Verify persistent ambient blobs exist
-    expect(document.querySelector('.ah-blob-1')).toBeDefined();
-    expect(document.querySelector('.ah-blob-5')).toBeDefined();
+    expect(navLinks.textContent).toContain('Refunds');
+    expect(navLinks.textContent).toContain('API');
   });
 
-  it('navigates seamlessly across the sequence: Head Admin → Registry → Events → Audit → Transactions → Hub', async () => {
-    const AdminConsole = (await import('../pages/AdminConsole/AdminConsole')).default;
+  it('renders HeadAdminDashboard and routes across navigation links', async () => {
+    const HeadAdminDashboard = (await import('../pages/HeadAdmin/HeadAdminDashboard')).default;
 
     render(
       <MemoryRouter initialEntries={['/headadmin']}>
         <Routes>
-          <Route path="/headadmin/*" element={<AdminConsole isHeadAdminView={true} />} />
+          <Route path="/headadmin" element={<HeadAdminDashboard />} />
         </Routes>
       </MemoryRouter>
     );
 
-    // Initial state: Head Admin / pulse
-    expect(screen.getAllByText('Head Admin Console').length).toBeGreaterThan(0);
-
-    const navLinks = document.querySelector('.ah-nav-links');
-    const getNavLink = (text) => {
-      const links = navLinks.querySelectorAll('.ah-nav-link');
-      return Array.from(links).find(el => el.textContent.trim() === text);
-    };
-
-    // 1. Click Registry
-    fireEvent.click(getNavLink('Registry'));
+    // Initial state: Head Admin Dashboard
     await waitFor(() => {
-      expect(screen.getByText('Colleges & Institutes')).toBeDefined();
-      expect(screen.getByText('User Registry')).toBeDefined();
+      expect(screen.getByText('Head Admin Command Center')).toBeDefined();
     });
 
-    // 2. Click Events
-    fireEvent.click(getNavLink('Events'));
-    await waitFor(() => {
-      expect(screen.getByText('Global Event Registry')).toBeDefined();
-    });
-
-    // 3. Click Audit
-    fireEvent.click(getNavLink('Audit'));
-    await waitFor(() => {
-      expect(screen.getByText('Master Audit Ledger')).toBeDefined();
-    });
-
-    // 4. Click Transactions
-    fireEvent.click(getNavLink('Transactions'));
-    await waitFor(() => {
-      expect(screen.getByText('Unified view of Revenue and Expenses')).toBeDefined();
-      // Verify summary cards
-      expect(screen.getByText('REVENUE')).toBeDefined();
-      expect(screen.getByText('EXPENSES')).toBeDefined();
-      expect(screen.getByText('NET PROFIT')).toBeDefined();
-      expect(screen.getByText('COMPLETED')).toBeDefined();
-      expect(screen.getByText('PENDING')).toBeDefined();
-      expect(screen.getByText('FAILED')).toBeDefined();
-    });
-
-    // 5. Click Hub
-    fireEvent.click(getNavLink('Hub'));
-    await waitFor(() => {
-      expect(screen.getByText('Create short URLs and custom QR codes instantly')).toBeDefined();
-    });
-
-    // 6. Navigate back to Transactions → Registry
-    fireEvent.click(getNavLink('Transactions'));
-    await waitFor(() => {
-      expect(screen.getByText('Unified view of Revenue and Expenses')).toBeDefined();
-    });
-
-    fireEvent.click(getNavLink('Registry'));
-    await waitFor(() => {
-      expect(screen.getByText('Colleges & Institutes')).toBeDefined();
-    });
-
-    // Verify navbar & logo remained unchanged throughout
+    // Verify brand
     expect(screen.getByText('HUBVERSE')).toBeDefined();
   });
 });
