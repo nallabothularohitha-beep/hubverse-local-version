@@ -59,11 +59,11 @@ function Home() {
         const cache = localStorage.getItem("home_data_cache_v8");
         const cacheTime = localStorage.getItem("home_data_cache_time_v8");
         
-        // Show cache immediately if valid (or if we're just recovering from a network error)
-        if (!force && cache && cacheTime && (Date.now() - parseInt(cacheTime) < 30 * 60 * 1000)) {
-          console.log("DEBUG: Using Home Cache (Economy Mode)");
-          setHomeData(JSON.parse(cache));
-          return;
+        // Stale-While-Revalidate: display cache immediately for zero latency, then refresh in background
+        if (!force && cache) {
+          try {
+            setHomeData(JSON.parse(cache));
+          } catch (_) {}
         }
 
         console.log("DEBUG: Fetching Home Data from network...");

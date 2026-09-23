@@ -447,6 +447,12 @@ const HostManage = () => {
                 timestamp: serverTimestamp()
             });
             setDeleteModal({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
+            localStorage.removeItem("home_data_cache_v8");
+            localStorage.removeItem("home_data_cache_time_v8");
+            try {
+                const CacheStore = (await import("../../utils/CacheStore")).default;
+                await CacheStore.remove("browse_events_v12");
+            } catch (_) {}
         } catch (err) { console.error(err); alert("Failed to delete event."); }
     };
 

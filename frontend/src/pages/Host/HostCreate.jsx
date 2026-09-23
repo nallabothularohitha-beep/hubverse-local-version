@@ -1444,9 +1444,12 @@ const HostCreate = () => {
             });
             await Promise.all(subEventsPromises);
 
+            localStorage.removeItem("home_data_cache_v8");
+            localStorage.removeItem("home_data_cache_time_v8");
             localStorage.removeItem("home_data_cache_v9");
             localStorage.removeItem("browse_events_cache_v9");
             localStorage.removeItem("browse_featured_cache_v9");
+            CacheStore.remove("browse_events_v12").catch(() => {});
             CacheStore.remove("browse_events_v11").catch(() => {});
 
             const eventUrl = `https://hubverse.in/event/register?event=${eventId || ''}`;

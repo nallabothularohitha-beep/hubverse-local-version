@@ -65,6 +65,10 @@ const HostEventManagementCard = ({
       : !!event.feedbackOpen
   );
 
+  const [isPublic, setIsPublic] = useState(
+    event.visibility ? event.visibility === 'public' : (event.is_active !== false)
+  );
+
   useEffect(() => {
     setQrScanning(
       event.qrScanningEnabled !== undefined
@@ -80,6 +84,9 @@ const HostEventManagementCard = ({
       event.feedbackEnabled !== undefined
         ? !!event.feedbackEnabled
         : !!event.feedbackOpen
+    );
+    setIsPublic(
+      event.visibility ? event.visibility === 'public' : (event.is_active !== false)
     );
   }, [event]);
 
@@ -114,6 +121,18 @@ const HostEventManagementCard = ({
           feedbackEnabled: newVal,
           feedbackOpen: newVal,
         });
+      } else if (field === "visibility") {
+        setIsPublic(newVal);
+        await updateDoc(docRef, {
+          is_active: newVal,
+          visibility: newVal ? "public" : "draft",
+        });
+        localStorage.removeItem("home_data_cache_v8");
+        localStorage.removeItem("home_data_cache_time_v8");
+        try {
+          const CacheStore = (await import("../../utils/CacheStore")).default;
+          await CacheStore.remove("browse_events_v12");
+        } catch (_) {}
       }
     } catch (err) {
       console.error(`Failed to update ${field}:`, err);
@@ -167,6 +186,11 @@ const HostEventManagementCard = ({
         <div className="host-date-badge">
           <span className="host-date-month">{dateBadge.month}</span>
           <span className="host-date-day">{dateBadge.day}</span>
+        </div>
+
+        {/* Top Visibility Pill */}
+        <div className={`host-visibility-pill ${isPublic ? 'is-public' : 'is-draft'}`}>
+          {isPublic ? '● Public' : '○ Draft'}
         </div>
 
         {/* Top-Right Three Dots Menu */}
@@ -433,6 +457,26 @@ const HostEventManagementCard = ({
                 type="checkbox"
                 checked={feedbackEnabled}
                 onChange={(e) => toggleSetting("feedback", e.target.checked)}
+              />
+              <span className="host-slider" />
+            </label>
+          </div>
+
+          {/* Toggle 4: Public Visibility */}
+          <div className="host-toggle-row">
+            <div className="host-toggle-label">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="2" y1="12" x2="22" y2="12" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              <span>{isPublic ? "Public (Live)" : "Draft (Hidden)"}</span>
+            </div>
+            <label className="host-switch" onClick={(e) => e.stopPropagation()}>
+              <input
+                type="checkbox"
+                checked={isPublic}
+                onChange={(e) => toggleSetting("visibility", e.target.checked)}
               />
               <span className="host-slider" />
             </label>
