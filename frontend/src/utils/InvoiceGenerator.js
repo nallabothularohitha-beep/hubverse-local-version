@@ -2,6 +2,21 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 export const generateInvoice = (registration, event) => {
+    // Only paid events/registrations have invoices
+    const isPaid = Boolean(
+        event?.is_paid ||
+        event?.isPaidEvent ||
+        (event?.price && Number(event.price) > 0) ||
+        (event?.eventFee && Number(event.eventFee) > 0) ||
+        (registration?.finalPrice && Number(registration.finalPrice) > 0) ||
+        registration?.paymentId
+    );
+
+    if (!isPaid && (!registration?.finalPrice || Number(registration.finalPrice) <= 0) && !registration?.paymentId) {
+        console.warn("Invoice generation skipped: Only paid events support invoices/receipts.");
+        return;
+    }
+
     const doc = new jsPDF();
     const primaryColor = [61, 45, 38]; // Hubverse Dark Brown
     const goldColor = [139, 90, 43];    // Hubverse Gold

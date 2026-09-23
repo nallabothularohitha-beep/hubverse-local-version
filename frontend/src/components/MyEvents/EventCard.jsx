@@ -200,9 +200,9 @@ const EventCard = ({ event, onViewQr, onFeedback }) => {
             {event.isOnline ? "Dashboard" : "View QR"}
           </button>
 
-          {(event.paid || event.paymentId || event.finalPrice > 0) && (
+          {(event.is_paid || event.isPaidEvent || (event.finalPrice && Number(event.finalPrice) > 0) || Boolean(event.paymentId)) && (
             <button className="btn-event-details invoice-btn-card" onClick={handleInvoice}>
-              <svg xmlns="http://w3.org" viewBox="0 0 22 26" width="20" height="48" fill="none" stroke="rgb(39, 23, 14)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 26" width="20" height="48" fill="none" stroke="rgb(39, 23, 14)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                 <polyline points="14 2 14 8 20 8"></polyline>
                 <line x1="16" y1="13" x2="8" y2="13"></line>

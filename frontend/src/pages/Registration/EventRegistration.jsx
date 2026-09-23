@@ -986,6 +986,24 @@ const EventRegistration = () => {
     setSaved(next.includes(eventId));
   };
 
+  const handleDownloadInvoice = () => {
+    if (!event) return;
+    const storedUser = localStorage.getItem('user');
+    const userData = storedUser ? JSON.parse(storedUser) : {};
+    const regData = userRegistration || {};
+    const registration = {
+      id: regData.id || `${auth.currentUser?.uid || userData.uid || userData.id}_${eventId}`,
+      name: userData.name || regData.name || "Member",
+      email: userData.email || regData.email || "",
+      registration_data: regData.registration_data || regData.formData || formData,
+      paid: regData.paid || event.paid,
+      finalPrice: regData.finalPrice || regData.amount || totalPayable || 0,
+      paymentId: regData.paymentId || null,
+      membershipType: regData.membershipType || selectedMembership?.label || selectedMembership?.name || 'Standard'
+    };
+    generateInvoice(registration, event);
+  };
+
   const toggleService = (service) => {
     setSelectedServices((prev) =>
       prev.includes(service)
@@ -1888,7 +1906,7 @@ const EventRegistration = () => {
           <LucideShare2 size={16} />
           {shareFeedback || "Share"}
         </button>
-        {isRegistered && event.is_paid ? (
+        {isRegistered && (event.is_paid || event.isPaidEvent || (event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0) || (userRegistration?.finalPrice && Number(userRegistration.finalPrice) > 0) || userRegistration?.paymentId) ? (
           <button className="action-btn" onClick={handleDownloadInvoice}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />

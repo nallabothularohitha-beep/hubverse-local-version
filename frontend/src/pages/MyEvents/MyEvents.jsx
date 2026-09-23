@@ -227,6 +227,15 @@ function MyEvents() {
             "";
           const finalImage = getEventImageUrl({ ...reg.eventConfig, ...reg, posterUrl: rawImage }, baseUrl);
           
+          const isPaidEvent = Boolean(
+            reg.eventConfig?.is_paid ||
+            reg.eventConfig?.isPaidEvent ||
+            (reg.eventConfig?.price && Number(reg.eventConfig?.price) > 0) ||
+            (reg.eventConfig?.eventFee && Number(reg.eventConfig?.eventFee) > 0) ||
+            (reg.finalPrice && Number(reg.finalPrice) > 0) ||
+            reg.paymentId
+          );
+
           const formatted = {
             id: reg.eventId,
             name: reg.event_title || "Unnamed Event",
@@ -238,6 +247,8 @@ function MyEvents() {
             reg_id: reg.id,
             status: reg.status,
             paid: reg.paid || !!reg.paymentId,
+            is_paid: isPaidEvent,
+            isPaidEvent: isPaidEvent,
             finalPrice: reg.finalPrice || 0,
             paymentId: reg.paymentId || null,
             orderId: reg.orderId || null,
