@@ -152,6 +152,187 @@ const HcTimePicker = ({ value, onChange, placeholder = 'Select time' }) => {
   );
 };
 
+const HcDropdown = ({
+  value,
+  onChange,
+  options = [],
+  placeholder = "Select option",
+  style = {},
+  minWidth = "200px",
+  maxWidth = "360px",
+  width,
+  dropdownWidth
+}) => {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const listRef = useRef(null);
+  useHcClickOutside(wrapRef, () => setOpen(false));
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => {
+        listRef.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+      }, 0);
+    }
+  }, [open]);
+
+  const normalizedOptions = options.map(opt =>
+    typeof opt === 'object' && opt !== null ? opt : { value: opt, label: opt }
+  );
+
+  const selectedOption = normalizedOptions.find(o => o.value === value);
+  const displayLabel = selectedOption ? selectedOption.label : (value || placeholder);
+
+  return (
+    <div
+      ref={wrapRef}
+      style={{
+        position: "relative",
+        width: width || "auto",
+        minWidth: minWidth,
+        maxWidth: maxWidth,
+        ...style
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        style={{
+          width: "100%",
+          padding: "13px 18px",
+          borderRadius: "12px",
+          border: open ? "1.5px solid #8B5A2B" : "1.5px solid rgba(139, 90, 43, 0.18)",
+          outline: "none",
+          fontSize: "14.5px",
+          color: "#2C1B12",
+          fontWeight: "600",
+          boxSizing: "border-box",
+          background: "#FAF8F5",
+          cursor: "pointer",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "10px",
+          boxShadow: open
+            ? "0 0 0 3px rgba(139, 90, 43, 0.12), 0 4px 12px rgba(44, 24, 16, 0.06)"
+            : "0 2px 6px rgba(139, 90, 43, 0.04)",
+          transition: "all 0.18s ease"
+        }}
+      >
+        <span
+          style={{
+            color: value ? "#2C1B12" : "#A0A0A0",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            textAlign: "left"
+          }}
+        >
+          {displayLabel}
+        </span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#8B5A2B"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            flexShrink: 0,
+            transform: open ? "rotate(180deg)" : "rotate(0deg)",
+            transition: "transform 0.2s ease"
+          }}
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          ref={listRef}
+          className="hc-dt-popover"
+          style={{
+            position: "absolute",
+            top: "calc(100% + 6px)",
+            left: 0,
+            width: dropdownWidth || "max-content",
+            minWidth: "100%",
+            maxWidth: "440px",
+            maxHeight: "300px",
+            overflowY: "auto",
+            scrollbarWidth: "thin",
+            background: "#FAF8F5",
+            border: "1px solid rgba(139, 90, 43, 0.18)",
+            borderRadius: "14px",
+            boxShadow: "0 16px 36px rgba(44, 24, 16, 0.16)",
+            padding: "6px",
+            zIndex: 9999,
+            boxSizing: "border-box",
+            display: "flex",
+            flexDirection: "column",
+            gap: "2px"
+          }}
+        >
+          {normalizedOptions.map(opt => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`hc-time-item ${isSelected ? "active" : ""}`}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "10px 14px",
+                  borderRadius: "8px",
+                  border: "none",
+                  fontSize: "13.5px",
+                  fontWeight: isSelected ? "700" : "500",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                  background: isSelected ? "#8B5A2B" : "transparent",
+                  color: isSelected ? "#FFFFFF" : "#2C1B12",
+                  transition: "all 0.12s ease"
+                }}
+                onMouseEnter={e => {
+                  if (!isSelected) {
+                    e.currentTarget.style.background = "rgba(139, 90, 43, 0.08)";
+                    e.currentTarget.style.color = "#8B5A2B";
+                  }
+                }}
+                onMouseLeave={e => {
+                  if (!isSelected) {
+                    e.currentTarget.style.background = "transparent";
+                    e.currentTarget.style.color = "#2C1B12";
+                  }
+                }}
+              >
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {opt.label}
+                </span>
+                {isSelected && (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const MapIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: '6px', verticalAlign: 'text-bottom' }}>
     <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon>
@@ -430,13 +611,13 @@ export default function AcademicManagement() {
       {/* TOOLBAR */}
       <div style={toolbarStyle}>
         {/* Row 1 */}
-        <select
+        <HcDropdown
           value={instFilter}
-          onChange={e => setInstFilter(e.target.value)}
-          style={{ ...inputStyle, width: "350px", borderColor: "#D5B57A", backgroundColor: "#FFFFFF" }}
-        >
-          <option value="Non-Institute (Inst 4)">Non-Institute (Inst 4)</option>
-        </select>
+          onChange={val => setInstFilter(val)}
+          options={["Non-Institute (Inst 4)"]}
+          minWidth="240px"
+          maxWidth="350px"
+        />
 
         <div style={yearPillContainer}>
           {["Year 1", "Year 2", "Year 3", "Year 4"].map(y => (
@@ -460,30 +641,24 @@ export default function AcademicManagement() {
           ))}
         </div>
 
-        <select
+        <HcDropdown
           value={deptFilter}
-          onChange={e => setDeptFilter(e.target.value)}
-          style={{ ...inputStyle, minWidth: "220px", maxWidth: "340px" }}
-        >
-          {BRANCH_OPTIONS.map((branch) => (
-            <option key={branch} value={branch}>
-              {branch}
-            </option>
-          ))}
-        </select>
+          onChange={val => setDeptFilter(val)}
+          options={BRANCH_OPTIONS}
+          minWidth="240px"
+          maxWidth="380px"
+        />
 
         <div style={{ width: "100%", height: "0" }}></div>
 
         {/* Row 2 */}
-        <select
+        <HcDropdown
           value={secFilter}
-          onChange={e => setSecFilter(e.target.value)}
-          style={{ ...inputStyle, minWidth: "160px" }}
-        >
-          <option value="Section A">Section A</option>
-          <option value="Section B">Section B</option>
-          <option value="Section C">Section C</option>
-        </select>
+          onChange={val => setSecFilter(val)}
+          options={["Section A", "Section B", "Section C"]}
+          minWidth="160px"
+          maxWidth="200px"
+        />
 
         <button onClick={() => setShowMappingModal(true)} style={mapFacultyBtnStyle}>
           <MapIcon /> Map Faculty
@@ -741,14 +916,20 @@ export default function AcademicManagement() {
 
             <div style={{ marginBottom: "24px" }}>
               <label style={{ display: "block", marginBottom: "8px", color: "#4E3E34", fontSize: "12px", fontWeight: "700", textTransform: "uppercase", letterSpacing: "1px" }}>Subject</label>
-              <select
-                value={slotForm.subjectId}
-                onChange={e => setSlotForm({ ...slotForm, subjectId: e.target.value })}
-                style={{ width: "100%", padding: "14px 16px", background: "#FAF8F5", color: "#2C1B12", border: "1px solid rgba(139, 90, 43, 0.15)", borderRadius: "12px", boxSizing: "border-box", fontSize: "15px", fontWeight: "600", outline: "none", marginBottom: "12px", cursor: "pointer", appearance: "none" }}
-              >
-                <option value="">-- Custom Subject --</option>
-                {subjects.map(s => <option key={s.id} value={s.id}>{s.subjectName}</option>)}
-              </select>
+              <div style={{ marginBottom: "12px" }}>
+                <HcDropdown
+                  value={slotForm.subjectId}
+                  onChange={val => setSlotForm({ ...slotForm, subjectId: val })}
+                  options={[
+                    { value: "", label: "-- Custom Subject --" },
+                    ...subjects.map(s => ({ value: s.id, label: s.subjectName }))
+                  ]}
+                  width="100%"
+                  minWidth="100%"
+                  maxWidth="100%"
+                  dropdownWidth="100%"
+                />
+              </div>
 
               <input
                 type="text"
