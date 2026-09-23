@@ -143,10 +143,16 @@ function RoleAwareProfileRedirect() {
 // admin → /admin
 // superadmin → /superadmin
 // headadmin / master → /headadmin
-// unauthenticated / student / user → normal Home page
+// unauthenticated → /login
+// student / user (authenticated) → normal Home page
 // ─────────────────────────────────────────────────────────────────────────────
 function RoleBasedHome() {
   const { user, userData } = useAuth();
+
+  // If user is not authenticated, redirect directly to /login
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   // Fast path: localStorage is synchronous, always ready on mount
   const localRole = getStoredRole();
@@ -161,7 +167,7 @@ function RoleBasedHome() {
   }
 
   // Slow path: wait for AuthContext if user is logged in but context not ready yet
-  if (user && !userData) return null;
+  if (!userData) return null;
 
   // AuthContext resolved — final role check
   const ctxRole = userData?.role?.toLowerCase();
