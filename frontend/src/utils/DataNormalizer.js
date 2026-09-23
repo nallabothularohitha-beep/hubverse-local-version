@@ -76,7 +76,7 @@ export const getShortBranch = (branch) => {
     const parenMatch = str.match(/\(([^)]+)\)/);
     if (parenMatch) {
         const inside = parenMatch[1].trim();
-        const parts = inside.split(/[\/\,\&]/).map(p => p.trim()).filter(Boolean);
+        const parts = inside.split(/[/,&]/).map(p => p.trim()).filter(Boolean);
         if (parts.length > 0 && parts[0].length <= 10) {
             return parts[0].toUpperCase();
         }

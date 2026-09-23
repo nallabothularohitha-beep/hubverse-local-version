@@ -23,6 +23,7 @@ export const generateInvoice = (registration, event) => {
     const mutedColor = [100, 100, 100];
     const successColor = [34, 139, 34];
 
+    // eslint-disable-next-line no-control-regex
     const safeText = (text) => (text || '').toString().replace(/[^\x00-\x7F]/g, "");
 
     // --- EXECUTIVE HEADER (TOP BAR) ---

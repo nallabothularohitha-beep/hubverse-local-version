@@ -10,6 +10,11 @@
     "nodemailer": "^6.9.7",
     "razorpay": "^2.9.2"
   },
+  "scripts": {
+    "check:syntax": "node -e 'const { execSync } = require(\"child_process\"); const fs = require(\"fs\"); const path = require(\"path\"); function c(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory() && e.name !== \"node_modules\") c(f); else if (e.isFile() && e.name.endsWith(\".js\")) execSync(\"node -c \\\"\" + f + \"\\\"\"); } } c(\".\"); console.log(\"All backend files syntax valid\");'",
+    "test:routes": "node scratch/test_route_regression.js",
+    "test": "npm run check:syntax"
+  },
   "engines": {
     "node": "20"
   },

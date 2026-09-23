@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { db, auth } from "../../config/firebase";
@@ -12,7 +12,6 @@ import { getRoleHomeRoute, getRoleEventsRoute, getRoleHubRoute, getRoleProfileRo
 import "./TransactionCenter.css";
 import HubverseLogo from "../../assets/Fotter_logo.png";
 import searchIcon from "../../assets/search.svg";
-import bellIcon from "../../assets/nav_noti.svg";
 import bellIconNone from "../../assets/nav_noti_none.svg";
 import profileIcon from "../../assets/profile-symbol.svg";
 
@@ -573,7 +572,7 @@ export default function TransactionCenter({ embedded = false }) {
                 className="tc-nav-icon-btn"
                 aria-label="Account menu"
                 title="Profile"
-                onClick={() => navigate(getRoleProfileRoute(userRole))}
+                onClick={() => navigate(getRoleProfileRoute(role))}
               >
                 <img src={profileIcon} alt="Profile" className="tc-nav-icon tc-nav-icon--profile" width="25" height="26" />
               </button>

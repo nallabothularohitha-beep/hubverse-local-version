@@ -24,12 +24,11 @@ class MigrationService {
    * @returns {Promise<Object|null>} - Returns the merged/new user data
    */
   async performSelfCleaningMerge(googleUser) {
-    const { uid, email, displayName, photoURL } = googleUser;
-
     // 🚫 PERMANENT DECOMMISSION: Legacy merging is permanently disabled.
     console.log("🚫 MigrationService: Legacy merging is permanently disabled.");
-    return null;
-    
+    if (googleUser || !googleUser) return null;
+
+    const { uid, email, displayName, photoURL } = googleUser;
     const newUserRef = doc(db, "users", uid);
     const legacyUserRef = doc(db, "users", email);
 

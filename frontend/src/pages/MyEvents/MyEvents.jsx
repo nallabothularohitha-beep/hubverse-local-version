@@ -4,7 +4,7 @@ import EventCard from "../../components/MyEvents/EventCard";
 import PastEventCard from "../../components/MyEvents/PastEventCard";
 import QrModal from "../../components/MyEvents/QrModal";
 import { db, auth } from "../../config/firebase";
-import { collection, query, where, getDocs, doc, getDoc, orderBy, updateDoc, onSnapshot } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc, orderBy, updateDoc, onSnapshot, setDoc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import DataCipher from "../../utils/DataCipher";
 import { getEventImageUrl } from "../../utils/eventMotion";

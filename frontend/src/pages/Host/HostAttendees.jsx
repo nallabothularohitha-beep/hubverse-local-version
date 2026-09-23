@@ -827,10 +827,11 @@ const HostAttendees = () => {
                 switch (filters.dateRange) {
                     case "today":
                         return regDate.toDateString() === now.toDateString();
-                    case "yesterday":
+                    case "yesterday": {
                         const yesterday = new Date();
                         yesterday.setDate(now.getDate() - 1);
                         return regDate.toDateString() === yesterday.toDateString();
+                    }
                     case "last7":
                         return diffDays <= 7;
                     case "last14":

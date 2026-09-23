@@ -359,7 +359,7 @@ function Hub() {
               className="ah-nav-icon-btn"
               aria-label="Account menu"
               title="Profile"
-              onClick={() => navigate(getRoleProfileRoute(userRole))}
+              onClick={() => navigate(getRoleProfileRoute(role))}
             >
               <img src={profileIcon} alt="Profile" className="ah-nav-icon ah-nav-icon--profile" width="25" height="26" />
             </button>

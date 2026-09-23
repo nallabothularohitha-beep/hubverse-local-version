@@ -614,7 +614,7 @@ const HostCreate = () => {
                         if ((!normalizedPrizes || normalizedPrizes.length === 0) && typeof data.prizePool === 'string' && data.prizePool.trim().length > 0) {
                             const rawPool = data.prizePool.trim();
                             const numMatch = rawPool.replace(/[^0-9]/g, '');
-                            const rewardsMatch = numMatch ? rawPool.replace(/^[^\+]+\+?\s*/, '').trim() : rawPool;
+                            const rewardsMatch = numMatch ? rawPool.replace(/^[^+]+\+?\s*/, '').trim() : rawPool;
                             const formattedCash = numMatch ? `₹${Number(numMatch).toLocaleString('en-IN')}` : '';
                             normalizedPrizes = [{ 
                                 label: '1st Prize', 
