@@ -47,9 +47,12 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
     throw new HttpsError("invalid-argument", "eventId is required.");
   }
   
-  if (paymentId) {
+  if (paymentId && paymentId !== 'FREE_EVENT') {
     // 1. Verify Payment Signature
-    const secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+    let secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+    if (process.env.FUNCTIONS_EMULATOR === "true" && !secret) {
+      secret = "mock_secret_for_local_emulator";
+    }
     const hmac = crypto.createHmac("sha256", secret);
     hmac.update(orderId + "|" + paymentId);
     const expectedSignature = hmac.digest("hex");
@@ -209,26 +212,38 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
 
       // Calculate Subtotal (Base price + custom questions)
       let subtotal = 0;
-      if (request.data.selectedMembershipId && eData.membershipPricing) {
-        const membership = eData.membershipPricing.find(m => m.id === request.data.selectedMembershipId);
-        if (membership) subtotal = cleanPrice(membership.price);
-      } else if (eData.enableStandardTicket !== false) {
-        subtotal = cleanPrice(eData.eventFee !== undefined ? eData.eventFee : eData.price);
-      }
+      const isPaidEvent = Boolean(
+        eData.isPaidEvent === true ||
+        eData.is_paid === true ||
+        cleanPrice(eData.eventFee) > 0 ||
+        cleanPrice(eData.price) > 0 ||
+        (Array.isArray(eData.membershipPricing) && eData.membershipPricing.some(m => cleanPrice(m.price) > 0))
+      );
 
-      (eData.customQuestions || []).forEach(q => {
-        const answer = request.data.formData?.[`custom_${q.id}`];
-        if (!answer || !q.optionsWithPricing) return;
-        if (q.type === 'multi-select' && Array.isArray(answer)) {
-          answer.forEach(selectedLabel => {
-            const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
-            if (opt?.price) subtotal += cleanPrice(opt.price);
-          });
-        } else {
-          const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
-          if (selectedOption?.price) subtotal += cleanPrice(selectedOption.price);
+      if (isPaidEvent) {
+        if (request.data.selectedMembershipId && eData.membershipPricing) {
+          const membership = eData.membershipPricing.find(m => m.id === request.data.selectedMembershipId);
+          if (membership) subtotal = cleanPrice(membership.price);
+        } else if (eData.enableStandardTicket !== false) {
+          subtotal = cleanPrice(eData.eventFee !== undefined ? eData.eventFee : eData.price);
         }
-      });
+
+        (eData.customQuestions || []).forEach(q => {
+          const answer = request.data.formData?.[`custom_${q.id}`];
+          if (!answer || !q.optionsWithPricing) return;
+          if (q.type === 'multi-select' && Array.isArray(answer)) {
+            answer.forEach(selectedLabel => {
+              const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
+              if (opt?.price) subtotal += cleanPrice(opt.price);
+            });
+          } else {
+            const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
+            if (selectedOption?.price) subtotal += cleanPrice(selectedOption.price);
+          }
+        });
+      } else {
+        subtotal = 0;
+      }
 
       // Apply Coupon Discount if valid
       if (matchedCoupon) {
@@ -275,11 +290,14 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
         throw new Error("CAPACITY_FULL");
       } else {
         if (paymentId || finalPayable === 0) {
-          safeRegData.paid = !!paymentId || finalPayable === 0;
+          safeRegData.paid = true;
           safeRegData.status = 'approved';
-          if (paymentId) {
+          if (paymentId && paymentId !== 'FREE_EVENT') {
             safeRegData.paymentId = paymentId;
             safeRegData.orderId = orderId;
+          } else {
+            safeRegData.paymentId = 'FREE_EVENT';
+            safeRegData.orderId = 'FREE_EVENT';
           }
           safeRegData.amount = finalPayable; 
           safeRegData.finalPrice = finalPayable;

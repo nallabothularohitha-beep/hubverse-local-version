@@ -435,42 +435,59 @@ const EventRegistration = () => {
   }, [event, formData.couponCode]);
 
   // ── Smart Dynamic Pricing Hook (MUST BE AT THE TOP) ──
+  const isPaidEvent = React.useMemo(() => {
+    return Boolean(
+      event && (
+        event.isPaidEvent === true ||
+        event.is_paid === true ||
+        cleanPrice(event.eventFee) > 0 ||
+        cleanPrice(event.price) > 0 ||
+        (Array.isArray(event.membershipPricing) && event.membershipPricing.some(t => cleanPrice(t.price) > 0)) ||
+        (Array.isArray(event.membershipTiers) && event.membershipTiers.some(t => cleanPrice(t.price) > 0))
+      )
+    );
+  }, [event]);
+
   const baseTotalPayable = React.useMemo(() => {
     if (!event) return 0;
 
-    // Starting base price: Selected Membership OR Standard Fee (if enabled)
     let total = 0;
-    if (selectedMembership) {
-      total = cleanPrice(selectedMembership.price);
-    } else if (event.enableStandardTicket !== false) {
-      // Priority: eventFee (new) -> price (legacy)
-      total = cleanPrice(event.eventFee !== undefined ? event.eventFee : event.price);
+    if (isPaidEvent) {
+      // Starting base price: Selected Membership OR Standard Fee (if enabled)
+      if (selectedMembership) {
+        total = cleanPrice(selectedMembership.price);
+      } else if (event.enableStandardTicket !== false) {
+        // Priority: eventFee (new) -> price (legacy)
+        total = cleanPrice(event.eventFee !== undefined ? event.eventFee : event.price);
+      }
+
+      (event.customQuestions || []).forEach(q => {
+        const answer = formData[`custom_${q.id}`];
+        if (!answer || !q.optionsWithPricing) return;
+
+        if (q.type === 'multi-select' && Array.isArray(answer)) {
+          answer.forEach(selectedLabel => {
+            const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
+            if (opt?.price) total += cleanPrice(opt.price);
+          });
+        } else {
+          const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
+          if (selectedOption?.price) {
+            total += cleanPrice(selectedOption.price);
+          }
+        }
+      });
     }
 
-    (event.customQuestions || []).forEach(q => {
-      const answer = formData[`custom_${q.id}`];
-      if (!answer || !q.optionsWithPricing) return;
-
-      if (q.type === 'multi-select' && Array.isArray(answer)) {
-        answer.forEach(selectedLabel => {
-          const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
-          if (opt?.price) total += cleanPrice(opt.price);
-        });
-      } else {
-        const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
-        if (selectedOption?.price) {
-          total += cleanPrice(selectedOption.price);
-        }
-      }
-    });
-
     // Event Services add-ons (Certificate, Food Coupon, Parking Pass, Event Kit)
-    selectedServices.forEach(service => {
-      total += SERVICE_PRICES[service] || 0;
-    });
+    if (selectedServices && selectedServices.length > 0) {
+      selectedServices.forEach(service => {
+        total += SERVICE_PRICES[service] || 0;
+      });
+    }
 
     return total;
-  }, [event, formData, selectedMembership, selectedServices]);
+  }, [event, isPaidEvent, formData, selectedMembership, selectedServices]);
 
   const totalPayable = React.useMemo(() => {
     let total = baseTotalPayable;
@@ -1149,36 +1166,34 @@ const EventRegistration = () => {
         }
       }
 
-      // RAZORPAY INTEGRATION: Process payment for paid events
-      if (event.is_paid || event.isPaidEvent || totalPayable > 0) {
+      // RAZORPAY INTEGRATION: Process payment ONLY for paid transactions
+      if (totalPayable > 0 && isPaidEvent) {
         try {
-          if (totalPayable > 0) {
-            // BREADCRUMB: Create a pending record BEFORE payment
-            const pendingRef = doc(db, 'registrations', regId);
-            const encName = await DataCipher.encrypt(userData.name);
-            await setDoc(pendingRef, {
-              uid,
-              eventId,
-              status: 'payment_pending',
-              paid: false,
-              timestamp: serverTimestamp(),
-              event_title: event.title || event.name,
-              formData: { ...formData, name: encName } // Minimal PII
-            }, { merge: true });
+          // BREADCRUMB: Create a pending record BEFORE payment
+          const pendingRef = doc(db, 'registrations', regId);
+          const encName = await DataCipher.encrypt(userData.name);
+          await setDoc(pendingRef, {
+            uid,
+            eventId,
+            status: 'payment_pending',
+            paid: false,
+            timestamp: serverTimestamp(),
+            event_title: event.title || event.name,
+            formData: { ...formData, name: encName } // Minimal PII
+          }, { merge: true });
 
-            paymentInfo = await PaymentService.processPayment({
-              eventTitle: event.title || event.name,
-              userName: userData.name,
-              userEmail: userData.email,
-              userPhone: formData.phone || formData.contact || formData.custom_phone || userData.phone || "",
-              uid,
-              eventId,
-              formData,
-              selectedMembershipId: selectedMembership?.id || null,
-              platformGst
-            });
-            console.log("Dynamic Payment Verified:", paymentInfo.paymentId);
-          }
+          paymentInfo = await PaymentService.processPayment({
+            eventTitle: event.title || event.name,
+            userName: userData.name,
+            userEmail: userData.email,
+            userPhone: formData.phone || formData.contact || formData.custom_phone || userData.phone || "",
+            uid,
+            eventId,
+            formData,
+            selectedMembershipId: selectedMembership?.id || null,
+            platformGst
+          });
+          console.log("Dynamic Payment Verified:", paymentInfo.paymentId);
         } catch (payErr) {
           throw new Error(payErr.message || "Payment failed. Please try again.");
         }
@@ -1247,9 +1262,9 @@ const EventRegistration = () => {
         vehicleEntry: (await DataCipher.encrypt(formData.vehicleEntry)) || null,
         status: 'approved',
         timestamp: serverTimestamp(),
-        paymentId: paymentInfo?.paymentId || null,
-        orderId: paymentInfo?.orderId || null,
-        paid: !!paymentInfo,
+        paymentId: paymentInfo?.paymentId || (totalPayable <= 0 ? 'FREE_EVENT' : null),
+        orderId: paymentInfo?.orderId || (totalPayable <= 0 ? 'FREE_EVENT' : null),
+        paid: totalPayable <= 0 ? true : !!paymentInfo,
 
         // Save Membership and Verification Details
         membershipType: selectedMembership?.label || 'Standard Public',
@@ -1906,7 +1921,7 @@ const EventRegistration = () => {
           <LucideShare2 size={16} />
           {shareFeedback || "Share"}
         </button>
-        {isRegistered && (event.is_paid || event.isPaidEvent || (event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0) || (userRegistration?.finalPrice && Number(userRegistration.finalPrice) > 0) || userRegistration?.paymentId) ? (
+        {isRegistered && (event.is_paid || event.isPaidEvent || (event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0) || (userRegistration?.finalPrice && Number(userRegistration.finalPrice) > 0) || (userRegistration?.paymentId && userRegistration.paymentId !== 'FREE_EVENT')) ? (
           <button className="action-btn" onClick={handleDownloadInvoice}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />

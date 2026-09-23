@@ -30,7 +30,11 @@ const getRazorpay = () => {
   
   // 🛡️ PRODUCTION SYNC: Hard-forced New Key ID
   const keyId = process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN";
-  const keySecret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+  let keySecret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+
+  if (process.env.FUNCTIONS_EMULATOR === "true" && !keySecret) {
+    keySecret = "mock_secret_for_local_emulator";
+  }
   
   if (!keyId || !keySecret) {
     throw new Error(`Missing Razorpay credentials! ID: ${!!keyId}, Secret: ${!!keySecret}`);
@@ -128,30 +132,41 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
 
     // Calculate dynamic total
     let total = 0;
-    
-    if (selectedMembershipId && eventData.membershipPricing) {
-      const membership = eventData.membershipPricing.find(m => m.id === selectedMembershipId);
-      if (membership) total = cleanPrice(membership.price);
-    } else if (eventData.enableStandardTicket !== false) {
-      total = cleanPrice(eventData.eventFee !== undefined ? eventData.eventFee : eventData.price);
-    }
+    const isPaidEvent = Boolean(
+      eventData.isPaidEvent === true ||
+      eventData.is_paid === true ||
+      cleanPrice(eventData.eventFee) > 0 ||
+      cleanPrice(eventData.price) > 0 ||
+      (Array.isArray(eventData.membershipPricing) && eventData.membershipPricing.some(m => cleanPrice(m.price) > 0))
+    );
 
-    (eventData.customQuestions || []).forEach(q => {
-      const answer = formData[`custom_${q.id}`];
-      if (!answer || !q.optionsWithPricing) return;
-
-      if (q.type === 'multi-select' && Array.isArray(answer)) {
-        answer.forEach(selectedLabel => {
-          const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
-          if (opt?.price) total += cleanPrice(opt.price);
-        });
-      } else {
-        const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
-        if (selectedOption?.price) {
-          total += cleanPrice(selectedOption.price);
-        }
+    if (isPaidEvent) {
+      if (selectedMembershipId && eventData.membershipPricing) {
+        const membership = eventData.membershipPricing.find(m => m.id === selectedMembershipId);
+        if (membership) total = cleanPrice(membership.price);
+      } else if (eventData.enableStandardTicket !== false) {
+        total = cleanPrice(eventData.eventFee !== undefined ? eventData.eventFee : eventData.price);
       }
-    });
+
+      (eventData.customQuestions || []).forEach(q => {
+        const answer = formData[`custom_${q.id}`];
+        if (!answer || !q.optionsWithPricing) return;
+
+        if (q.type === 'multi-select' && Array.isArray(answer)) {
+          answer.forEach(selectedLabel => {
+            const opt = q.optionsWithPricing.find(p => p.label?.trim().toLowerCase() === selectedLabel?.trim().toLowerCase());
+            if (opt?.price) total += cleanPrice(opt.price);
+          });
+        } else {
+          const selectedOption = q.optionsWithPricing.find(opt => opt.label?.trim().toLowerCase() === answer?.trim().toLowerCase());
+          if (selectedOption?.price) {
+            total += cleanPrice(selectedOption.price);
+          }
+        }
+      });
+    } else {
+      total = 0;
+    }
 
     // 🛡️ Pre-Payment Capacity Validation
     const curCount = eventData.registrationsCount || 0;

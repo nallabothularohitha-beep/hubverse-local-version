@@ -355,7 +355,7 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
 
                     <div style={{display: 'flex', flexDirection: 'column', gap: '10px'}}>
                         {(q.optionsWithPricing || []).map((opt, oIdx) => (
-                            <div key={oIdx} style={{display: 'grid', gridTemplateColumns: '1fr 100px 30px', gap: '12px', alignItems: 'center'}}>
+                            <div key={oIdx} style={{display: 'grid', gridTemplateColumns: formData.isPaidEvent ? '1fr 100px 30px' : '1fr 30px', gap: '12px', alignItems: 'center'}}>
                                 <input 
                                     type="text" 
                                     className="input-field" 
@@ -369,18 +369,20 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
                                         updateQuestion(q.id, 'options', next.map(o => o.label).join(', '));
                                     }} 
                                 />
-                                <input 
-                                    type="number" 
-                                    className="input-field" 
-                                    style={{padding: '8px 12px', fontSize: '13px'}} 
-                                    placeholder="₹ 0" 
-                                    value={opt.price} 
-                                    onChange={(e) => {
-                                        const next = [...(q.optionsWithPricing || [])];
-                                        next[oIdx].price = e.target.value;
-                                        updateQuestion(q.id, 'optionsWithPricing', next);
-                                    }} 
-                                />
+                                {formData.isPaidEvent && (
+                                    <input 
+                                        type="number" 
+                                        className="input-field" 
+                                        style={{padding: '8px 12px', fontSize: '13px'}} 
+                                        placeholder="₹ 0" 
+                                        value={opt.price} 
+                                        onChange={(e) => {
+                                            const next = [...(q.optionsWithPricing || [])];
+                                            next[oIdx].price = e.target.value;
+                                            updateQuestion(q.id, 'optionsWithPricing', next);
+                                        }} 
+                                    />
+                                )}
                                 <button 
                                     type="button"
                                     onClick={() => {
@@ -1356,9 +1358,29 @@ const HostCreate = () => {
                 ? new Date(`${formData.endDate} ${formData.endTime}`).toISOString() 
                 : startISO;
 
+            const isPaid = formData.isPaidEvent === true;
+            const sanitizedCustomQuestions = (formData.customQuestions || []).map(q => ({
+                ...q,
+                optionsWithPricing: (q.optionsWithPricing || []).map(opt => ({
+                    ...opt,
+                    price: isPaid ? (opt.price !== undefined ? opt.price : 0) : 0
+                }))
+            }));
+            const sanitizedFeedbackQuestions = (formData.feedbackQuestions || []).map(q => ({
+                ...q,
+                optionsWithPricing: (q.optionsWithPricing || []).map(opt => ({
+                    ...opt,
+                    price: isPaid ? (opt.price !== undefined ? opt.price : 0) : 0
+                }))
+            }));
+
             const unifiedImage = formData.posterUrl || formData.imageUrl || formData.image || formData.poster || formData.banner_url || "";
             const finalPayload = {
                 ...formData,
+                isPaidEvent: isPaid,
+                customQuestions: sanitizedCustomQuestions,
+                feedbackQuestions: sanitizedFeedbackQuestions,
+                ...(isPaid ? {} : { price: 0, eventFee: 0, membershipPricing: [] }),
                 posterUrl: unifiedImage,
                 image: unifiedImage,
                 poster: unifiedImage,
