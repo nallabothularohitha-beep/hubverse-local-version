@@ -821,6 +821,19 @@
   justify-content: flex-start !important;
   padding: 24px !important;
   gap: 8px !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1.5px solid rgba(139, 90, 43, 0.12) !important;
+}
+
+.settings-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(139, 90, 43, 0.3) !important;
+}
+
+.settings-card.active {
+  background: #FFFFFF !important;
+  border: 2px solid var(--host-brown-primary) !important;
+  box-shadow: 0 10px 28px rgba(139, 90, 43, 0.18) !important;
 }
 
 .settings-card h4 {
@@ -842,6 +855,11 @@
   color: var(--host-brown-primary);
   display: flex;
   align-items: center;
+  transition: transform 0.2s ease;
+}
+
+.settings-card.active .card-icon {
+  transform: scale(1.08);
 }
 
 /* ── RESTRICTED MODULE (Step 3) ── */

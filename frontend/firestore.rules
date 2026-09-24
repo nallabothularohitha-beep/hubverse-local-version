@@ -204,15 +204,17 @@ service cloud.firestore {
         isMaster()
       );
 
-      allow update: if isAdmin() || (
+      allow update: if isMaster() || isAdmin() || (
         isSignedIn() && (
-          (request.auth.uid == resource.data.get('uid', '') || (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', ''))) &&
-          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attended', 'attendedAt', 'exited', 'exitedAt', 'foodScanned', 'vehicleScanned', 'status', 'paid', 'paymentId']))
-        ) || 
-        isEventHost(resource.data.get('eventId', ''), request.auth.uid)
+          isEventHost(resource.data.get('eventId', ''), request.auth.uid) ||
+          (
+            (request.auth.uid == resource.data.get('uid', '') || (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', ''))) &&
+            (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['attended', 'attendedAt', 'exited', 'exitedAt', 'foodScanned', 'vehicleScanned', 'status', 'paid', 'paymentId']))
+          )
+        )
       );
 
-      allow delete: if isAdmin() || (
+      allow delete: if isMaster() || isAdmin() || (
         isSignedIn() && (
           isEventHost(resource.data.get('eventId', ''), request.auth.uid)
         )

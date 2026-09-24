@@ -140,18 +140,51 @@ const matchesDepartment = (userBranch, allowedDepartments) => {
     return false;
   }
   const branchUpper = userBranch.toUpperCase().trim();
-  const branchTokens = branchUpper.split(/[^A-Z0-9]+/).filter(Boolean);
+  const branchClean = branchUpper.replace(/[^A-Z0-9]/g, ' ');
+  const branchTokens = branchClean.split(/\s+/).filter(Boolean);
+
+  const deptSynonyms = {
+    'CSE': ['CSE', 'CS', 'COMPUTER SCIENCE', 'COMP SCIENCE', 'COMPUTER SCIENCE ENGINEERING', 'COMPUTER SCIENCE AND ENGINEERING'],
+    'IT': ['IT', 'INFORMATION TECHNOLOGY', 'INFO TECH'],
+    'ECE': ['ECE', 'ELECTRONICS & COMMUNICATION', 'ELECTRONICS AND COMMUNICATION', 'ELECTRONICS COMMUNICATION'],
+    'EEE': ['EEE', 'ELECTRICAL & ELECTRONICS', 'ELECTRICAL AND ELECTRONICS', 'ELECTRICAL ELECTRONICS'],
+    'MECH': ['MECH', 'ME', 'MECHANICAL', 'MECHANICAL ENGINEERING'],
+    'CIVIL': ['CIVIL', 'CE', 'CIVIL ENGINEERING'],
+    'AIML': ['AIML', 'CSM', 'AI ML', 'ARTIFICIAL INTELLIGENCE MACHINE LEARNING', 'ARTIFICIAL INTELLIGENCE & MACHINE LEARNING', 'MACHINE LEARNING'],
+    'CSM': ['CSM', 'AIML', 'AI ML', 'ARTIFICIAL INTELLIGENCE MACHINE LEARNING', 'ARTIFICIAL INTELLIGENCE & MACHINE LEARNING', 'MACHINE LEARNING'],
+    'AIDS': ['AIDS', 'AI DS', 'ARTIFICIAL INTELLIGENCE DATA SCIENCE', 'ARTIFICIAL INTELLIGENCE & DATA SCIENCE'],
+    'CSD': ['CSD', 'DATA SCIENCE', 'COMPUTER SCIENCE DATA SCIENCE'],
+    'CSBS': ['CSBS', 'COMPUTER SCIENCE BUSINESS SYSTEMS', 'COMPUTER SCIENCE & BUSINESS SYSTEMS', 'BUSINESS SYSTEMS'],
+    'CSC': ['CSC', 'CYBER', 'CYBER SECURITY', 'CYBERSECURITY'],
+    'CSG': ['CSG', 'INFORMATION SECURITY', 'INFO SEC'],
+    'CSO': ['CSO', 'IOT', 'INTERNET OF THINGS', 'OPERATIONS'],
+    'RAI': ['RAI', 'ROBOTICS', 'ROBOTICS AI', 'ROBOTICS & AI'],
+    'AE': ['AE', 'AUTOMOBILE', 'AUTOMOBILE ENGINEERING', 'AUTO'],
+    'EIE': ['EIE', 'ELECTRONICS INSTRUMENTATION', 'ELECTRONICS & INSTRUMENTATION', 'INSTRUMENTATION'],
+    'BIO-TECH': ['BIO TECH', 'BIOTECH', 'BIOTECHNOLOGY', 'BIO TECHNOLOGY', 'BIO'],
+    'BIOTECH': ['BIO TECH', 'BIOTECH', 'BIOTECHNOLOGY', 'BIO TECHNOLOGY', 'BIO'],
+    'CHEM': ['CHEM', 'CHEMICAL', 'CHEMICAL ENGINEERING'],
+    'AERO': ['AERO', 'AEROSPACE', 'AERONAUTICAL', 'AEROSPACE ENGINEERING'],
+    'MBA': ['MBA', 'BBA', 'MNA', 'MANAGEMENT', 'BUSINESS ADMINISTRATION'],
+    'MNA': ['MBA', 'BBA', 'MNA', 'MANAGEMENT']
+  };
 
   for (const dept of allowedDepartments) {
     if (!dept || typeof dept !== 'string') continue;
     const deptUpper = dept.toUpperCase().trim();
+    
+    // Direct matches
     if (branchUpper === deptUpper) return true;
     if (branchUpper.includes(`(${deptUpper})`)) return true;
     if (branchTokens.includes(deptUpper)) return true;
-    // Specific alias mappings
-    if (deptUpper === 'MECH' && (branchTokens.includes('ME') || branchTokens.includes('MECHANICAL'))) return true;
-    if (deptUpper === 'CIVIL' && (branchTokens.includes('CE') || branchTokens.includes('CIVIL'))) return true;
-    if (deptUpper === 'BIO-TECH' && (branchUpper.includes('BIO') || branchTokens.includes('BIOTECHNOLOGY'))) return true;
+
+    // Synonym & full phrase matching
+    const synonyms = deptSynonyms[deptUpper] || [];
+    for (const syn of synonyms) {
+      if (branchUpper.includes(syn) || branchClean.includes(syn) || branchTokens.includes(syn)) {
+        return true;
+      }
+    }
   }
   return false;
 };
@@ -186,6 +219,14 @@ const validateAudienceEligibility = (userProfile, eventData) => {
       eligible: false, 
       reason: "Please log in and complete your profile to register." 
     };
+  }
+
+  // Admin / Host bypass: Hosts and admins can always register and test their own events
+  const role = (userProfile.role || '').toLowerCase();
+  const isPrivileged = role === 'admin' || role === 'superadmin' || role === 'master' || role === 'headadmin';
+  const isEventHost = eventData.hostUid && userProfile.uid && eventData.hostUid === userProfile.uid;
+  if (isPrivileged || isEventHost) {
+    return { eligible: true };
   }
 
   // 1. VNRVJIET Only check

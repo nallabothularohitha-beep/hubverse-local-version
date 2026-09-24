@@ -53,11 +53,13 @@ function QrModal({ event, onClose }) {
   const ticketRef = useRef(null);
   const drag = useRef({ startY: 0, currentY: 0, dragging: false });
 
-  // 🛡️ MODE DETECTION (PRIORITIZE LIVE DATA)
+  // 🛡️ MODE & QR SCANNING DETECTION (PRIORITIZE LIVE DATA)
   const isOnline = (freshEventData?.isOnline ?? event?.isOnline) === true || 
                    (freshEventData?.eventMode ?? event?.eventMode) === 'online' || 
                    (freshEventData?.type ?? event?.type) === 'online' || 
                    (freshEventData?.location ?? event?.location)?.toLowerCase().includes('online');
+
+  const isQrDisabled = (freshEventData?.qrScanning === false || freshEventData?.qrScanningEnabled === false || freshEventData?.enableQrScanning === false || event?.qrScanning === false || event?.qrScanningEnabled === false || event?.enableQrScanning === false);
 
   useEffect(() => {
     const autoSync = async () => {
@@ -341,12 +343,84 @@ function QrModal({ event, onClose }) {
                   </div>
                 )}
 
-                <div className="qr-wrapper" style={{ textAlign: 'center', marginBottom: '24px' }}>
-                   <div style={{ background: 'white', padding: '20px', borderRadius: '24px', border: '1px solid #eee', display: 'inline-block', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
-                      <QRCodeSVG value={qrValue} size={210} level="H" imageSettings={{ src: hubLogo, height: 45, width: 45, excavate: true }} />
-                   </div>
-                   <p style={{ fontSize: '11px', opacity: 0.5, marginTop: '16px', fontWeight: '800', color: THEME.accent }}>{activeTab.toUpperCase()} PASS • {mode.toUpperCase()}</p>
-                </div>
+                {isQrDisabled ? (
+                  <div className="manual-pass-wrapper" style={{ textAlign: 'center', marginBottom: '24px' }}>
+                    <div style={{
+                      background: 'white',
+                      padding: '24px 20px',
+                      borderRadius: '24px',
+                      border: '1.5px solid rgba(139, 90, 43, 0.2)',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.05)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '12px'
+                    }}>
+                      <div style={{
+                        width: '56px',
+                        height: '56px',
+                        borderRadius: '50%',
+                        background: 'rgba(139, 90, 43, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '24px'
+                      }}>
+                        🎟️
+                      </div>
+                      <div>
+                        <span style={{
+                          display: 'inline-block',
+                          background: 'rgba(16, 185, 129, 0.12)',
+                          color: '#059669',
+                          padding: '4px 12px',
+                          borderRadius: '20px',
+                          fontSize: '11px',
+                          fontWeight: '800',
+                          letterSpacing: '0.5px',
+                          marginBottom: '6px'
+                        }}>
+                          ● ENTRY CONFIRMED
+                        </span>
+                        <h3 style={{ margin: '4px 0 2px 0', fontSize: '18px', fontWeight: '900', color: THEME.primary }}>
+                          {user.name}
+                        </h3>
+                        {user.roll_no && user.roll_no !== 'N/A' && (
+                          <p style={{ margin: 0, fontSize: '12px', color: '#666', fontWeight: '600' }}>
+                            ID / Roll: {user.roll_no}
+                          </p>
+                        )}
+                      </div>
+
+                      <div style={{
+                        width: '100%',
+                        background: '#FAF6F0',
+                        padding: '12px 14px',
+                        borderRadius: '12px',
+                        border: '1px dashed rgba(139, 90, 43, 0.3)',
+                        fontSize: '12px',
+                        color: '#78350F',
+                        lineHeight: '1.5',
+                        fontWeight: '600'
+                      }}>
+                        <p style={{ margin: '0 0 4px 0', fontWeight: '800', fontSize: '12px', color: THEME.primary }}>
+                          REG ID: {(event.reg_id || event.id || '').toUpperCase()}
+                        </p>
+                        <span>🛡️ Direct Entry Pass • No QR scanning required at venue. Present this verified pass or your name at check-in.</span>
+                      </div>
+                    </div>
+                    <p style={{ fontSize: '11px', opacity: 0.6, marginTop: '14px', fontWeight: '800', color: THEME.accent }}>
+                      {activeTab.toUpperCase()} PASS • DIRECT ENTRY
+                    </p>
+                  </div>
+                ) : (
+                  <div className="qr-wrapper" style={{ textAlign: 'center', marginBottom: '24px' }}>
+                     <div style={{ background: 'white', padding: '20px', borderRadius: '24px', border: '1px solid #eee', display: 'inline-block', boxShadow: '0 10px 30px rgba(0,0,0,0.05)' }}>
+                        <QRCodeSVG value={qrValue} size={210} level="H" imageSettings={{ src: hubLogo, height: 45, width: 45, excavate: true }} />
+                     </div>
+                     <p style={{ fontSize: '11px', opacity: 0.5, marginTop: '16px', fontWeight: '800', color: THEME.accent }}>{activeTab.toUpperCase()} PASS • {mode.toUpperCase()}</p>
+                  </div>
+                )}
 
                 <button className="save-pass-btn" onClick={handleSavePass} style={{ width: '100%', boxSizing: 'border-box', margin: '0 auto', padding: '18px', borderRadius: '18px', border: 'none', background: THEME.primary, color: 'white', fontWeight: '900', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: `0 10px 20px rgba(42, 18, 6, 0.2)` }}>SAVE TO PHONE</button>
              </div>

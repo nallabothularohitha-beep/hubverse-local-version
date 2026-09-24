@@ -27,7 +27,7 @@ import ScheduleModal from './ScheduleModal';
 
 import { useCinematicScroll } from '../../utils/useCinematicScroll';
 
-import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle } from 'lucide-react';
+import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle, Loader2 } from 'lucide-react';
 
 import certificateIcon from "../../assets/certificate.png";
 import foodCouponIcon from "../../assets/food-coupon.png";
@@ -538,12 +538,14 @@ const EventRegistration = () => {
         }
 
         let eventSnap = await getDoc(doc(db, "events", eventId));
+        let isFest = false;
         if (!eventSnap.exists()) {
           eventSnap = await getDoc(doc(db, "fests", eventId));
+          isFest = eventSnap.exists();
         }
         if (!eventSnap.exists()) throw new Error("Event not found");
 
-        const eventData = { ...previewEvent, ...eventSnap.data(), id: eventSnap.id };
+        const eventData = { ...previewEvent, ...eventSnap.data(), id: eventSnap.id, isFestDoc: isFest };
         setEvent(eventData);
 
         // FETCH SUB-EVENTS (Top-Down & Bottom-Up)
@@ -589,16 +591,22 @@ const EventRegistration = () => {
             if (!parentSnap.exists()) {
               parentSnap = await getDoc(doc(db, "fests", eventData.parentEventId));
             }
-            if (parentSnap.exists()) {
-              setParentEvent({ id: parentSnap.id, ...parentSnap.data() });
+              const pData = parentSnap.data();
+              setParentEvent({ id: parentSnap.id, ...pData });
               
-              // NEW RULE: Check if user holds valid ticket for the Parent Fest
-              const regSnap = await getDoc(doc(db, "registrations", `${firebaseUser.uid}_${eventData.parentEventId}`));
-              const regData = regSnap.exists() ? regSnap.data() : null;
-              if (!(regData && (regData.paid || regData.status === 'approved'))) {
-                setRequiresFestTicket(true);
+              // Only enforce parent fest pass if the parent fest is an All-Access Fest Pass
+              const isAllAccessPassFest = pData.festPricingModel === 'all_access' || pData.requiresFestTicket === true || pData.isFestPass === true;
+              if (isAllAccessPassFest) {
+                const regSnap = await getDoc(doc(db, "registrations", `${firebaseUser.uid}_${eventData.parentEventId}`));
+                const regData = regSnap.exists() ? regSnap.data() : null;
+                if (!(regData && (regData.paid || regData.status === 'approved' || regData.status === 'confirmed'))) {
+                  setRequiresFestTicket(true);
+                } else {
+                  setRequiresFestTicket(false);
+                }
+              } else {
+                setRequiresFestTicket(false);
               }
-            }
           } catch (pErr) {
             console.error("Failed to fetch parent event details", pErr);
           }
@@ -1234,7 +1242,9 @@ const EventRegistration = () => {
       }
 
       // Firestore refs (Deterministic IDs to prevent double-booking)
-      const eventRef = doc(db, event.type === 'fest' ? 'fests' : 'events', eventId);
+      const isFestEvent = Boolean(event.isFestDoc || event.isFest || event.festPricingModel || event.type === 'fest' || event.type === 'institution' || event.type === 'admin');
+      const eventCollection = isFestEvent ? 'fests' : 'events';
+      const eventRef = doc(db, eventCollection, eventId);
       const userRef = doc(db, 'users', uid);
       const newRegRef = doc(db, 'registrations', `${uid}_${eventId}`);
       const memberRegRefs = verifiedMembers.map(m => doc(db, 'registrations', `${m.uid}_${eventId}`));
@@ -1242,7 +1252,11 @@ const EventRegistration = () => {
         ? "TEAM-" + crypto.randomUUID().split('-')[0].toUpperCase()
         : null;
 
-      const regData = {
+        const isApprovalRequired = Boolean(event.approvalRequired || event.approval_required || event.requiresApproval);
+        const initialStatus = isApprovalRequired ? 'pending_approval' : 'approved';
+        const initialApprovalStatus = isApprovalRequired ? 'pending' : 'approved';
+
+        const regData = {
         uid,
         name: userData?.name || "Anonymous Member",
         email: userData?.email || "No Email Provided",
@@ -1260,7 +1274,9 @@ const EventRegistration = () => {
         ), // ENCRYPT ALL FORM DATA
         foodChoice: (await DataCipher.encrypt(formData.foodChoice)) || null,
         vehicleEntry: (await DataCipher.encrypt(formData.vehicleEntry)) || null,
-        status: 'approved',
+        status: initialStatus,
+        approvalStatus: initialApprovalStatus,
+        approvalRequired: isApprovalRequired,
         timestamp: serverTimestamp(),
         paymentId: paymentInfo?.paymentId || (totalPayable <= 0 ? 'FREE_EVENT' : null),
         orderId: paymentInfo?.orderId || (totalPayable <= 0 ? 'FREE_EVENT' : null),
@@ -1285,7 +1301,7 @@ const EventRegistration = () => {
         orderId: paymentInfo?.orderId || null,
         signature: paymentInfo?.signature || null,
         eventId,
-        eventRefPath: event.type === 'fest' ? `fests/${eventId}` : `events/${eventId}`,
+        eventRefPath: `${eventCollection}/${eventId}`,
         regData,
         memberRegDataList: verifiedMembers.map(m => ({ ...regData, uid: m.uid, name: m.name, email: m.email, teamRole: 'member' })),
         formData,
@@ -1307,8 +1323,10 @@ const EventRegistration = () => {
         setDoc(userSubRegRef, hardeningPayload, { merge: true }).catch(e => console.warn("userSubRegRef hardening failed", e))
       ]);
 
-      const isWaitlist = confirmRes.data.waitlisted;
-      regData.status = isWaitlist ? 'waitlisted' : 'approved';
+      const isWaitlist = confirmRes.data?.waitlisted;
+      const isPendingApproval = confirmRes.data?.requiresApproval || confirmRes.data?.status === 'pending_approval' || isApprovalRequired;
+      regData.status = isWaitlist ? 'waitlisted' : isPendingApproval ? 'pending_approval' : 'approved';
+      regData.approvalStatus = isPendingApproval ? 'pending' : 'approved';
 
       // ADVERSARIAL FIX: User document updates and email notifications are now securely
       // handled inside the backend confirmRegistration transaction to prevent 
@@ -1320,7 +1338,13 @@ const EventRegistration = () => {
       sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
       sessionStorage.removeItem(`my_events_cache_v3_${uid}`);
 
-      setStatusMessage(isWaitlist ? "Added to waitlist!" : "Registration successful!");
+      if (isWaitlist) {
+        setStatusMessage("Added to waitlist!");
+      } else if (isPendingApproval) {
+        setStatusMessage("Registration request submitted for approval!");
+      } else {
+        setStatusMessage("Registration successful!");
+      }
       setStatusType("success");
 
       window.scrollTo({
@@ -1342,10 +1366,20 @@ const EventRegistration = () => {
           await NotificationService.sendPaymentNotification(uid, totalPayable, event.title || event.name);
         }
 
+        if (isPendingApproval) {
+          await NotificationService.sendApprovalRequestSubmittedNotification(uid, event.title || event.name);
+        } else {
+          await NotificationService.sendRegistrationNotification(uid, event.title || event.name, regData.status);
+        }
+
         // Team members still need notifications
         if (verifiedMembers.length > 0) {
           for (const member of verifiedMembers) {
-            await NotificationService.sendRegistrationNotification(member.uid, event.title || event.name, regData.status);
+            if (isPendingApproval) {
+              await NotificationService.sendApprovalRequestSubmittedNotification(member.uid, event.title || event.name);
+            } else {
+              await NotificationService.sendRegistrationNotification(member.uid, event.title || event.name, regData.status);
+            }
           }
         }
       } catch (notifErr) {
@@ -1589,6 +1623,15 @@ const EventRegistration = () => {
   );
 
   const eligibility = validateAudienceEligibility(userProfile || JSON.parse(localStorage.getItem('user') || '{}'), event || {});
+  const isPendingApproval = isRegistered && (
+    userRegistration?.status === 'pending_approval' || 
+    userRegistration?.approvalStatus === 'pending' ||
+    (userRegistration?.status === 'pending' && Boolean(userRegistration?.approvalRequired || event?.approvalRequired || event?.requiresApproval || event?.approval_required))
+  );
+  const isRejected = isRegistered && (
+    userRegistration?.status === 'rejected' || 
+    userRegistration?.approvalStatus === 'rejected'
+  );
 
   const renderTicketCard = () => (
     <div className="ticket-card">
@@ -1827,6 +1870,24 @@ const EventRegistration = () => {
         </div>
       </div>
 
+      {/* Approval Required Notice */}
+      {!isRegistered && Boolean(event.approvalRequired || event.approval_required || event.requiresApproval) && (
+        <div style={{
+          margin: '0 28px 12px',
+          padding: '8px 12px',
+          background: 'rgba(217, 119, 6, 0.15)',
+          border: '1px solid rgba(217, 119, 6, 0.35)',
+          borderRadius: '10px',
+          color: '#FDE68A',
+          fontSize: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px'
+        }}>
+          <span>⏳ Organizer approval required before ticket issuance</span>
+        </div>
+      )}
+
       {/* Get Ticket CTA & Schedule */}
       <div style={{ display: 'flex', gap: '12px', padding: '0 28px', marginTop: 'auto', marginBottom: '28px' }}>
         <div style={{ flex: 1 }}>
@@ -1838,14 +1899,15 @@ const EventRegistration = () => {
               style={{ width: '100%', margin: 0, ...((isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}) }}
             >
               <span>
-                {registering ? 'Processing...' :
+                {registering ? 'Submitting Request...' :
                   isRegistrationClosed ? 'Registration Closed' :
                     isSiblingLocked ? 'Registration Locked' :
                       !eligibility.eligible ? 'Not Eligible' :
                         isFull ? 'Capacity Full' :
-                          event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
+                          Boolean(event.approvalRequired || event.approval_required || event.requiresApproval) ? 'Request Approval' :
+                            event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
               </span>
-              {!registering && <LucideTicket size={20} />}
+              {!registering && <LucideTicket size={18} style={{ flexShrink: 0 }} />}
             </button>
           ) : !isRegistered ? (
             <div className="recovery-ui" style={{ margin: 0 }}>
@@ -1868,6 +1930,39 @@ const EventRegistration = () => {
                 Cancel & Try Again
               </button>
             </div>
+          ) : isPendingApproval ? (
+            <button
+              className="get-ticket-btn"
+              onClick={() => exitNavigate('/my-events')}
+              style={{
+                width: '100%',
+                margin: 0,
+                background: '#EAD9C5',
+                color: '#2C1810',
+                border: 'none',
+                cursor: 'pointer',
+                fontWeight: '700'
+              }}
+            >
+              <span>APPROVAL PENDING</span>
+              <Clock size={18} style={{ flexShrink: 0, color: '#2C1810' }} />
+            </button>
+          ) : isRejected ? (
+            <button
+              className="get-ticket-btn"
+              disabled
+              style={{
+                width: '100%',
+                margin: 0,
+                background: 'rgba(239, 68, 68, 0.15)',
+                color: '#FCA5A5',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                cursor: 'not-allowed'
+              }}
+            >
+              <span>REQUEST DECLINED</span>
+              <LucideAlertCircle size={18} style={{ flexShrink: 0 }} />
+            </button>
           ) : (
             <button
               className="get-ticket-btn success"
@@ -1948,7 +2043,7 @@ const EventRegistration = () => {
         image={getEventImageUrl(event)}
       />
 
-      {/* Blurs the whole page behind the Razorpay checkout while payment/registration is in flight */}
+      {/* Blurs the page and displays a sleek processing status modal while payment / registration is in flight */}
       <AnimatePresence>
         {registering && (
           <motion.div
@@ -1957,7 +2052,31 @@ const EventRegistration = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-          />
+          >
+            <motion.div
+              className="registration-processing-card"
+              initial={{ scale: 0.9, opacity: 0, y: 10 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 10 }}
+              transition={{ type: "spring", stiffness: 350, damping: 25 }}
+            >
+              <div className="processing-spinner-wrap">
+                <Loader2 className="processing-spinner-icon" size={38} />
+                <div className="processing-pulse-glow" />
+              </div>
+              <h3 className="processing-title">
+                {event?.approvalRequired ? 'Submitting Request...' : 'Processing Registration...'}
+              </h3>
+              <p className="processing-desc">
+                {event?.approvalRequired 
+                  ? 'Connecting with host and submitting your approval details...'
+                  : 'Securing your slot and preparing your digital pass...'}
+              </p>
+              <div className="processing-progress-track">
+                <div className="processing-progress-bar" />
+              </div>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -2059,11 +2178,11 @@ const EventRegistration = () => {
                 onClick={() =>
                   isRegistered
                     ? exitNavigate('/my-events')
-                    : document.querySelector('.main-content-wrapper')?.scrollIntoView({ behavior: 'smooth' })
+                    : document.querySelector(event.enableDirectRegistration === false ? '.sub-events-section, .content-left' : '.main-content-wrapper')?.scrollIntoView({ behavior: 'smooth' })
                 }
               >
                 <span>
-                  {isRegistered ? 'VIEW MY TICKET' : 'GET TICKET'}
+                  {isRegistered ? 'VIEW MY TICKET' : (event.enableDirectRegistration === false ? 'EXPLORE SUB-EVENTS' : 'GET TICKET')}
                 </span>
                 <div className="scroll-arrow-anim">
                   {isRegistered ? (
@@ -2160,6 +2279,7 @@ const EventRegistration = () => {
       {/* SUB-EVENTS SECTION */}
       {subEvents.length > 0 && (
         <motion.div 
+          className="sub-events-section"
           style={{ padding: '0 24px 48px 24px', maxWidth: '1200px', margin: '0 auto', width: '100%' }}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -2847,8 +2967,57 @@ const EventRegistration = () => {
           </div>
         )}
 
-        {/* ─ Registration Confirmed (Premium Success Card) ─ */}
-        {isRegistered && (
+        {/* ─ Registration Status (Pending Approval, Rejected, or Confirmed) ─ */}
+        {isPendingApproval ? (
+          <motion.div
+            className="registration-status-premium"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="registration-glow" />
+            <div className="registration-icon">
+              {/* Pulsing ring indicator */}
+              {[0, 1].map(i => (
+                <motion.span
+                  key={i}
+                  className="registration-burst-ring"
+                  initial={{ opacity: 0.6, scale: 0.8 }}
+                  animate={{ opacity: 0, scale: 1.8 }}
+                  transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.9, ease: 'easeOut' }}
+                />
+              ))}
+              <Clock size={24} color="#FDF9F4" />
+            </div>
+            <div className="registration-content">
+              <span className="registration-label">
+                REQUEST SUBMITTED · PENDING APPROVAL
+              </span>
+              <h3>Awaiting Host Approval</h3>
+              <p>Your request has been submitted to the organizer. You will receive an alert and ticket once approved.</p>
+            </div>
+          </motion.div>
+        ) : isRejected ? (
+          <motion.div
+            className="registration-status-premium"
+            style={{ borderColor: 'rgba(220, 38, 38, 0.25)' }}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="registration-glow" style={{ background: 'radial-gradient(circle, rgba(239,68,68,0.12), transparent)' }} />
+            <div className="registration-icon" style={{ background: '#7F1D1D' }}>
+              <LucideAlertCircle size={24} color="#FCA5A5" />
+            </div>
+            <div className="registration-content">
+              <span className="registration-label" style={{ color: '#DC2626' }}>
+                REQUEST DECLINED
+              </span>
+              <h3>Registration Not Approved</h3>
+              <p>Your registration request was not accepted by the event organizer.</p>
+            </div>
+          </motion.div>
+        ) : isRegistered && (
           <motion.div
             className="registration-status-premium"
             initial={{ opacity: 0, y: 20 }}
@@ -2981,8 +3150,58 @@ const EventRegistration = () => {
 
       {/* ── RIGHT COLUMN (sticky) ── */}
       <aside className="content-right desktop-only">
-        {event.enableDirectRegistration !== false && (
+        {event.enableDirectRegistration !== false ? (
           renderTicketCard()
+        ) : (
+          <motion.div
+            className="fest-hub-side-card"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            style={{
+              background: '#3D2D26',
+              borderRadius: '24px',
+              padding: '28px',
+              color: '#FDF9F4',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              boxShadow: '0 12px 32px rgba(44, 24, 16, 0.15)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(232, 213, 189, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#E8D5BD' }}>
+                <LucideTicket size={20} />
+              </div>
+              <div>
+                <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', opacity: 0.6, fontWeight: '700' }}>FEST HUB</span>
+                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#FDF9F4' }}>Multi-Event Festival</h4>
+              </div>
+            </div>
+            <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5', color: 'rgba(253, 249, 244, 0.75)' }}>
+              Direct ticket purchasing for this fest container is disabled. Explore and register for individual sub-events below.
+            </p>
+            {subEvents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => document.querySelector('.sub-events-section')?.scrollIntoView({ behavior: 'smooth' })}
+                style={{
+                  background: '#E8D5BD',
+                  color: '#2C1810',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '12px 18px',
+                  fontWeight: '800',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  letterSpacing: '0.5px',
+                  textTransform: 'uppercase'
+                }}
+              >
+                View {subEvents.length} Sub-Event{subEvents.length > 1 ? 's' : ''}
+              </button>
+            )}
+          </motion.div>
         )}
 
 
@@ -3046,13 +3265,14 @@ const EventRegistration = () => {
       style={!isRegistered ? { background: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? '#ccc' : themeColor, color: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? '#666' : '#fff', cursor: (isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? 'not-allowed' : 'pointer' } : {}}
     >
       <span>
-        {registering ? 'Processing...' :
-          isRegistered ? 'OPEN PASS' :
+        {registering ? 'Submitting Request...' :
+          isRegistered ? (userRegistration?.status === 'pending_approval' ? 'PENDING APPROVAL' : 'OPEN PASS') :
             isRegistrationClosed ? 'Registration Closed' :
               isSiblingLocked ? 'Registration Locked' :
                 !eligibility.eligible ? 'Not Eligible' :
                   isFull ? 'Capacity Full' :
-                    event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
+                    Boolean(event.approvalRequired || event.approval_required || event.requiresApproval) ? 'Request Approval' :
+                      event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
       </span>
     </button>
   </div>
@@ -3077,8 +3297,12 @@ const EventRegistration = () => {
             </svg>
           </div>
           <div className="reg-toast-text">
-            <div className="reg-toast-title">Registration Confirmed</div>
-            <div className="reg-toast-subtitle">Your pass is ready · Check My Events</div>
+            <div className="reg-toast-title">
+              {userRegistration?.status === 'pending_approval' ? 'Request Submitted ⏳' : 'Registration Confirmed'}
+            </div>
+            <div className="reg-toast-subtitle">
+              {userRegistration?.status === 'pending_approval' ? 'Pending host approval · Check My Events' : 'Your pass is ready · Check My Events'}
+            </div>
           </div>
           <button className="reg-toast-close" onClick={() => setShowRegistrationToast(false)}>
             <svg viewBox="0 0 12 12" fill="none" width="10" height="10">

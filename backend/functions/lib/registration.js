@@ -65,16 +65,11 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
   }
 
   // 2. Perform Atomic Registration
-  let eventRef;
-  if (eventRefPath) {
-    eventRef = db.doc(eventRefPath);
-  } else {
-    const resolved = await resolveEventRef(eventId);
-    if (!resolved) {
-      throw new HttpsError("not-found", "Event not found.");
-    }
-    eventRef = resolved.ref;
+  const resolved = await resolveEventRef(eventId);
+  if (!resolved) {
+    throw new HttpsError("not-found", "Event not found.");
   }
+  const eventRef = resolved.ref;
   const uid = request.auth.uid;
   const mainRegRef = db.collection('registrations').doc(`${uid}_${eventId}`);
 
@@ -285,13 +280,26 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
       const currentTotal = eData.registrationsCount || 0;
       const newCount = currentTotal + requestedSeats;
       
+      const requiresApproval = Boolean(
+        eData.approvalRequired === true ||
+        eData.requiresApproval === true ||
+        eData.approval_required === true
+      );
+
       let isWaitlisted = false;
       if (newCount > (eData.capacity || 999999)) {
         throw new Error("CAPACITY_FULL");
       } else {
         if (paymentId || finalPayable === 0) {
           safeRegData.paid = true;
-          safeRegData.status = 'approved';
+          if (requiresApproval) {
+            safeRegData.status = 'pending_approval';
+            safeRegData.approvalStatus = 'pending';
+            safeRegData.approvalRequired = true;
+          } else {
+            safeRegData.status = 'approved';
+            safeRegData.approvalStatus = 'approved';
+          }
           if (paymentId && paymentId !== 'FREE_EVENT') {
             safeRegData.paymentId = paymentId;
             safeRegData.orderId = orderId;
@@ -379,6 +387,8 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
           message: {
             subject: isWaitlisted
               ? `Waitlisted: ${regData.event_title} ⏳`
+              : requiresApproval
+              ? `Registration Request Received: ${regData.event_title} ⏳`
               : `Registration Confirmed: ${regData.event_title} 🎉`,
             html: isWaitlisted
               ? `<div style="font-family:'Inter',sans-serif;max-width:600px;margin:0 auto;background:#fff;border-radius:24px;overflow:hidden;border:1px solid #f0f0f0;">
@@ -391,6 +401,20 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
                        <p style="margin:6px 0;">📍 <b>Venue:</b> ${regData.event_location || 'TBD'}</p>
                      </div>
                      <p style="margin-top:24px;font-size:14px;color:#666;">We'll notify you if a spot opens!<br><strong>The Hubverse Team</strong></p>
+                   </div>
+                 </div>`
+              : requiresApproval
+              ? `<div style="font-family:'Inter',sans-serif;max-width:600px;margin:0 auto;background:#fff;border-radius:24px;overflow:hidden;border:1px solid #f0f0f0;">
+                   <div style="background:#D97706;padding:40px;text-align:center;"><h1 style="color:#fff;margin:0;font-size:24px;">Request Submitted</h1></div>
+                   <div style="padding:40px;color:#1a1a1a;line-height:1.6;">
+                     <h2 style="color:#3F2E29;margin-top:0;">Request Received, ${regData.name}! ⏳</h2>
+                     <p>Your registration request for <strong>${regData.event_title}</strong> has been submitted to the event organizers for manual review.</p>
+                     <div style="margin-top:24px;background:#F8F9FA;border-radius:12px;padding:20px;">
+                       <p style="margin:6px 0;">📅 <b>Date:</b> ${regData.event_date}</p>
+                       <p style="margin:6px 0;">📍 <b>Venue:</b> ${regData.event_location || 'TBD'}</p>
+                       <p style="margin:6px 0;">⏳ <b>Status:</b> Pending Approval</p>
+                     </div>
+                     <p style="margin-top:24px;font-size:14px;color:#666;">You will receive an email and in-app notification once your registration is accepted.<br><strong>The Hubverse Team</strong></p>
                    </div>
                  </div>`
               : `<div style="font-family:'Inter',sans-serif;max-width:600px;margin:0 auto;background:#fff;border-radius:24px;overflow:hidden;border:1px solid #f0f0f0;">
@@ -409,10 +433,15 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
         });
       }
 
-      return { success: true, waitlisted: regData.status === 'waitlisted' };
+      return { 
+        success: true, 
+        waitlisted: safeRegData.status === 'waitlisted',
+        requiresApproval: requiresApproval,
+        status: safeRegData.status
+      };
     });
     
-    if (txResult === "ALREADY_REGISTERED") return { success: true, waitlisted: false };
+    if (txResult === "ALREADY_REGISTERED") return { success: true, waitlisted: false, status: 'approved' };
 
     // 🔧 FIX #7: Clean up this user's seat locks from subcollection (non-blocking)
     try {

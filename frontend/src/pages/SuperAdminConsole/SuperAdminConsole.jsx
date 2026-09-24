@@ -211,7 +211,7 @@ function SuperAdminConsole() {
     const user = auth.currentUser || currentUser;
     if (user?.uid && item.performed_by?.uid === user.uid) return true;
     if (user?.email && item.performed_by?.email?.toLowerCase() === user.email?.toLowerCase()) return true;
-    if (item.performed_by?.name === "Master Admin" || item.performed_by?.email?.toLowerCase().includes("admin")) {
+    if (item.performed_by?.name === "Head Admin" || item.performed_by?.name === "Master Admin" || item.performed_by?.email?.toLowerCase().includes("admin")) {
       if (!item.action?.startsWith("EVENT_") && item.action !== "EVENT_UPDATED" && item.action !== "EVENT_CREATED" && item.action !== "EVENT_DELETED") {
         return true;
       }

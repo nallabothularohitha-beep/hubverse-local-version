@@ -22,17 +22,22 @@ service firebase.storage {
       return request.resource.size < maxMB * 1024 * 1024;
     }
 
-    function isMaster() {
+    function isHeadAdmin() {
       return isSignedIn() && (
         request.auth.token.email == 'mrpk@ieee.org' ||
-        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(master)')
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(headadmin|master)')
       );
+    }
+
+    // Backward-compatible alias
+    function isMaster() {
+      return isHeadAdmin();
     }
 
     // Helper function to check for Admin/Host roles via Firestore
     function isAdmin() {
       return isSignedIn() && (
-        isMaster() ||
+        isHeadAdmin() ||
         firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(admin|host)')
       );
     }

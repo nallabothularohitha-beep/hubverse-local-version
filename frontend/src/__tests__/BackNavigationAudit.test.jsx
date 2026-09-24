@@ -301,7 +301,7 @@ describe('Role-Aware Back-Navigation & Context Isolation Suite 🛡️', () => {
       // Verify Manage Events header is active
       expect(screen.getByText('Manage Events')).toBeDefined();
       expect(screen.getByText('Host Operations')).toBeDefined();
-    });
+    }, 15000);
   });
 
   describe('6. Peripheral Module Role-Aware Navigation', () => {

@@ -142,6 +142,87 @@ class NotificationService {
   }
 
   /**
+   * Sends a notification when a registration request is submitted for host approval.
+   */
+  async sendApprovalRequestSubmittedNotification(uid, eventTitle) {
+    const title = "Registration Request Submitted ⏳";
+    const key = `req_sub_${uid}_${eventTitle}`;
+    if (this._isThrottled(key)) return;
+
+    try {
+      if (await this._isDuplicate(uid, title)) return;
+
+      const announcementsRef = collection(db, "announcements");
+      await addDoc(announcementsRef, {
+        type: "targeted",
+        targetUid: uid,
+        title,
+        body: `Your registration request for "${eventTitle}" has been submitted for approval. You will be notified once the organizer accepts your request!`,
+        visualType: "reminder",
+        timestamp: serverTimestamp(),
+        sender: "Hubverse Registration"
+      });
+      this._markSent(key);
+    } catch (error) {
+      console.error("❌ Failed to send request submitted notification:", error);
+    }
+  }
+
+  /**
+   * Sends a notification when an organizer accepts / approves a registration.
+   */
+  async sendRegistrationApprovedNotification(uid, eventTitle) {
+    const title = "Registration Approved! 🎉";
+    const key = `reg_approved_${uid}_${eventTitle}`;
+    if (this._isThrottled(key)) return;
+
+    try {
+      if (await this._isDuplicate(uid, title)) return;
+
+      const announcementsRef = collection(db, "announcements");
+      await addDoc(announcementsRef, {
+        type: "targeted",
+        targetUid: uid,
+        title,
+        body: `Congratulations! Your registration for "${eventTitle}" has been approved. Your pass and QR ticket are now live in My Events.`,
+        visualType: "success",
+        timestamp: serverTimestamp(),
+        sender: "Hubverse Registration"
+      });
+      this._markSent(key);
+    } catch (error) {
+      console.error("❌ Failed to send registration approved notification:", error);
+    }
+  }
+
+  /**
+   * Sends a notification when an organizer declines / rejects a registration.
+   */
+  async sendRegistrationRejectedNotification(uid, eventTitle) {
+    const title = "Registration Request Update";
+    const key = `reg_rejected_${uid}_${eventTitle}`;
+    if (this._isThrottled(key)) return;
+
+    try {
+      if (await this._isDuplicate(uid, title)) return;
+
+      const announcementsRef = collection(db, "announcements");
+      await addDoc(announcementsRef, {
+        type: "targeted",
+        targetUid: uid,
+        title,
+        body: `Your registration request for "${eventTitle}" was not approved by the event organizers.`,
+        visualType: "info",
+        timestamp: serverTimestamp(),
+        sender: "Hubverse Registration"
+      });
+      this._markSent(key);
+    } catch (error) {
+      console.error("❌ Failed to send registration rejected notification:", error);
+    }
+  }
+
+  /**
    * Sends a notification after a successful payment.
    */
   async sendPaymentNotification(uid, amount, eventTitle) {

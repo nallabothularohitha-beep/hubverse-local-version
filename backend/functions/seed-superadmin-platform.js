@@ -48,15 +48,15 @@ async function seed() {
   }
   console.log("✅ Institutes seeded");
 
-  // 4. Seed Superadmin User
-  await db.collection("users").doc("superadmin_uid").set({
-    name: "Master Admin",
+  // 4. Seed Head Admin User
+  await db.collection("users").doc("headadmin_uid").set({
+    name: "Head Admin",
     email: "admin@hubverse.com",
-    role: "MASTER",
+    role: "HEADADMIN",
     is_active: true,
     created_at: new Date()
   });
-  console.log("✅ Superadmin seeded");
+  console.log("✅ Headadmin seeded");
 
   // Seed normal users
   for (let i = 1; i <= 20; i++) {

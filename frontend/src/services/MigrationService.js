@@ -69,9 +69,9 @@ class MigrationService {
         }
 
         if (!newUserSnap.exists()) {
-          // Check for Master Promotion even on fresh signups
+          // Check for Head Admin Promotion even on fresh signups
           if (email === 'mrpk@ieee.org' || displayName?.toUpperCase().includes("PAVAN KUMAR")) {
-            baseData.role = "MASTER";
+            baseData.role = "HEADADMIN";
             baseData.otp_verified = true;
           }
           await setDoc(newUserRef, baseData);
@@ -85,13 +85,13 @@ class MigrationService {
         const existingData = newUserSnap.data();
         // 👑 FORCE PROMOTION for existing modern accounts
         if (email === 'mrpk@ieee.org' || existingData.name?.toUpperCase().includes("PAVAN KUMAR")) {
-          if (existingData.role !== "MASTER") {
+          if (existingData.role !== "HEADADMIN") {
             await updateDoc(newUserRef, { 
-              role: "MASTER", 
+              role: "HEADADMIN", 
               otp_verified: true,
               last_promotion: serverTimestamp() 
             });
-            existingData.role = "MASTER";
+            existingData.role = "HEADADMIN";
           }
         }
         return existingData;
@@ -119,9 +119,9 @@ class MigrationService {
       };
 
       if (email === 'mrpk@ieee.org' || mergedData.name?.toUpperCase().includes("PAVAN KUMAR")) {
-        mergedData.role = "MASTER";
+        mergedData.role = "HEADADMIN";
         mergedData.otp_verified = true;
-        console.log(`👑 MASTER ACCESS GRANTED: Promoting ${email} to Grand Master.`);
+        console.log(`👑 HEADADMIN ACCESS GRANTED: Promoting ${email} to Head Admin.`);
       }
 
       batch.set(newUserRef, mergedData);

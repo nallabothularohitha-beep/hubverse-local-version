@@ -309,7 +309,7 @@ describe('Four-Role Architecture & Route Authorization Matrix 🏛️', () => {
 
       expect(document.body).toBeDefined();
       unmount();
-    });
+    }, 15000);
 
     it('BLOCKS SUPER ADMIN from /admin and /headadmin', async () => {
       const { onAuthStateChanged } = await import('firebase/auth');

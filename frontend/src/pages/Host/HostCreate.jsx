@@ -453,6 +453,8 @@ const HostCreate = () => {
     };
     const initialFormState = {
         // Step 1: Basics
+        isFest: false,
+        festPricingModel: 'per_event', // 'all_access' (Single Pass for Whole Fest) vs 'per_event' (Charge each event separately)
         festType: 'institution', // For Fest Mode (two-tier fest system)
         visibility: 'public',
         isFeatured: false,
@@ -627,16 +629,61 @@ const HostCreate = () => {
                             }];
                         }
                         
-                        // If it's a fest, ensure enableDirectRegistration is false and festType is set correctly
+                        // If it's a fest, ensure fest flags and pricing model are correctly restored
                         let festOverrides = {};
                         if (isFest) {
+                            const festModel = data.festPricingModel || (data.enableDirectRegistration ? 'all_access' : 'per_event');
                             festOverrides = {
-                                enableDirectRegistration: false,
+                                isFest: true,
+                                festPricingModel: festModel,
+                                enableDirectRegistration: festModel === 'all_access',
                                 festType: data.type === 'institution' ? 'institution' : 'admin'
+                            };
+                        } else {
+                            festOverrides = {
+                                isFest: false,
+                                enableDirectRegistration: data.enableDirectRegistration !== false
                             };
                         }
                         
-                        setFormData({ ...initialFormState, ...data, isFeatured: normalizedIsFeatured, prizes: normalizedPrizes, ...festOverrides });
+                        const normalizedApprovalRequired = data.approvalRequired !== undefined 
+                            ? Boolean(data.approvalRequired) 
+                            : Boolean(data.requiresApproval || data.approval_required);
+
+                        const normalizedQrScanning = data.qrScanning !== undefined 
+                            ? Boolean(data.qrScanning) 
+                            : (data.qrScanningEnabled !== undefined ? Boolean(data.qrScanningEnabled) : true);
+
+                        const normalizedFeedbackForm = data.feedbackForm !== undefined
+                            ? Boolean(data.feedbackForm)
+                            : Boolean(data.feedbackEnabled || data.feedbackOpen);
+
+                        const normalizedSeatPicker = data.seatPicker !== undefined
+                            ? Boolean(data.seatPicker)
+                            : Boolean(data.seatPickerEnabled);
+
+                        const normalizedFoodEnabled = data.foodEnabled !== undefined
+                            ? Boolean(data.foodEnabled)
+                            : Boolean(data.foodCoupons || data.food_enabled);
+
+                        const normalizedVehicleEnabled = data.vehicleEnabled !== undefined
+                            ? Boolean(data.vehicleEnabled)
+                            : Boolean(data.parkingEnabled || data.vehicle_enabled);
+
+                        setFormData({ 
+                            ...initialFormState, 
+                            ...data, 
+                            isFeatured: normalizedIsFeatured, 
+                            prizes: normalizedPrizes, 
+                            approvalRequired: normalizedApprovalRequired,
+                            qrScanning: normalizedQrScanning,
+                            qrScanningEnabled: normalizedQrScanning,
+                            feedbackForm: normalizedFeedbackForm,
+                            seatPicker: normalizedSeatPicker,
+                            foodEnabled: normalizedFoodEnabled,
+                            vehicleEnabled: normalizedVehicleEnabled,
+                            ...festOverrides 
+                        });
                         setOriginalTitle(data.title || '');
                         setOriginalStartTimeISO(data.start_time || null);
                     }
@@ -1399,16 +1446,46 @@ const HostCreate = () => {
                 start_timestamp: formData.startDate && formData.startTime ? Timestamp.fromDate(new Date(`${formData.startDate} ${formData.startTime}`)) : null,
                 end_time: endISO,
                 registrationEnabled: formData.registrationClosed ? false : (formData.registrationEnabled !== undefined ? formData.registrationEnabled : true),
-                registrationClosed: !(formData.registrationClosed ? false : (formData.registrationEnabled !== undefined ? formData.registrationEnabled : true)),
-                qrScanningEnabled: formData.qrScanning === true || formData.qrScanningEnabled === true,
-                qrScanning: formData.qrScanning === true || formData.qrScanningEnabled === true,
+                qrScanningEnabled: formData.qrScanning === true,
+                qrScanning: formData.qrScanning === true,
                 feedbackEnabled: formData.feedbackForm === true || formData.feedbackOpen === true || formData.feedbackEnabled === true,
                 feedbackOpen: formData.feedbackForm === true || formData.feedbackOpen === true || formData.feedbackEnabled === true,
+                feedbackForm: formData.feedbackForm === true || formData.feedbackOpen === true || formData.feedbackEnabled === true,
+                seatPicker: formData.seatPicker === true,
+                seatPickerEnabled: formData.seatPicker === true,
+                foodEnabled: formData.foodEnabled === true,
+                foodCoupons: formData.foodEnabled === true,
+                foodOptions: formData.foodEnabled === true ? (formData.foodOptions || "Veg, Non-Veg") : "",
+                vehicleEnabled: formData.vehicleEnabled === true,
+                parkingEnabled: formData.vehicleEnabled === true,
+                parkingInstructions: formData.vehicleEnabled === true ? (formData.parkingInstructions || "") : "",
+                approvalRequired: formData.approvalRequired === true,
+                requiresApproval: formData.approvalRequired === true,
+                approval_required: formData.approvalRequired === true,
                 lastUpdated: serverTimestamp()
             };
 
+            const isFestEvent = formData.isFest === true;
+            const targetCollection = isFestEvent ? "fests" : "events";
+            
+            if (isFestEvent) {
+                finalPayload.isFest = true;
+                finalPayload.festPricingModel = formData.festPricingModel || 'per_event';
+                finalPayload.isFestPass = formData.festPricingModel === 'all_access';
+                finalPayload.enableDirectRegistration = formData.festPricingModel === 'all_access';
+                finalPayload.type = isSuperAdmin ? (formData.festType || 'institution') : 'admin';
+                if (finalPayload.type === 'admin') {
+                    finalPayload.requiresApprovalForSubEvents = false;
+                }
+            } else {
+                finalPayload.isFest = false;
+                finalPayload.festPricingModel = 'none';
+                finalPayload.isFestPass = false;
+                finalPayload.enableDirectRegistration = true;
+            }
+
             // If Admin selected a parent Fest
-            if (formData.enableDirectRegistration !== false && formData.parentEventId) {
+            if (!isFestEvent && formData.parentEventId) {
                 const selectedFest = availableFests.find(f => f.id === formData.parentEventId);
                 // If it's an admin fest, no approval needed. If institution, follow the flag.
                 const isPending = selectedFest?.type === 'admin' ? false : selectedFest?.requiresApprovalForSubEvents === true;
@@ -1417,21 +1494,13 @@ const HostCreate = () => {
                 finalPayload.is_sub_event = true;
                 finalPayload.status = isPending ? 'pending_approval' : 'approved';
                 finalPayload.createdBy = auth.currentUser.uid;
-            } else if (formData.enableDirectRegistration !== false) {
+            } else if (!isFestEvent) {
                 finalPayload.parentEventId = null;
                 finalPayload.is_sub_event = false;
                 finalPayload.status = 'approved';
             }
 
             let parentId = eventId;
-            const targetCollection = formData.enableDirectRegistration === false ? "fests" : "events";
-            
-            if (targetCollection === 'fests') {
-                finalPayload.type = isSuperAdmin ? (formData.festType || 'institution') : 'admin';
-                if (finalPayload.type === 'admin') {
-                    finalPayload.requiresApprovalForSubEvents = false;
-                }
-            }
 
             if (eventId) {
                 await setDoc(doc(db, targetCollection, eventId), finalPayload, { merge: true });
@@ -1728,27 +1797,63 @@ const HostCreate = () => {
                                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                                         <circle cx="7" cy="7" r="1.5" fill="currentColor"/>
                                     </svg>
-                                    Direct Registration
+                                    Event Type & Structure
                                 </div>
                                 <div className="card-row">
-                                    <div className={`selection-card ${formData.enableDirectRegistration !== false ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: true }))}>
-                                        <h4>Enabled</h4>
-                                        <p>Users can buy tickets for this specific event</p>
+                                    <div className={`selection-card ${!formData.isFest ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, isFest: false, enableDirectRegistration: true, festPricingModel: 'none' }))}>
+                                        <h4>Single Event</h4>
+                                        <p>Standard event with direct tickets and registration</p>
                                     </div>
                                     {isSuperAdmin && (
-                                        <div className={`selection-card ${formData.enableDirectRegistration === false && formData.festType === 'institution' ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: false, festType: 'institution' }))}>
+                                        <div className={`selection-card ${formData.isFest && formData.festType === 'institution' ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, isFest: true, festType: 'institution', enableDirectRegistration: prev.festPricingModel === 'all_access' }))}>
                                             <h4>Institution Fest</h4>
-                                            <p>Global fest for the entire college</p>
+                                            <p>Global multi-event fest for the entire college</p>
                                         </div>
                                     )}
-                                    <div className={`selection-card ${formData.enableDirectRegistration === false && (!isSuperAdmin || formData.festType === 'admin') ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, enableDirectRegistration: false, festType: 'admin' }))}>
-                                        <h4>Fest</h4>
-                                        <p>Container for sub events</p>
+                                    <div className={`selection-card ${formData.isFest && (!isSuperAdmin || formData.festType === 'admin') ? 'active' : ''}`} onClick={() => setFormData(prev => ({ ...prev, isFest: true, festType: 'admin', enableDirectRegistration: prev.festPricingModel === 'all_access' }))}>
+                                        <h4>Fest / Festival Hub</h4>
+                                        <p>Multi-event container hosting multiple sub-events</p>
                                     </div>
                                 </div>
                             </div>
                             
-                            {isSuperAdmin && formData.enableDirectRegistration === false && formData.festType === 'institution' && (
+                            {formData.isFest && (
+                                <div className="precision-section" style={{marginTop: '24px', padding: '24px', background: 'rgba(139, 90, 43, 0.05)', borderRadius: '24px', border: '1.5px dashed rgba(139, 90, 43, 0.25)'}}>
+                                    <div className="form-section-title" style={{color: 'var(--host-brown-primary)'}}>
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                            <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 15h0M2 9.5h20"/>
+                                        </svg>
+                                        Fest Pricing & Ticketing Model
+                                    </div>
+                                    <p style={{fontSize: '13px', color: 'var(--host-text-muted)', margin: '0 0 16px 0'}}>
+                                        Choose whether attendees buy one pass for the whole fest or pay for each event separately:
+                                    </p>
+                                    <div className="card-row">
+                                        <div 
+                                            className={`selection-card ${formData.festPricingModel === 'all_access' ? 'active' : ''}`} 
+                                            onClick={() => setFormData(prev => ({ ...prev, festPricingModel: 'all_access', enableDirectRegistration: true, isFestPass: true }))}
+                                        >
+                                            <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px'}}>
+                                                <span style={{fontSize: '18px'}}>🎟️</span>
+                                                <h4 style={{margin: 0}}>Whole Fest Pass (All-Access)</h4>
+                                            </div>
+                                            <p>Charge one fee for the entire fest. Attendees buy a Fest Pass granting access to sub-events.</p>
+                                        </div>
+                                        <div 
+                                            className={`selection-card ${formData.festPricingModel !== 'all_access' ? 'active' : ''}`} 
+                                            onClick={() => setFormData(prev => ({ ...prev, festPricingModel: 'per_event', enableDirectRegistration: false, isFestPass: false }))}
+                                        >
+                                            <div style={{display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px'}}>
+                                                <span style={{fontSize: '18px'}}>🎯</span>
+                                                <h4 style={{margin: 0}}>Pay Per Event (Individual Tickets)</h4>
+                                            </div>
+                                            <p>No fee for the fest itself. Each sub-event charges its own registration fee separately.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {isSuperAdmin && formData.isFest && formData.festType === 'institution' && (
                                 <div className="precision-section" style={{marginTop: '24px'}}>
                                     <div className="form-section-title">
                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1769,7 +1874,7 @@ const HostCreate = () => {
                                 </div>
                             )}
 
-                            {formData.enableDirectRegistration !== false && (
+                            {!formData.isFest && (
                                 <div className="precision-section" style={{marginTop: '24px'}}>
                                     <label className="input-label">Associate with a Fest (Optional)</label>
                                     <SmoothSelect

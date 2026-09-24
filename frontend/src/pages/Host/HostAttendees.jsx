@@ -11,6 +11,7 @@ import QrService from '../../services/QrService';
 import IdentityService from "../../services/IdentityService";
 import { normalizeInstitute, normalizeYear } from "../../utils/DataNormalizer";
 import DataCipher from '../../utils/DataCipher';
+import NotificationService from '../../services/NotificationService';
 import Skeleton from '../../components/Common/Skeleton';
 import LogoImage from '../../assets/Logo2.png';
 import './HostAttendees.css';
@@ -41,6 +42,7 @@ const BoltIcon = (p) => <Icon {...p}><polygon points="13 2 3 14 12 14 11 22 21 1
 const FileTextIcon = (p) => <Icon {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></Icon>;
 const PlusIcon = (p) => <Icon {...p}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Icon>;
 const CheckCircleIcon = (p) => <Icon {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></Icon>;
+const XIcon = (p) => <Icon {...p}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></Icon>;
 
 const escapeHtml = (unsafe) => {
     return (unsafe || "").toString()
@@ -396,6 +398,156 @@ const HostAttendees = () => {
         } catch (error) {
             console.error("Failed to promote user:", error);
             alert("Failed to promote user: " + error.message);
+        }
+    };
+
+    const handleApproveRegistration = async (regId) => {
+        const attendee = attendees.find(a => a.id === regId);
+        if (!attendee) return;
+
+        if (!window.confirm(`Accept registration request for ${attendee.name}? They will be marked as registered and receive an approval email and notification.`)) {
+            return;
+        }
+
+        try {
+            const eventRef = doc(db, eventData?.type === 'fest' ? 'fests' : 'events', eventId);
+            const regRef = doc(db, "registrations", regId);
+            const attendeeUid = attendee.uid || regId.split('_')[0];
+            const userSubRegRef = doc(db, "users", attendeeUid, "registrations", regId);
+
+            await runTransaction(db, async (transaction) => {
+                const eventDoc = await transaction.get(eventRef);
+                if (!eventDoc.exists()) throw new Error("Event not found");
+
+                const data = eventDoc.data();
+
+                // 1. Increment registration count
+                transaction.update(eventRef, {
+                    registrationsCount: Math.max(0, (data.registrationsCount || 0) + 1)
+                });
+
+                // 2. Update registration status
+                transaction.update(regRef, { 
+                    status: 'approved',
+                    approvalStatus: 'approved',
+                    approvedAt: serverTimestamp() 
+                });
+
+                transaction.set(userSubRegRef, { 
+                    status: 'approved',
+                    approvalStatus: 'approved',
+                    approvedAt: serverTimestamp() 
+                }, { merge: true });
+            });
+
+            // 3. Update local state
+            setAttendees(prev => prev.map(a => a.id === regId ? { ...a, status: 'approved', approvalStatus: 'approved' } : a));
+
+            // 4. Send In-App Notification
+            if (attendeeUid) {
+                await NotificationService.sendRegistrationApprovedNotification(attendeeUid, eventData?.title || 'Event');
+            }
+
+            // 5. Send Approval Email via Trigger Email extension
+            if (attendee.email) {
+                await addDoc(collection(db, "mail"), {
+                    to: attendee.email,
+                    message: {
+                        subject: `Registration Approved: ${eventData?.title || 'Event'} 🎉`,
+                        html: `
+                            <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #eaeaea;">
+                                <div style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); padding: 36px 24px; text-align: center;">
+                                    <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700;">Registration Approved! 🎉</h1>
+                                </div>
+                                <div style="padding: 32px 24px; color: #1e293b; line-height: 1.6;">
+                                    <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Great news, ${escapeHtml(attendee.name)}!</h2>
+                                    <p>Your registration request for <strong>${escapeHtml(eventData?.title || 'the event')}</strong> has been approved by the organizer.</p>
+                                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin: 24px 0;">
+                                        <p style="margin: 0 0 8px 0; font-size: 14px; color: #64748b;"><strong>Event:</strong> ${escapeHtml(eventData?.title || 'Event')}</p>
+                                        <p style="margin: 0 0 8px 0; font-size: 14px; color: #64748b;"><strong>Status:</strong> <span style="color: #10B981; font-weight: 600;">Confirmed & Approved</span></p>
+                                    </div>
+                                    <p>Your digital pass and QR code are now active! You can view and download your ticket anytime from your <strong>My Events</strong> dashboard.</p>
+                                    <p style="margin-top: 32px; font-size: 13px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+                                        Best regards,<br>
+                                        <strong>The Hubverse Team</strong>
+                                    </p>
+                                </div>
+                            </div>
+                        `
+                    }
+                }).catch(e => console.warn("Email trigger error:", e));
+            }
+
+            alert(`Successfully approved registration for ${attendee.name}!`);
+        } catch (error) {
+            console.error("Failed to approve registration:", error);
+            alert("Failed to approve registration: " + error.message);
+        }
+    };
+
+    const handleRejectRegistration = async (regId) => {
+        const attendee = attendees.find(a => a.id === regId);
+        if (!attendee) return;
+
+        if (!window.confirm(`Reject registration request for ${attendee.name}? They will be notified.`)) {
+            return;
+        }
+
+        try {
+            const regRef = doc(db, "registrations", regId);
+            const attendeeUid = attendee.uid || regId.split('_')[0];
+            const userSubRegRef = doc(db, "users", attendeeUid, "registrations", regId);
+
+            await updateDoc(regRef, { 
+                status: 'rejected',
+                approvalStatus: 'rejected',
+                rejectedAt: serverTimestamp() 
+            });
+
+            await setDoc(userSubRegRef, { 
+                status: 'rejected',
+                approvalStatus: 'rejected',
+                rejectedAt: serverTimestamp() 
+            }, { merge: true });
+
+            // Update local state
+            setAttendees(prev => prev.map(a => a.id === regId ? { ...a, status: 'rejected', approvalStatus: 'rejected' } : a));
+
+            // Send In-App Notification
+            if (attendeeUid) {
+                await NotificationService.sendRegistrationRejectedNotification(attendeeUid, eventData?.title || 'Event');
+            }
+
+            // Send Rejection Email via Trigger Email
+            if (attendee.email) {
+                await addDoc(collection(db, "mail"), {
+                    to: attendee.email,
+                    message: {
+                        subject: `Registration Update: ${eventData?.title || 'Event'}`,
+                        html: `
+                            <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #eaeaea;">
+                                <div style="background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); padding: 36px 24px; text-align: center;">
+                                    <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 700;">Registration Update</h1>
+                                </div>
+                                <div style="padding: 32px 24px; color: #1e293b; line-height: 1.6;">
+                                    <h2 style="color: #0f172a; margin-top: 0; font-size: 20px;">Hello, ${escapeHtml(attendee.name)}</h2>
+                                    <p>Thank you for your interest in <strong>${escapeHtml(eventData?.title || 'the event')}</strong>.</p>
+                                    <p>We regret to inform you that your registration request could not be approved at this time by the organizer.</p>
+                                    <p style="margin-top: 32px; font-size: 13px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 16px;">
+                                        Best regards,<br>
+                                        <strong>The Hubverse Team</strong>
+                                    </p>
+                                </div>
+                            </div>
+                        `
+                    }
+                }).catch(e => console.warn("Email trigger error:", e));
+            }
+
+            alert(`Registration request for ${attendee.name} was rejected.`);
+        } catch (error) {
+            console.error("Failed to reject registration:", error);
+            alert("Failed to reject registration: " + error.message);
         }
     };
 
@@ -793,9 +945,11 @@ const HostAttendees = () => {
                 (a.branch || a.registration_data?.branch || "").toLowerCase().includes(filters.branch.toLowerCase());
 
             const matchesPayment = !filters.payment || (
+                filters.payment === "pending_approval" ? (a.status === 'pending_approval' || a.approvalStatus === 'pending' || (a.status === 'pending' && (a.approvalRequired || eventData?.approvalRequired))) :
+                filters.payment === "rejected" ? (a.status === 'rejected' || a.approvalStatus === 'rejected') :
                 filters.payment === "paid" ? a.paid :
-                    filters.payment === "unpaid" ? (!a.paid && a.finalPrice > 0) :
-                        filters.payment === "free" ? (!a.paid && (!a.finalPrice || a.finalPrice === 0)) : true
+                    filters.payment === "unpaid" ? (!a.paid && a.finalPrice > 0 && a.status !== 'pending_approval') :
+                        filters.payment === "free" ? (!a.paid && (!a.finalPrice || a.finalPrice === 0) && a.status !== 'pending_approval') : true
             );
 
             const matchesAttendance = !filters.attendance || (
@@ -932,8 +1086,10 @@ const HostAttendees = () => {
     const totalAttendance = filteredAttendees.filter(a => a.attended).length;
     const presentCount = filteredAttendees.filter(a => a.attended && !a.exited).length;
     const waitlistCount = filteredAttendees.filter(a => a.status === 'waitlisted').length;
+    const pendingApprovalCount = filteredAttendees.filter(a => a.status === 'pending_approval' || a.approvalStatus === 'pending' || (a.status === 'pending' && (a.approvalRequired || eventData?.approvalRequired))).length;
+    const totalPendingApprovalCount = attendees.filter(a => a.status === 'pending_approval' || a.approvalStatus === 'pending' || (a.status === 'pending' && (a.approvalRequired || eventData?.approvalRequired))).length;
     const totalCollection = filteredAttendees.reduce((acc, a) => acc + (a.paid ? getBaseTicketPrice(a) : 0), 0);
-    const registeredUsers = filteredAttendees.filter(a => a.status !== 'waitlisted');
+    const registeredUsers = filteredAttendees.filter(a => a.status !== 'waitlisted' && a.status !== 'pending_approval' && a.status !== 'rejected' && a.approvalStatus !== 'pending');
 
     // Service Stats
     const foodEnabled = filteredAttendees.some(a => a.foodChoice || a.registration_data?.foodChoice);
@@ -1531,6 +1687,19 @@ const HostAttendees = () => {
                     <div className="ha-kpi-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg></div>
                 </motion.div>
 
+                {(eventData?.approvalRequired || eventData?.requiresApproval || totalPendingApprovalCount > 0) && (
+                    <motion.div variants={riseIn} whileHover={{ y: -6, boxShadow: '0 26px 50px rgba(245, 158, 11, 0.22)' }} className="ha-kpi-card warn" style={{ borderColor: 'rgba(245, 158, 11, 0.4)' }}>
+                        <div className="ha-kpi-info">
+                            <span className="ha-kpi-label" style={{ color: '#D97706' }}>Approval Requests</span>
+                            <h2 className="ha-kpi-value" style={{ color: '#D97706' }}>{pendingApprovalCount}</h2>
+                            <p className="ha-kpi-sub">{totalPendingApprovalCount} awaiting approval</p>
+                        </div>
+                        <div className="ha-kpi-icon" style={{ color: '#D97706' }}>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><polyline points="16 11 18 13 22 9" /></svg>
+                        </div>
+                    </motion.div>
+                )}
+
                 {foodEnabled && (
                     <motion.div variants={riseIn} whileHover={{ y: -6, boxShadow: '0 26px 50px rgba(30, 142, 90, 0.18)' }} className="ha-kpi-card service">
                         <div className="ha-kpi-info">
@@ -1880,12 +2049,14 @@ const HostAttendees = () => {
                             </div>
 
                             <div>
-                                <label className="ha-filter-label">Payment</label>
+                                <label className="ha-filter-label">Status & Payment</label>
                                 <select className="ha-select" value={filters.payment} onChange={(e) => setFilters(prev => ({ ...prev, payment: e.target.value }))}>
-                                    <option value="">All Transactions</option>
+                                    <option value="">All Statuses</option>
+                                    <option value="pending_approval">⏳ Pending Approval</option>
                                     <option value="paid">Paid</option>
-                                    <option value="unpaid">Pending</option>
+                                    <option value="unpaid">Unpaid / Pending</option>
                                     <option value="free">Free</option>
+                                    <option value="rejected">Rejected</option>
                                 </select>
                             </div>
 
@@ -1921,7 +2092,7 @@ const HostAttendees = () => {
                                         <th>Profile Details</th>
                                         <th>Finances</th>
                                         {(foodEnabled || vehicleEnabled) && <th>Services</th>}
-                                        <th>Check-In</th>
+                                        <th>Approval & Check-In</th>
                                         <th className="center">Manage</th>
                                     </tr>
                                 </thead>
@@ -1976,12 +2147,19 @@ const HostAttendees = () => {
                                                 const completeFields = profileFields.filter(f => !!f).length;
                                                 const profileProgress = Math.round((completeFields / profileFields.length) * 100);
 
-                                                const paymentClass = attendee.status === 'refunded' ? 'muted' :
+                                                const isPendingApproval = attendee.status === 'pending_approval' || (attendee.status === 'pending' && (attendee.approvalRequired || eventData?.approvalRequired || eventData?.approval_required || eventData?.requiresApproval)) || attendee.approvalStatus === 'pending';
+                                                const isRejected = attendee.status === 'rejected' || attendee.approvalStatus === 'rejected';
+
+                                                const paymentClass = isRejected ? 'muted' :
+                                                    isPendingApproval ? 'warn' :
+                                                    attendee.status === 'refunded' ? 'muted' :
                                                     attendee.status === 'refund_approved' ? 'paid' :
                                                         attendee.status === 'refund_requested' ? 'pending' :
                                                             (attendee.paid || attendee.finalPrice === 0) ? 'paid' : 'unpaid';
 
-                                                const paymentText = attendee.status === 'refunded' ? "● REFUNDED" :
+                                                const paymentText = isRejected ? "● REJECTED" :
+                                                    isPendingApproval ? "⏳ PENDING APPROVAL" :
+                                                    attendee.status === 'refunded' ? "● REFUNDED" :
                                                     attendee.status === 'refund_approved' ? "● REFUND APPROVED" :
                                                         attendee.status === 'refund_requested' ? "● REFUND PENDING" :
                                                             attendee.status === 'waitlisted' ? "● WAITLISTED" :
@@ -2110,12 +2288,36 @@ const HostAttendees = () => {
                                                             )}
                                                             <td>
                                                                 <div className="ha-checkin-col">
-                                                                    {!isSuperAdmin && attendee.status === 'waitlisted' && (
+                                                                    {isPendingApproval ? (
+                                                                        <div className="ha-checkin-row" style={{ gap: '6px' }}>
+                                                                            <motion.button
+                                                                                whileHover={{ scale: 1.05 }}
+                                                                                whileTap={springTap}
+                                                                                className="ha-action-btn success-solid"
+                                                                                style={{ background: '#10B981', color: '#fff', borderColor: '#10B981', fontSize: '11px', padding: '6px 10px', fontWeight: '700' }}
+                                                                                onClick={() => handleApproveRegistration(attendee.id)}
+                                                                                title="Approve Registration"
+                                                                            >
+                                                                                <CheckIcon size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} /> Accept
+                                                                            </motion.button>
+                                                                            <motion.button
+                                                                                whileHover={{ scale: 1.05 }}
+                                                                                whileTap={springTap}
+                                                                                className="ha-action-btn danger-solid"
+                                                                                style={{ background: '#EF4444', color: '#fff', borderColor: '#EF4444', fontSize: '11px', padding: '6px 10px', fontWeight: '700' }}
+                                                                                onClick={() => handleRejectRegistration(attendee.id)}
+                                                                                title="Reject Registration"
+                                                                            >
+                                                                                <XIcon size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} /> Reject
+                                                                            </motion.button>
+                                                                        </div>
+                                                                    ) : isRejected ? (
+                                                                        <span style={{ fontSize: '11px', fontWeight: '700', color: '#EF4444', letterSpacing: '0.5px' }}>● REJECTED</span>
+                                                                    ) : !isSuperAdmin && attendee.status === 'waitlisted' ? (
                                                                         <motion.button whileHover={{ scale: 1.03 }} whileTap={springTap} className="ha-action-btn success-solid full" onClick={() => handlePromoteWaitlist(attendee.id)}>
                                                                             <CheckCircleIcon size={14} style={{ marginRight: 5 }} /> Approve Off Waitlist
                                                                         </motion.button>
-                                                                    )}
-                                                                    {attendee.status !== 'waitlisted' && (
+                                                                    ) : (
                                                                         <div className="ha-checkin-row">
                                                                             <motion.button
                                                                                 whileHover={{ scale: 1.04 }}
@@ -2233,8 +2435,10 @@ const HostAttendees = () => {
                                     <div>
                                         <div className="ha-detail-name-row">
                                             <h2 className="ha-detail-name">{liveSelectedAttendee.name}</h2>
-                                            <span className={`ha-status-chip ${liveSelectedAttendee.attended ? 'in' : 'pending'}`}>
-                                                {liveSelectedAttendee.attended ? '● CHECKED IN' : '● PENDING'}
+                                            <span className={`ha-status-chip ${liveSelectedAttendee.attended ? 'in' : (liveSelectedAttendee.status === 'pending_approval' || liveSelectedAttendee.approvalStatus === 'pending') ? 'warn' : liveSelectedAttendee.status === 'rejected' ? 'danger' : 'pending'}`} style={(liveSelectedAttendee.status === 'pending_approval' || liveSelectedAttendee.approvalStatus === 'pending') ? { background: 'rgba(245, 158, 11, 0.15)', color: '#D97706', borderColor: 'rgba(245, 158, 11, 0.3)' } : {}}>
+                                                {liveSelectedAttendee.attended ? '● CHECKED IN' : 
+                                                 (liveSelectedAttendee.status === 'pending_approval' || liveSelectedAttendee.approvalStatus === 'pending') ? '⏳ PENDING APPROVAL' :
+                                                 liveSelectedAttendee.status === 'rejected' ? '● REJECTED' : '● PENDING'}
                                             </span>
                                         </div>
                                         <p className="ha-detail-id">REGISTRY ID: {liveSelectedAttendee.id.slice(-8).toUpperCase()}</p>
@@ -2271,8 +2475,8 @@ const HostAttendees = () => {
                                         const regObj = liveSelectedAttendee.registration_data || liveSelectedAttendee.formData || {};
                                         let val = regObj[`custom_${q.id}`] || regObj[q.id];
                                         if (typeof val === 'string' && (val.toLowerCase() === 'other' || val.toLowerCase() === 'others')) {
-                                            const otherVal = regObj[`custom_${q.id}_other`] || regObj[`${q.id}_other`];
-                                            if (otherVal) val = `${val} (${otherVal})`;
+                                             const otherVal = regObj[`custom_${q.id}_other`] || regObj[`${q.id}_other`];
+                                             if (otherVal) val = `${val} (${otherVal})`;
                                         }
                                         return (
                                             <div key={q.id} className="ha-response-item">
@@ -2304,26 +2508,65 @@ const HostAttendees = () => {
                             </div>
 
                             <motion.div className="ha-modal-footer" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15, duration: 0.4 }}>
-                                <div className="ha-footer-row">
-                                    <motion.button
-                                        whileHover={{ y: -2, boxShadow: '0 14px 28px rgba(139, 90, 43, 0.32)' }}
-                                        whileTap={springTap}
-                                        className={`ha-footer-primary ${liveSelectedAttendee.attended ? 'checked' : ''}`}
-                                        onClick={() => handleCheckIn(liveSelectedAttendee.id, null, "entry")}
-                                    >
-                                        {liveSelectedAttendee.attended ? <><CheckIcon size={15} style={{ verticalAlign: '-2px', marginRight: '6px' }} />CHECKED IN</> : 'IN-PERSON CHECK-IN'}
-                                    </motion.button>
-                                    {liveSelectedAttendee.attended && (
+                                {(liveSelectedAttendee.status === 'pending_approval' || liveSelectedAttendee.approvalStatus === 'pending' || (liveSelectedAttendee.status === 'pending' && (liveSelectedAttendee.approvalRequired || eventData?.approvalRequired))) ? (
+                                    <div className="ha-footer-row" style={{ gap: '10px' }}>
                                         <motion.button
-                                            whileHover={{ y: -2 }}
+                                            whileHover={{ y: -2, boxShadow: '0 10px 24px rgba(16, 185, 129, 0.35)' }}
                                             whileTap={springTap}
-                                            className={`ha-footer-secondary ${liveSelectedAttendee.exited ? 'exited' : ''}`}
-                                            onClick={() => handleCheckIn(liveSelectedAttendee.id, null, "exit")}
+                                            style={{ flex: 1, background: '#10B981', color: '#fff', border: 'none', padding: '14px', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                            onClick={() => {
+                                                handleApproveRegistration(liveSelectedAttendee.id);
+                                            }}
                                         >
-                                            {liveSelectedAttendee.exited ? <><CheckIcon size={13} style={{ verticalAlign: '-1px', marginRight: '5px' }} />EXITED</> : 'MARK EXIT'}
+                                            <CheckIcon size={16} /> ACCEPT REGISTRATION
                                         </motion.button>
-                                    )}
-                                </div>
+                                        <motion.button
+                                            whileHover={{ y: -2, boxShadow: '0 10px 24px rgba(239, 68, 68, 0.35)' }}
+                                            whileTap={springTap}
+                                            style={{ flex: 1, background: '#EF4444', color: '#fff', border: 'none', padding: '14px', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                            onClick={() => {
+                                                handleRejectRegistration(liveSelectedAttendee.id);
+                                            }}
+                                        >
+                                            <XIcon size={16} /> REJECT REQUEST
+                                        </motion.button>
+                                    </div>
+                                ) : (
+                                    <div className="ha-footer-row" style={{ gap: '10px' }}>
+                                        <motion.button
+                                            whileHover={{ y: -2, boxShadow: '0 14px 28px rgba(139, 90, 43, 0.32)' }}
+                                            whileTap={springTap}
+                                            className={`ha-footer-primary ${liveSelectedAttendee.attended ? 'checked' : ''}`}
+                                            onClick={() => handleCheckIn(liveSelectedAttendee.id, null, "entry")}
+                                            style={{ flex: 1 }}
+                                        >
+                                            {liveSelectedAttendee.attended ? <><CheckIcon size={15} style={{ verticalAlign: '-2px', marginRight: '6px' }} />CHECKED IN</> : 'IN-PERSON CHECK-IN'}
+                                        </motion.button>
+                                        {(eventData?.approvalRequired || eventData?.approval_required || eventData?.requiresApproval || liveSelectedAttendee.approvalRequired) && (
+                                            <motion.button
+                                                whileHover={{ y: -2, boxShadow: '0 10px 24px rgba(239, 68, 68, 0.35)' }}
+                                                whileTap={springTap}
+                                                style={{ flex: 1, background: 'rgba(239, 68, 68, 0.12)', color: '#EF4444', border: '1px solid rgba(239, 68, 68, 0.35)', padding: '14px', borderRadius: '12px', fontWeight: '800', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                                                onClick={() => {
+                                                    handleRejectRegistration(liveSelectedAttendee.id);
+                                                }}
+                                                title="Revoke Approval & Reject Registration"
+                                            >
+                                                <XIcon size={16} /> REJECT REQUEST
+                                            </motion.button>
+                                        )}
+                                        {liveSelectedAttendee.attended && !(eventData?.approvalRequired || eventData?.approval_required || eventData?.requiresApproval || liveSelectedAttendee.approvalRequired) && (
+                                            <motion.button
+                                                whileHover={{ y: -2 }}
+                                                whileTap={springTap}
+                                                className={`ha-footer-secondary ${liveSelectedAttendee.exited ? 'exited' : ''}`}
+                                                onClick={() => handleCheckIn(liveSelectedAttendee.id, null, "exit")}
+                                            >
+                                                {liveSelectedAttendee.exited ? <><CheckIcon size={13} style={{ verticalAlign: '-1px', marginRight: '5px' }} />EXITED</> : 'MARK EXIT'}
+                                            </motion.button>
+                                        )}
+                                    </div>
+                                )}
                                 <div className="ha-footer-row">
                                     {liveSelectedAttendee.status === 'refunded' ? (
                                         <div className="ha-refunded-note">REFUNDED</div>

@@ -258,7 +258,9 @@ function MyEvents() {
             isOnline: reg.eventConfig?.isOnline || false,
             eventMode: reg.eventConfig?.eventMode || null,
             type: reg.eventConfig?.type || null,
-            location: reg.eventConfig?.location || reg.location || null
+            location: reg.eventConfig?.location || reg.location || null,
+            qrScanning: reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : (reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : true),
+            qrScanningEnabled: reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : (reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : true)
           };
           const start = reg.event_date ? new Date(reg.event_date) : null;
           let end = reg.event_end_time ? new Date(reg.event_end_time) : start;
