@@ -3253,3 +3253,148 @@
   color: #EF4444;
   font-weight: 600;
 }
+
+/* =========================================================
+   MOBILE RESPONSIVENESS OVERHAUL
+   ========================================================= */
+@media (max-width: 768px) {
+  .ah-navbar {
+    padding: 0 12px;
+    height: 56px;
+  }
+
+  .ah-nav-brand {
+    gap: 0;
+    flex-shrink: 0;
+    margin-right: 4px;
+  }
+
+  .ah-nav-logo {
+    height: 34px;
+    width: auto;
+    max-width: 42px;
+  }
+
+  .ah-nav-wordmark {
+    display: none;
+  }
+
+  .ah-nav-links {
+    position: static;
+    transform: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 4px;
+    justify-content: flex-start;
+  }
+
+  .ah-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ah-nav-link {
+    font-size: 13px;
+    letter-spacing: 0.2px;
+    padding: 4px 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .ah-nav-link.active {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .ah-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .ah-nav-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ah-nav-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .admin-console-wrapper {
+    padding: 16px 12px 60px 12px;
+  }
+
+  .admin-header {
+    margin-bottom: 24px;
+  }
+
+  .admin-title {
+    font-size: 1.8rem;
+  }
+
+  .admin-search-container {
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .admin-search-input,
+  .admin-search-btn {
+    width: 100%;
+  }
+
+  .admin-result-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .section-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .inst-search-input {
+    width: 100%;
+  }
+
+  .institutes-table-wrapper {
+    border-radius: 14px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-table {
+    table-layout: auto;
+    min-width: 600px;
+  }
+
+  .admin-tabs {
+    gap: 6px;
+  }
+
+  .tab-link {
+    padding: 6px 14px;
+    font-size: 0.8rem;
+  }
+}

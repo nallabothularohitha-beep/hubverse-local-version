@@ -1352,17 +1352,33 @@
 
   .tc-toolbar {
     padding: 12px;
+    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tc-search-wrap {
+    width: 100%;
+  }
+
+  .tc-toolbar-right {
+    width: 100%;
+    justify-content: space-between;
     gap: 8px;
   }
 
   .tc-export-btn {
-    padding: 10px 12px;
+    padding: 10px 14px;
     font-size: 12px;
+    flex: 1;
+    justify-content: center;
   }
 
   .tc-filter-btn {
-    padding: 10px 12px;
+    padding: 10px 14px;
     font-size: 12px;
+    flex: 1;
+    justify-content: center;
   }
 
   .tc-tx-row {

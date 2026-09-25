@@ -99,10 +99,26 @@
 
 .activity-panel {
   background: #ffffff;
-  border-radius: 33px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-radius: 18px;
+  border: 1px solid rgba(105, 56, 29, 0.08);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
   overflow: hidden;
+}
+
+.activity-empty-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.activity-empty-row p {
+  color: #927262;
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
 }
 
 .activity-row {
@@ -110,7 +126,7 @@
   align-items: center;
   gap: 24px;
   padding: 10px 28px 0 30px;
-  min-height: 118px;
+  min-height: 90px;
   box-sizing: border-box;
   transition: background 0.15s ease;
 }
@@ -279,12 +295,13 @@
   .profile-tabs {
     overflow-x: auto;
     gap: 16px;
-    padding-bottom: 6px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
   }
 
   .profile-tabs .tab-btn {
-    font-size: 15px;
-    padding-bottom: 10px;
+    font-size: 14.5px;
+    padding-bottom: 8px;
   }
 
   .tabs-indicator {
@@ -293,42 +310,53 @@
 
   .recent-activity h2,
   .featured-projects h2 {
-    margin-bottom: 12px;
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+
+  .section-header .subtitle {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  .activity-panel {
+    border-radius: 16px !important;
+  }
+
+  .activity-empty-row {
+    padding: 18px 16px !important;
+  }
+
+  .activity-empty-row p {
+    font-size: 13px !important;
   }
 
   .activity-row {
-    padding: 12px 16px;
-    min-height: 80px;
-  }
-
-  .activity-text {
-    /* Font size handled by clamp() */
+    padding: 10px 14px;
+    min-height: 70px;
   }
 
   .projects-grid {
     grid-template-columns: 1fr;
-    gap: 20px;
+    gap: 16px;
+  }
+
+  .project-card {
+    border-radius: 16px !important;
   }
 
   .project-card img {
-    height: 200px;
+    height: 180px;
   }
-
-  .project-info h3 {
-    /* Font size handled by clamp() */
-  }
-
 }
 
 /* ── Responsive: Small mobile (≤480px) ── */
 @media (max-width: 480px) {
-  .profile-tabs { gap: 14px; }
-  .profile-tabs .tab-btn { font-size: 15px; min-width: 56px; }
-  .recent-activity h2, .featured-projects h2 { margin-bottom: 8px; }
-  .activity-row { padding: 12px 16px; min-height: 80px; gap: 14px; }
-  .activity-icon { flex: 0 0 38px; width: 38px; height: 38px; }
-  .activity-text { /* clamp() */ }
-  .project-card img { height: 170px; }
-  .project-info { padding: 14px 16px 18px; }
-  .project-info h3 { /* clamp() */ }
+  .profile-tabs { gap: 12px; }
+  .profile-tabs .tab-btn { font-size: 14px; min-width: 50px; }
+  .recent-activity h2, .featured-projects h2 { font-size: 17px; margin-bottom: 6px; }
+  .activity-row { padding: 10px 12px; min-height: 65px; gap: 12px; }
+  .activity-icon { flex: 0 0 36px; width: 36px; height: 36px; }
+  .project-card img { height: 160px; }
+  .project-info { padding: 12px 14px 16px; }
 }

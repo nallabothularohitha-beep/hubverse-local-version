@@ -4,10 +4,6 @@
   overflow: hidden;
   box-sizing: border-box;
   padding-left: 36px;
-  /* FIX: this used to also carry padding-bottom:32px, which stacked with
-     the next section's .home-section margin-top (Home.css) and created an
-     oversized, inconsistent gap before "Curated for your Growth". Spacing
-     between sections now comes from .home-section alone. */
 }
 
 .buzzing-header {
@@ -15,7 +11,7 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
-  padding-right: 56px;
+  padding-right: 36px;
   margin-bottom: 34px;
   background: #e8dcca;
 }
@@ -27,7 +23,6 @@
 .buzzing-copy h2 {
   width: 100%;
   height: auto;
-
   color: #2F190E;
   font-family: "Helvetica Neue", Arial, sans-serif;
   font-size: 60px;
@@ -41,14 +36,12 @@
 .buzzing-copy p {
   width: 100%;
   height: auto;
-
   color: #2F190E;
   font-family: "Helvetica Neue", Arial, sans-serif;
   font-size: 24px;
   font-style: normal;
   font-weight: 380;
   line-height: normal;
-
   margin-top: 12px;
 }
 
@@ -92,25 +85,36 @@
 
 .buzzing-carousel-window {
   width: 100%;
-  overflow-x: auto;
-  padding-left: 4px;
+  overflow: visible;
+  padding-left: 0;
   background: #e8dcca;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1100px) and (min-width: 769px) {
   .buzzing-section {
+    padding-left: 24px;
     padding-bottom: 0;
+  }
+
+  .buzzing-header {
+    padding-right: 24px;
   }
 }
 
 @media (max-width: 768px) {
+  .buzzing-section {
+    padding-left: 0;
+    padding-right: 0;
+  }
 
   .buzzing-header {
+    display: flex;
     flex-direction: row;
-    align-items: flex-end;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding-right: 0;
+    padding-left: 16px;
+    padding-right: 16px;
     margin-bottom: 20px;
   }
 
@@ -120,34 +124,34 @@
   }
 
   .buzzing-copy h2 {
-    font-size: 28px;
-    padding-bottom: 6px;
-    margin-bottom: 6px;
-    white-space: nowrap;
+    font-size: clamp(20px, 5vw, 24px);
+    font-weight: 700;
+    line-height: 1.25;
+    padding-bottom: 0;
+    margin-bottom: 4px;
+    white-space: normal;
   }
 
   .buzzing-copy p {
-    font-size: 13px;
-    margin-top: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: clamp(12px, 3.5vw, 14px);
+    line-height: 1.4;
+    margin-top: 2px;
+    white-space: normal;
   }
 
   .view-all-btn {
-    margin-top: 0;
+    margin-top: 4px;
     flex-shrink: 0;
-    align-self: flex-end;
-    padding-bottom: 2px;
+    align-self: flex-start;
+    padding: 0;
   }
 
   .view-all-text {
-    font-size: 12px;
-    letter-spacing: 2px;
+    font-size: 13px;
+    letter-spacing: 1.5px;
   }
 
   .view-all-arrow {
-    font-size: 20px;
+    font-size: 16px;
   }
-
 }

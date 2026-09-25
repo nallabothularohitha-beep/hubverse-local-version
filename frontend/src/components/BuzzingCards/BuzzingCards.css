@@ -8,6 +8,8 @@
   scrollbar-width: none;
   -ms-overflow-style: none;
   cursor: grab;
+  padding-left: 0;
+  box-sizing: border-box;
 }
 
 .buzzing-cards-scroll::-webkit-scrollbar {
@@ -27,6 +29,7 @@
   justify-content: flex-start;
   gap: 24px;
   width: max-content;
+  padding-right: 36px;
 }
 
 /* =========================
@@ -49,7 +52,6 @@
    ========================= */
 
 .buzz-card {
-
   background: #c8aa8b;
   border-radius: 20px;
   overflow: hidden;
@@ -61,9 +63,9 @@
     box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
-  width: 550px;  
-  min-width: 550px;
-  min-height: 650px; /* instead of 550px */
+  width: 440px;  
+  min-width: 440px;
+  min-height: 460px;
 }
 
 .buzz-card::after {
@@ -99,7 +101,7 @@
 .buzz-card-image-wrap {
   position: relative;
   width: 100%;
-  height: 360px;
+  height: 250px;
   border-radius: 20px 20px 0 0;
   overflow: hidden;
   background: lightgray;
@@ -125,39 +127,39 @@
    TAGS
    ========================= */
 
+.buzz-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
 .buzz-tag {
-  position: absolute;
-  top: 12px;
-  left: 18px;
-  z-index: 2;
   display: inline-flex;
-  padding: 8px 12px;
+  padding: 4px 10px;
   justify-content: center;
   align-items: center;
   border-radius: 100px;
   background: #fff;
   color: #69381d;
   font-family: "Inter", sans-serif;
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 700;
-}
-
-.buzz-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 24px;
+  line-height: 1;
+  width: fit-content;
 }
 
 .buzz-trending-badge {
   background: #6c3600;
   color: #c8aa8b;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 4px 10px;
+  padding: 4px 8px;
   border-radius: 6px;
   letter-spacing: 0.05em;
   font-family: "Inter", sans-serif;
+  line-height: 1;
 }
 
 /* =========================
@@ -165,42 +167,36 @@
    ========================= */
 
 .buzz-card-content {
-  padding: 56px 26px 34px;
+  padding: 16px 18px 16px;
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   flex: 1;
-  
 }
 
-
 .buzz-card-content h3 {
-  margin: 0 0 24px;
+  margin: 0 0 10px;
   color: #6c3600;
-  font-family: Orbitron, sans-serif;
-  font-size: 40px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.08;
-
+  line-height: 1.25;
   white-space: normal;
   word-wrap: break-word;
   overflow-wrap: break-word;
-
-  /* Clamp so long titles don't push the footer/button out of the card */
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 .buzz-card-content p {
-  font-size: clamp(14px, 1.2vw, 16px);
-  line-height: 1.6;
+  font-size: clamp(13px, 1.1vw, 15px);
+  line-height: 1.5;
   color: #6c3600;
-
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -217,13 +213,13 @@
   justify-content: space-between;
   align-items: center;
   margin-top: auto;
-  gap: 24px;
+  gap: 16px;
 }
 
 .buzz-date {
   color: #6c3600;
   font-family: Orbitron, sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -232,15 +228,15 @@
    ========================= */
 
 .buzz-btn {
-  min-width: 190px;
-  height: 52px;
-  padding: 0 24px;
+  min-width: 140px;
+  height: 44px;
+  padding: 0 20px;
   border: none;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #efe7dc;
   color: #6c3600;
   font-family: "Inter", sans-serif;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   transition:
@@ -259,89 +255,97 @@
   transform: scale(0.98);
 }
 
-@media (min-width:769px) and (max-width:1099px){
+@media (min-width: 769px) and (max-width: 1099px) {
+  .buzz-card {
+    width: 360px;
+    min-width: 360px;
+    min-height: 400px;
+  }
+  
+  .buzz-card-image-wrap {
+    height: 200px;
+  }
 
-  .buzz-card{
-      width:430px;
-      min-width:430px;
-      min-height:540px;
+  .buzz-tag {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .buzz-trending-badge {
+    font-size: 10px;
+    padding: 3px 6px;
   }
   
-  .buzz-card-image-wrap{
-      height:260px;
+  .buzz-card-content {
+    padding: 16px 14px 14px;
   }
-  .buzz-tag{
-    top:16px;
-    left:16px;
-    font-size:13px;
-    padding:6px 10px;
+  
+  .buzz-card-content h3 {
+    font-size: 20px;
+    margin-bottom: 10px;
+  }
+  
+  .buzz-btn {
+    min-width: 110px;
+    height: 38px;
+    font-size: 13px;
+  }
 }
-.buzz-trending-badge{
-  margin-top:8px;
-}
-  
-  .buzz-card-content{
-     
-        padding:48px 20px 24px;
-    
-  }
-  
-  .buzz-card-content h3{
-      font-size:30px;
-      margin-bottom:18px;
-  }
-  
-  .buzz-btn{
-      min-width:150px;
-      height:46px;
-      font-size:15px;
-  }
-  
-  }
 
 /* =========================
    MOBILE (≤768px)
    ========================= */
 @media (max-width: 768px) {
+  .buzzing-cards-scroll {
+    padding-left: 16px;
+    scroll-padding-left: 16px;
+  }
+
   .buzzing-cards-track {
     gap: 16px;
+    padding-right: 16px;
   }
 
   .buzz-card {
     width: 78vw;
-    min-width: 260px;
-    max-width: 320px;
-    min-height: 420px;
+    min-width: 250px;
+    max-width: 300px;
+    min-height: 290px;
+    border-radius: 16px;
   }
 
   .buzz-card-image-wrap {
-    height: 180px;
+    height: 145px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .buzz-card-meta {
+    margin-bottom: 6px;
+    gap: 6px;
   }
 
   .buzz-tag {
-    top: 10px;
-    left: 12px;
-    font-size: 11px;
-    padding: 5px 10px;
-  }
-
-  .buzz-trending-badge {
-    font-size: 10px;
+    font-size: 10.5px;
     padding: 3px 8px;
   }
 
+  .buzz-trending-badge {
+    font-size: 9.5px;
+    padding: 3px 6px;
+  }
+
   .buzz-card-content {
-    padding: 24px 16px 16px;
+    padding: 12px 14px 12px;
   }
 
   .buzz-card-content h3 {
-    font-size: 20px;
-    margin-bottom: 10px;
+    font-size: 16px;
+    margin-bottom: 6px;
     -webkit-line-clamp: 2;
   }
 
   .buzz-card-content p {
-    font-size: 13px;
+    font-size: 12px;
     -webkit-line-clamp: 2;
   }
 
@@ -352,12 +356,14 @@
   .buzz-btn {
     min-width: 0;
     flex: 1;
-    height: 42px;
+    height: 36px;
     padding: 0 12px;
-    font-size: 13px;
+    font-size: 12px;
+    border-radius: 10px;
   }
 
   .buzz-card-footer {
     gap: 10px;
+    margin-top: auto;
   }
 }

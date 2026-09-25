@@ -18,12 +18,10 @@
 /* ── LEFT PANEL ── */
 .elevate-left {
   width: 100%;
-  padding: 52px 0 40px 8px;
+  padding: 52px 0 40px 36px;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-
-  /* Entrance animation */
 }
 
 .elevate-title {
@@ -391,11 +389,11 @@
   }
 
   .elevate-title {
-    font-size: 32px;
+    font-size: clamp(26px, 7vw, 36px);
     font-weight: 900;
-    line-height: 40px;
-    letter-spacing: 0.4px;
-    width: 329px;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    width: auto;
     max-width: 100%;
     margin-top: 0;
     background: linear-gradient(180deg, #e19f5d 0%, #6c3600 100%);
@@ -405,45 +403,50 @@
   }
 
   .elevate-desc {
-    font-size: 14px;
+    font-size: clamp(13px, 3.5vw, 15px);
     font-weight: 400;
-    line-height: 22.75px;
+    line-height: 1.5;
     letter-spacing: -0.15px;
     color: #a17950;
-    margin-top: 12px;
+    margin-top: 10px;
     width: 100%;
     max-width: 100%;
   }
 
   .elevate-buttons {
-    flex-direction: row;
-    gap: 12px;
-    margin-top: 16px;
-    width: 100%;
     display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+    width: 100%;
     padding: 0;
   }
 
   .elevate-buttons a {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     text-decoration: none !important;
-    min-width: 0;
   }
 
   .btn-primary,
   .btn-secondary {
     display: flex;
     width: 100% !important;
-    padding: 14px 4px;
+    height: 46px;
+    padding: 0 12px;
     justify-content: center;
     align-items: center;
-    border-radius: 10px;
+    border-radius: 12px;
     margin-top: 0;
-    box-shadow: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     font-size: 14px;
     font-weight: 700;
-    height: 48px;
+    font-family: 'Inter', sans-serif;
+    letter-spacing: 0.2px;
+    box-sizing: border-box;
+    white-space: nowrap;
   }
 
   .btn-primary {
@@ -453,8 +456,8 @@
   }
 
   .btn-secondary {
-    border: 1.5px solid #fff1e1;
-    background: rgba(217, 217, 217, 0.01);
+    border: 1.5px solid rgba(123, 67, 31, 0.35);
+    background: #efe6d8;
     color: #5b3926;
   }
 
@@ -587,36 +590,7 @@
 }
 
 
-/* ── MOBILE BUTTON FIX (IMPORTANT) ── */
-@media (max-width: 768px) {
 
-  .elevate-buttons {
-    display: flex !important;   /* force flex */
-    flex-direction: row;
-    width: 100%;
-    gap: 2px;
-  }
-
-  .elevate-buttons a {
-    flex: 1;
-    display: block;
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    width: 50% !important;
-    height: 44px;
-    font-size: 13px;
-    margin: 0;
-  }
-
-  .elevate-buttons a {
-    flex: 1;
-    display: flex;
-    min-width: 0;
-  }
-
-}
 
 /* Desktop hover (only where hover exists) */
 @media (hover: hover) {

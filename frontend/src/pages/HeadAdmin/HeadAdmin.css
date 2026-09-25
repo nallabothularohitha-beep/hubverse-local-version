@@ -1698,4 +1698,62 @@
   color: #96867B;
 }
 
+/* =========================================================
+   HEAD ADMIN MOBILE RESPONSIVENESS OVERHAUL
+   ========================================================= */
+@media (max-width: 768px) {
+  .ha-navbar {
+    padding: 0 16px;
+  }
+  .ha-content-container {
+    padding: 20px 16px 48px 16px;
+  }
+  .ha-nav-links {
+    display: none;
+  }
+  .ha-header-title {
+    font-size: clamp(22px, 5vw, 28px);
+  }
+  .ha-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 12px;
+  }
+  .ha-search-box {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .ha-toolbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .im-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .im-header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .im-search-filter-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .ha-table-card,
+  .im-table-card,
+  .um-table-card {
+    border-radius: 16px;
+    padding: 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ha-stats-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 

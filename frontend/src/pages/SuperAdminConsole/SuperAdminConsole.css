@@ -5969,4 +5969,19 @@
     width: 100%;
     text-align: center;
   }
+
+  .superadmin-console-wrapper,
+  .superadmin-container {
+    padding: 16px 12px 60px 12px;
+    box-sizing: border-box;
+    width: 100%;
+    overflow-x: hidden;
+  }
+
+  .table-responsive-container,
+  .superadmin-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
 }

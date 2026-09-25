@@ -1350,16 +1350,64 @@ input:checked + .hc-slider:before { transform: translateX(22px); }
 }
 
 @media (max-width: 900px) {
-  .host-create-page { padding: 80px 0 0 24px; }
-  .title-group h1 { font-size: 48px; }
+  .host-create-page { padding: 80px 16px 32px 16px; }
+  .title-group h1 { font-size: clamp(32px, 6vw, 48px); }
   .grid-4-col { grid-template-columns: repeat(2,1fr); }
-  .action-bar { padding: 20px 24px 20px 24px; margin-left: -24px; margin-right: 0; }
+  .action-bar { padding: 16px; margin-left: -16px; margin-right: -16px; }
 }
 
 @media (max-width: 600px) {
-  .grid-3-col { grid-template-columns: 1fr 1fr; }
-  .card-row { grid-template-columns: 1fr; }
-  .prize-card-top-row { grid-template-columns: 1fr; }
+  .host-create-page { padding: 75px 12px 24px 12px; }
+  .header-top { flex-direction: column; gap: 16px; }
+  .title-group h1 { font-size: clamp(26px, 7vw, 36px); line-height: 1.15; }
+  .title-group p { font-size: 14px; line-height: 1.4; }
+  .stepper-group { gap: 6px; width: 100%; justify-content: flex-start; }
+  .step-circle { width: 36px; height: 36px; font-size: 12px; }
+  .section-bar { padding: 18px 20px; border-radius: 18px; margin-bottom: 24px; }
+  .step-name { font-size: 20px; }
+  
+  .precision-section,
+  .category-sidebar,
+  .capacity-card,
+  .date-time-card,
+  .prize-schedule-section {
+    padding: 18px 16px;
+    border-radius: 18px;
+    gap: 16px;
+  }
+  
+  .grid-4-col,
+  .grid-3-col,
+  .grid-2-col,
+  .venue-grid,
+  .card-row,
+  .prize-card-top-row,
+  .hc-dt-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .action-bar {
+    padding: 12px;
+    margin-left: -12px;
+    margin-right: -12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .footer-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 12px 14px;
+    font-size: 13px;
+    justify-content: center;
+  }
+
+  .launch-event-btn {
+    width: 100% !important;
+    padding: 14px 20px !important;
+    font-size: 14px !important;
+  }
 }
 
 /* ── PRIZE POOL FORM CARDS ── */

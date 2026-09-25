@@ -519,3 +519,173 @@
 .host-quick-links button:hover svg {
   color: #3D2D26;
 }
+
+/* =====================================================
+   📱 RESPONSIVE BREAKPOINTS (Mobile & Tablet)
+===================================================== */
+@media (max-width: 768px) {
+  .host-event-card {
+    border-radius: 24px;
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .host-card-banner {
+    height: 180px;
+  }
+
+  .host-banner-media {
+    border-top-left-radius: 23px;
+    border-top-right-radius: 23px;
+  }
+
+  .host-date-badge {
+    top: 12px;
+    left: 12px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    min-width: 38px;
+  }
+
+  .host-date-month {
+    font-size: 8.5px;
+  }
+
+  .host-date-day {
+    font-size: 16px;
+  }
+
+  .host-visibility-pill {
+    top: 12px;
+    left: 60px;
+    padding: 4px 8px;
+    font-size: 9.5px;
+    border-radius: 10px;
+  }
+
+  .host-menu-anchor {
+    top: 12px;
+    right: 12px;
+  }
+
+  .host-dots-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .host-banner-info {
+    bottom: 12px;
+    left: 14px;
+    right: 14px;
+    gap: 4px;
+  }
+
+  .host-banner-title {
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .host-banner-meta {
+    font-size: 11.5px;
+    gap: 10px;
+  }
+
+  .host-card-body {
+    padding: 14px 14px 12px 14px;
+    gap: 10px;
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+  }
+
+  .host-stats-row {
+    gap: 8px;
+  }
+
+  .host-stat-box {
+    padding: 8px 12px;
+    border-radius: 12px;
+    gap: 2px;
+  }
+
+  .host-stat-label {
+    font-size: 9.5px;
+  }
+
+  .host-stat-value {
+    font-size: 15px;
+  }
+
+  .host-stat-muted {
+    font-size: 13px;
+  }
+
+  .host-toggles-list {
+    gap: 8px;
+  }
+
+  .host-toggle-row {
+    padding: 9px 12px;
+    border-radius: 12px;
+  }
+
+  .host-toggle-label {
+    font-size: 13px;
+    gap: 8px;
+  }
+
+  .host-toggle-label svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .host-switch {
+    width: 42px;
+    height: 24px;
+  }
+
+  .host-slider:before {
+    width: 18px;
+    height: 18px;
+    bottom: 3px;
+    left: 3px;
+  }
+
+  .host-switch input:checked + .host-slider:before {
+    transform: translateX(18px);
+  }
+
+  .host-actions-row {
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .host-btn-primary,
+  .host-btn-secondary {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 40px;
+    font-size: 12.5px;
+    border-radius: 12px;
+    padding: 0 8px;
+    gap: 6px;
+  }
+
+  .host-quick-links {
+    padding: 10px 0 2px 0;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+
+  .host-quick-links button {
+    font-size: 11.5px;
+    gap: 4px;
+    padding: 4px 2px;
+  }
+
+  .host-quick-links button svg {
+    width: 13px;
+    height: 13px;
+  }
+}

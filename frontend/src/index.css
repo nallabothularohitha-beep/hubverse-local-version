@@ -38,6 +38,13 @@ section:not(.campus-pulse-section) {
   padding-left: 36px;
 }
 
+@media (max-width: 768px) {
+  section:not(.campus-pulse-section) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 section + section {
   margin-top: 0;
 }

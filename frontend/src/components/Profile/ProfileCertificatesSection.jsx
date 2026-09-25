@@ -10,8 +10,8 @@ const ProfileCertificatesSection = ({ certificates = [] }) => {
 
       {certificates.length === 0 ? (
         <div className="activity-panel">
-          <div className="activity-row" style={{ justifyContent: "center", minHeight: 118 }}>
-            <p style={{ color: "#b29b82", fontSize: 16, margin: 0 }}>
+          <div className="activity-empty-row">
+            <p>
               No certificates added yet.
             </p>
           </div>

@@ -178,20 +178,10 @@ const ProfileHeader = ({ userData, setUserData }) => {
 
         {/* Name + designation — always next to avatar */}
         <div className="profile-info">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <div className="profile-name-row">
             <h1>{userData?.name}</h1>
             {isAdmin && roleLabel && (
-              <span style={{
-                background: 'linear-gradient(135deg, #8B5A2B, #69381D)',
-                color: '#fff',
-                fontSize: '11px',
-                fontWeight: '700',
-                letterSpacing: '1px',
-                textTransform: 'uppercase',
-                padding: '4px 10px',
-                borderRadius: '12px',
-                boxShadow: '0 2px 8px rgba(105, 56, 29, 0.3)'
-              }}>
+              <span className="profile-role-badge">
                 {roleLabel}
               </span>
             )}

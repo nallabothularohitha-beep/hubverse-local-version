@@ -26,10 +26,10 @@
 
 .curated-growth-track {
   display: flex;
-  gap: 60px;
+  gap: 32px;
   width: max-content;
   padding-left: 0;
-  padding-right: 80px;
+  padding-right: 36px;
 }
 
 /* ── CARD ── */
@@ -162,15 +162,21 @@
 
 /* ── Mobile ── */
 @media (max-width: 768px) {
+  .curated-growth-scroll {
+    padding-left: 16px;
+    scroll-padding-left: 16px;
+    box-sizing: border-box;
+  }
+
   .curated-growth-track {
     gap: 16px;
     padding-right: 16px;
   }
 
   .curated-growth-card {
-    flex: 0 0 313px;
-    width: 313px;
-    height: 200px;
+    flex: 0 0 min(80vw, 300px);
+    width: min(80vw, 300px);
+    height: 220px;
     border-radius: 16px;
   }
 

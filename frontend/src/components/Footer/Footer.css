@@ -121,7 +121,7 @@
 @media (max-width: 768px) {
   .footer {
     background: #27170E;
-    padding: 40px 0 30px;
+    padding: 40px 0 calc(110px + env(safe-area-inset-bottom));
   }
 
   .footer-container {

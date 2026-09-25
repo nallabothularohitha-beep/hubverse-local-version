@@ -763,6 +763,37 @@ RESPONSIVE
   }
 }
 
+@media (max-width: 480px) {
+  .requests-section {
+    padding: 20px 14px;
+  }
+  .request-card-modern {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px;
+  }
+  .req-left {
+    width: 100%;
+  }
+  .req-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 8px;
+  }
+  .req-actions button {
+    flex: 1;
+    text-align: center;
+  }
+  .status-pill {
+    width: 100%;
+    justify-content: center;
+  }
+  .networking-header h1 {
+    font-size: clamp(26px, 8vw, 32px);
+  }
+}
+
 /* ===============================
 PREMIUM SPEAKER CARD
 ================================ */
@@ -1274,7 +1305,7 @@ REQUESTS PAGE — FULL REDESIGN
 }
 
 /* ── Empty state ── */
-.empty-state {
+.requests-container .empty-state {
   padding: 32px 20px;
   text-align: center;
   border-radius: 14px;
@@ -1480,6 +1511,10 @@ DISCOVERY CHIPS
 }
 
 @media (max-width: 768px) {
+  .networking-content {
+    padding-bottom: 110px;
+  }
+
   .filter-pills-container {
     width: 100%;
   }

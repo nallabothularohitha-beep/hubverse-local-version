@@ -23,36 +23,44 @@ const ProfileBadgesCard = ({ userData }) => {
 
   return (
     <div className="card badges-card">
-      <h2>{isAdmin ? "Credentials & Badges" : "Badges"}</h2>
+      <h2>{isAdmin ? "Credentials & Badges" : "Badges & Skills"}</h2>
 
-      {skills.length > 0 ? (
-        <div className="badge-skills">
-          {skills.map((skill, index) => (
-            <span key={index} className="skill-tag">
-              {skill}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className="badge-skills">
-          <p className="empty-state">No skills added yet.</p>
-        </div>
-      )}
-
-      {badges.length > 0 ? (
-        <div className="achievements-list">
-          {badges.map((badge, index) => (
-            <div key={index} className="achievement-item">
-              <span className="achievement-icon">
-                <img src={badge.icon} alt={badge.name} />
+      <div className="badges-group">
+        <h3 className="badges-subheading">Skills</h3>
+        {skills.length > 0 ? (
+          <div className="badge-skills">
+            {skills.map((skill, index) => (
+              <span key={index} className="skill-tag">
+                {skill}
               </span>
-              <span className="achievement-name">{badge.name}</span>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="empty-state">No badges earned yet.</p>
-      )}
+            ))}
+          </div>
+        ) : (
+          <div className="badge-empty-box">
+            <span>No skills added yet</span>
+          </div>
+        )}
+      </div>
+
+      <div className="badges-group">
+        <h3 className="badges-subheading">Badges</h3>
+        {badges.length > 0 ? (
+          <div className="achievements-list">
+            {badges.map((badge, index) => (
+              <div key={index} className="achievement-item">
+                <span className="achievement-icon">
+                  <img src={badge.icon} alt={badge.name} />
+                </span>
+                <span className="achievement-name">{badge.name}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="badge-empty-box">
+            <span>No badges earned yet</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

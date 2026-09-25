@@ -78,9 +78,4 @@
   .bottom-nav-item.active .nav-icon {
     transform: scale(1.1);
   }
-
-  /* Add padding to the body when nav is active so content isn't hidden */
-  body {
-    padding-bottom: 90px;
-  }
 }

@@ -274,9 +274,10 @@
 /* ── Profile header tweaks ── */
 .profile-header-overlay {
   background: linear-gradient(
-    to bottom,
-    rgba(55, 25, 8, 0.4),
-    rgba(55, 25, 8, 0.6)
+    180deg,
+    rgba(25, 12, 6, 0.45) 0%,
+    rgba(38, 19, 10, 0.65) 45%,
+    rgba(28, 14, 7, 0.85) 100%
   );
 }
 

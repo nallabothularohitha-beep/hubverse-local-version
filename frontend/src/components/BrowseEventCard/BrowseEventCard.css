@@ -246,3 +246,78 @@
 .card-view-btn:active {
   transform: scale(0.96);
 }
+
+/* ================= MOBILE RESPONSIVE ================= */
+@media (max-width: 600px) {
+  .browse-event-card {
+    border-radius: 20px;
+  }
+
+  .card-image-container {
+    height: 170px;
+  }
+
+  .card-host-avatar {
+    width: 60px;
+    height: 60px;
+    bottom: -28px;
+    right: 14px;
+    border-width: 3px;
+  }
+
+  .card-details {
+    padding: 16px 16px 14px 16px;
+  }
+
+  .card-event-title,
+  .card-details h3 {
+    font-size: 18px;
+    min-height: auto;
+    margin-bottom: 6px;
+  }
+
+  .card-location-row {
+    margin-bottom: 12px;
+    font-size: 12.5px;
+  }
+
+  .card-status-tag {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .card-view-btn {
+    padding: 6px 16px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .card-image-container {
+    height: 150px;
+  }
+
+  .card-host-avatar {
+    width: 50px;
+    height: 50px;
+    bottom: -22px;
+  }
+
+  .card-event-title,
+  .card-details h3 {
+    font-size: 16px;
+  }
+
+  .card-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .card-view-btn,
+  .card-status-tag {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
+}

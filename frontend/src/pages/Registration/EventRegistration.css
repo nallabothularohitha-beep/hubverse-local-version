@@ -2094,15 +2094,15 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   }
 
   .event-title {
-    font-size: 40px;
-    margin-bottom: 40px;
-    letter-spacing: -2px;
-    line-height: 1;
+    font-size: clamp(24px, 7vw, 38px);
+    margin-bottom: 24px;
+    letter-spacing: -1.5px;
+    line-height: 1.1;
   }
 
   .event-meta {
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
     display: flex !important;
   }
 
@@ -2111,8 +2111,8 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     align-items: center;
     gap: 12px;
     background: rgba(255, 255, 255, 0.4);
-    padding: 10px 20px !important;
-    border-radius: 20px !important;
+    padding: 10px 16px !important;
+    border-radius: 16px !important;
     border: 1px solid rgba(146, 114, 98, 0.2);
     backdrop-filter: blur(4px);
     width: 100% !important;
@@ -2130,7 +2130,7 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   }
 
   .poster-container {
-    height: 300px;
+    height: 240px;
     max-width: 100%;
     margin-right: 0;
     transform: none;
@@ -2138,13 +2138,13 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   }
 
   .main-content-wrapper {
-    margin-left: 20px;
-    margin-right: 20px;
-    margin-top: 30px;
-    padding: 20px 0 100px;
+    margin: 20px 0 0 0;
+    padding: 0 16px 100px 16px;
     gap: 16px;
     display: flex;
     flex-direction: column;
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .desktop-only {

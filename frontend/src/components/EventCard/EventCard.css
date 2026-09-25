@@ -55,7 +55,7 @@
 
 @media (max-width: 768px) {
   .event-card {
-    height: 199.998px;
+    height: 200px;
     border-radius: 16px;
   }
 
@@ -66,19 +66,20 @@
   .event-footer {
     position: absolute;
     left: 50%;
-    bottom: 24px;
+    bottom: 20px;
     transform: translateX(-50%);
-    width: 148.99863px;
-    height: 39.99016px;
+    width: calc(100% - 32px);
+    max-width: 180px;
+    height: 40px;
     display: flex;
-    padding: 11.77px 40.89px 12.22px 41.11px;
+    padding: 8px 16px;
     justify-content: center;
     align-items: center;
     border-radius: 14px;
-    background: rgba(248, 248, 248, 0.31);
+    background: rgba(248, 248, 248, 0.35);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     color: #FFFFFF;
     text-transform: uppercase;

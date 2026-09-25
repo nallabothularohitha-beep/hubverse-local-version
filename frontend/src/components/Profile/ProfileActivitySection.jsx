@@ -8,8 +8,8 @@ const ProfileActivitySection = ({ activities = [], title = "Recent Activity", em
 
       <div className="activity-panel">
         {activities.length === 0 ? (
-          <div className="activity-row" style={{ justifyContent: "center", minHeight: 80 }}>
-            <p style={{ color: "#b29b82", fontSize: 16, margin: 0 }}>
+          <div className="activity-empty-row">
+            <p>
               {emptyMessage}
             </p>
           </div>

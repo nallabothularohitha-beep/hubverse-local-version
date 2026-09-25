@@ -828,9 +828,69 @@
 
 /* ── Responsive ───────────────────────────────────────────────── */
 @media (max-width: 900px) {
-    .host-attendees-page { padding: 24px 18px 60px; }
+    .host-attendees-page { padding: 24px 16px 80px; }
     .ha-detail-grid { grid-template-columns: 1fr; }
     .ha-modal-panel { max-width: 100%; }
+    .ha-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
+    .ha-title { font-size: clamp(24px, 6vw, 32px); }
+    .ha-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .ha-toolbar-left,
+    .ha-toolbar-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+    .ha-toolbar-actions .ha-btn {
+        flex: 1;
+        min-width: 120px;
+    }
+    .ha-filter-shelf {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 16px;
+    }
+    .ha-kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+    .ha-kpi-card {
+        padding: 16px;
+    }
+    .ha-kpi-value {
+        font-size: 22px;
+    }
+}
+
+@media (max-width: 480px) {
+    .ha-kpi-row {
+        grid-template-columns: 1fr;
+    }
+    .ha-toolbar-actions {
+        flex-direction: column;
+    }
+    .ha-toolbar-actions .ha-btn {
+        width: 100%;
+    }
+    .ha-modal-body {
+        padding: 24px 20px 120px;
+    }
+    .ha-modal-footer {
+        padding: 16px 20px;
+    }
+    .ha-vol-hero-card {
+        padding: 20px 18px;
+    }
+    .ha-vol-stats-box {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* ── Volunteer Scanner Portal ────────────────────────────────────── */

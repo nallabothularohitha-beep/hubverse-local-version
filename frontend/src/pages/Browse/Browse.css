@@ -568,22 +568,35 @@ html {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 768px) {
   .browse-container {
-    padding: 18px 16px 40px 16px;
-    gap: 20px;
+    padding: 16px 16px 110px 16px;
+    gap: 16px;
+  }
+
+  .browse-header,
+  .featured-fests-section,
+  .browse-content {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .category-nav {
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .browse-title {
-    font-size: 40px;
+    font-size: clamp(32px, 8vw, 44px);
+    letter-spacing: -1px;
   }
 
   .featured-fests-title {
-    font-size: 26px;
+    font-size: clamp(20px, 5vw, 26px);
   }
 
   .events-heading {
-    font-size: 24px;
+    font-size: clamp(20px, 5vw, 24px);
   }
 
   .events-grid {
@@ -592,23 +605,40 @@ html {
   }
 
   .featured-carousel {
-    gap: 16px;
+    gap: 12px;
   }
 
   .featured-slide {
-    flex: 0 0 88%;
-    width: 88%;
-    min-width: 240px;
+    flex: 0 0 min(85vw, 320px);
+    width: min(85vw, 320px);
+    min-width: unset;
   }
 
   .registered-events-banner {
+    margin: 16px 0 0 0;
     flex-direction: column;
     align-items: flex-start;
     gap: 14px;
-    padding: 20px;
+    padding: 18px 20px;
   }
 
   .my-events-btn {
     align-self: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .category-btn {
+    padding: 6px 14px;
+    height: 36px;
+    font-size: 12.5px;
+  }
+
+  .featured-fest-card {
+    height: 240px;
+  }
+
+  .featured-fest-title {
+    font-size: 18px;
   }
 }

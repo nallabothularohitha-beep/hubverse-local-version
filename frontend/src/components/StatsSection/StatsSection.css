@@ -35,36 +35,37 @@
 
 @media (max-width: 768px) {
   .stats-section {
-    padding: 60px 20px 40px;
+    padding: 48px 16px 36px;
   }
 
   .stats-desc {
-    margin: 0 auto 48px;
-    width: 318px;
+    margin: 0 auto 36px;
+    max-width: 420px;
+    width: 100%;
     color: #8E5945;
     text-align: center;
     font-family: 'Inter', sans-serif;
-    font-size: 16px;
+    font-size: clamp(14px, 3.5vw, 16px);
     font-style: normal;
     font-weight: 400;
-    line-height: 24px;
-    letter-spacing: -0.312px;
+    line-height: 1.5;
+    letter-spacing: -0.2px;
   }
 
   .stats-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 40px 20px;
+    gap: 28px 16px;
     max-width: 100%;
   }
 
   .stat h2 {
-    font-size: 44px;
+    font-size: clamp(32px, 8vw, 44px);
     margin-bottom: 4px;
   }
 
   .stat span {
-    font-size: 13px;
+    font-size: 12px;
     letter-spacing: 1.5px;
     margin-top: 4px;
   }
