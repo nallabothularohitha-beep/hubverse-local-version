@@ -27,7 +27,7 @@ import ScheduleModal from './ScheduleModal';
 
 import { useCinematicScroll } from '../../utils/useCinematicScroll';
 
-import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle, Loader2 } from 'lucide-react';
+import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle, Loader2, Upload } from 'lucide-react';
 
 import certificateIcon from "../../assets/certificate.png";
 import foodCouponIcon from "../../assets/food-coupon.png";
@@ -82,6 +82,7 @@ const escapeHtml = (unsafe) => {
 // --- CUSTOM RAZORPAY BUTTON COMPONENT ---
 
 import UploadService from '../../services/UploadService';
+import SmoothSelect from '../Host/SmoothSelect';
 import { storage } from '../../config/firebase';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 
@@ -285,6 +286,7 @@ const EventRegistration = () => {
       ]);
 
       if (uid) {
+        sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
         sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
       }
       alert("Ticket details saved successfully!");
@@ -1256,24 +1258,30 @@ const EventRegistration = () => {
         const initialStatus = isApprovalRequired ? 'pending_approval' : 'approved';
         const initialApprovalStatus = isApprovalRequired ? 'pending' : 'approved';
 
-        const regData = {
+      // Parallel encryption of all fields
+      const [encryptedFormDataEntries, encFoodChoice, encVehicleEntry] = await Promise.all([
+        Promise.all(
+          Object.entries(formData).map(async ([k, v]) => [k, await DataCipher.encrypt(String(v))])
+        ),
+        formData.foodChoice ? DataCipher.encrypt(formData.foodChoice) : Promise.resolve(null),
+        formData.vehicleEntry ? DataCipher.encrypt(formData.vehicleEntry) : Promise.resolve(null),
+      ]);
+
+      const regData = {
         uid,
         name: userData?.name || "Anonymous Member",
         email: userData?.email || "No Email Provided",
-        institute: normalizeInstitute(userData?.university || userData?.university_name || "OTHER"), // GLOBAL NORMALIZATION
+        institute: normalizeInstitute(userData?.university || userData?.university_name || "OTHER"),
         eventId,
         event_title: event.title || event.name || "Unnamed Event",
-        event_date: event.start_time || event.start_date || event.date || new Date().toISOString(),
-        event_location: event.venue || event.location || "TBD",
+        event_location: event.venue || event.location || (event.isOnline ? "Online" : "Venue TBD"),
+        venue: event.venue || event.location || (event.isOnline ? "Online" : "Venue TBD"),
+        location: event.venue || event.location || (event.isOnline ? "Online" : "Venue TBD"),
         event_poster: event.posterUrl || event.imageUrl || event.banner_url || event.poster_path || event.image || event.poster || "",
         event_end_time: event.end_time || null,
-        registration_data: Object.fromEntries(
-          await Promise.all(
-            Object.entries(formData).map(async ([k, v]) => [k, await DataCipher.encrypt(String(v))])
-          )
-        ), // ENCRYPT ALL FORM DATA
-        foodChoice: (await DataCipher.encrypt(formData.foodChoice)) || null,
-        vehicleEntry: (await DataCipher.encrypt(formData.vehicleEntry)) || null,
+        registration_data: Object.fromEntries(encryptedFormDataEntries),
+        foodChoice: encFoodChoice,
+        vehicleEntry: encVehicleEntry,
         status: initialStatus,
         approvalStatus: initialApprovalStatus,
         approvalRequired: isApprovalRequired,
@@ -1294,7 +1302,7 @@ const EventRegistration = () => {
         ...(teamId && { teamId, teamName, teamRole: 'leader' }),
       };
 
-      // ADVERSARIAL FIX: Atomic registration moved to backend
+      // Atomic registration via backend Cloud Function
       const confirmRegistration = httpsCallable(functions, 'confirmRegistration');
       const confirmRes = await confirmRegistration({
         paymentId: paymentInfo?.paymentId || null,
@@ -1308,33 +1316,18 @@ const EventRegistration = () => {
         selectedMembershipId: selectedMembership?.id || null
       });
 
-      // DOUBLE-HARDENING: Persist registration_data manually in case backend stripped it
-      const regRef = doc(db, 'registrations', regId);
-      const userSubRegRef = doc(db, 'users', uid, 'registrations', regId);
-      const hardeningPayload = {
-        ...regData,
-        regId: regId,
-        registration_data: regData.registration_data,
-        formData: formData,
-        last_updated: serverTimestamp()
-      };
-      await Promise.all([
-        setDoc(regRef, hardeningPayload, { merge: true }).catch(e => console.warn("regRef hardening failed", e)),
-        setDoc(userSubRegRef, hardeningPayload, { merge: true }).catch(e => console.warn("userSubRegRef hardening failed", e))
-      ]);
-
       const isWaitlist = confirmRes.data?.waitlisted;
       const isPendingApproval = confirmRes.data?.requiresApproval || confirmRes.data?.status === 'pending_approval' || isApprovalRequired;
       regData.status = isWaitlist ? 'waitlisted' : isPendingApproval ? 'pending_approval' : 'approved';
       regData.approvalStatus = isPendingApproval ? 'pending' : 'approved';
 
-      // ADVERSARIAL FIX: User document updates and email notifications are now securely
-      // handled inside the backend confirmRegistration transaction to prevent 
-      // firestore.rules permission errors (e.g. updating team members' documents).
-
+      // Unblock UI IMMEDIATELY
       setIsRegistered(true);
       setUserRegistration({ id: newRegRef.id, ...regData });
-      // Clear both cache versions to ensure MyEvents always refetches fresh data
+      setRegistering(false);
+
+      // Clear caches
+      sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
       sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
       sessionStorage.removeItem(`my_events_cache_v3_${uid}`);
 
@@ -1354,42 +1347,46 @@ const EventRegistration = () => {
 
       setTimeout(() => {
         setShowRegistrationToast(true);
-      }, 500);
+      }, 300);
 
       setTimeout(() => {
         setShowFeedbackModal(true);
-      }, 1800);
+      }, 1500);
 
-      // Send Notifications
-      try {
-        if (paymentInfo) {
-          await NotificationService.sendPaymentNotification(uid, totalPayable, event.title || event.name);
+      // Asynchronous background persistence and notifications (Non-blocking)
+      (async () => {
+        try {
+          const regRef = doc(db, 'registrations', regId);
+          const userSubRegRef = doc(db, 'users', uid, 'registrations', regId);
+          const hardeningPayload = {
+            ...regData,
+            regId: regId,
+            registration_data: regData.registration_data,
+            formData: formData,
+            last_updated: serverTimestamp()
+          };
+          
+          await Promise.allSettled([
+            setDoc(regRef, hardeningPayload, { merge: true }),
+            setDoc(userSubRegRef, hardeningPayload, { merge: true }),
+            paymentInfo ? NotificationService.sendPaymentNotification(uid, totalPayable, event.title || event.name) : Promise.resolve(),
+            isPendingApproval 
+              ? NotificationService.sendApprovalRequestSubmittedNotification(uid, event.title || event.name)
+              : NotificationService.sendRegistrationNotification(uid, event.title || event.name, regData.status),
+            ...verifiedMembers.map(m => 
+              isPendingApproval 
+                ? NotificationService.sendApprovalRequestSubmittedNotification(m.uid, event.title || event.name)
+                : NotificationService.sendRegistrationNotification(m.uid, event.title || event.name, regData.status)
+            )
+          ]);
+        } catch (bgErr) {
+          console.warn("Background notification/sync finished with notice:", bgErr);
         }
-
-        if (isPendingApproval) {
-          await NotificationService.sendApprovalRequestSubmittedNotification(uid, event.title || event.name);
-        } else {
-          await NotificationService.sendRegistrationNotification(uid, event.title || event.name, regData.status);
-        }
-
-        // Team members still need notifications
-        if (verifiedMembers.length > 0) {
-          for (const member of verifiedMembers) {
-            if (isPendingApproval) {
-              await NotificationService.sendApprovalRequestSubmittedNotification(member.uid, event.title || event.name);
-            } else {
-              await NotificationService.sendRegistrationNotification(member.uid, event.title || event.name, regData.status);
-            }
-          }
-        }
-      } catch (notifErr) {
-        console.warn("Notification delay:", notifErr);
-      }
+      })();
 
     } catch (err) {
       console.error("Registration Error:", err);
 
-      // ADVERSARIAL UX: If payment was made but registration failed, reassure the user.
       const hasPayment = !!paymentInfo;
       const errorMessage = hasPayment
         ? `System Error: ${err.message}. Don't worry, your payment was captured and an AUTOMATIC REFUND has been initiated. It will reflect in your account within 5-7 business days.`
@@ -1397,8 +1394,6 @@ const EventRegistration = () => {
 
       setStatusMessage(errorMessage);
       setStatusType("error");
-
-      // ADVERSARIAL FIX: Beautiful custom modal instead of ugly window.alert
       setAlertModalMessage(errorMessage);
 
       if (err.isCancelled && err.orderId) {
@@ -2016,7 +2011,7 @@ const EventRegistration = () => {
           <LucideShare2 size={16} />
           {shareFeedback || "Share"}
         </button>
-        {isRegistered && (event.is_paid || event.isPaidEvent || (event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0) || (userRegistration?.finalPrice && Number(userRegistration.finalPrice) > 0) || (userRegistration?.paymentId && userRegistration.paymentId !== 'FREE_EVENT')) ? (
+        {isRegistered && (((event.is_paid || event.isPaidEvent) && ((event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0))) || (userRegistration?.finalPrice && Number(userRegistration.finalPrice) > 0) || (userRegistration?.paymentId && userRegistration.paymentId !== 'FREE_EVENT' && userRegistration.paymentId !== 'free')) ? (
           <button className="action-btn" onClick={handleDownloadInvoice}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
@@ -2804,41 +2799,51 @@ const EventRegistration = () => {
                             </>
                             ) : q.type === 'dropdown' || q.type === 'boolean' || q.type === 'file' ? (
                               q.type === 'file' ? (
-                                <div className="file-upload-wrapper" style={{ marginTop: '8px' }}>
+                                <div className="file-upload-wrapper">
                                   <div
-                                    className={`upload-zone ${uploadingFiles[q.id] ? 'uploading' : ''} ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`}
+                                    className={`form-input file-input-trigger ${uploadingFiles[q.id] ? 'uploading' : ''} ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`}
                                     style={{
-                                      border: validationErrors?.[`custom_${q.id}`] ? '2px solid #C8563D' : '1.5px dashed rgba(139, 90, 43, 0.2)',
-                                      borderRadius: '12px',
-                                      padding: '20px',
-                                      textAlign: 'center',
-                                      background: formData[`custom_${q.id}`] ? '#f0fdf4' : 'rgba(0,0,0,0.02)',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'space-between',
                                       cursor: 'pointer',
-                                      position: 'relative',
-                                      transition: 'all 0.3s ease'
+                                      userSelect: 'none',
+                                      gap: '12px',
+                                      height: '56px',
+                                      boxSizing: 'border-box'
                                     }}
                                     onClick={() => document.getElementById(`file_input_${q.id}`).click()}
                                   >
-                                    {formData[`custom_${q.id}`] ? (
-                                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-                                        <span style={{ fontSize: '20px' }}></span>
-                                        <div>
-                                          <div style={{ fontWeight: '700', fontSize: '13px', color: '#166534' }}>File Attached</div>
-                                          <div style={{ fontSize: '11px', color: '#166534', opacity: 0.8 }}>Click to change</div>
-                                        </div>
+                                    {uploadingFiles[q.id] ? (
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#8B5A2B', fontSize: '15px', fontWeight: '500' }}>
+                                        <Loader2 size={18} style={{ animation: 'spinMini 0.8s linear infinite' }} />
+                                        <span>Uploading file...</span>
                                       </div>
-                                    ) : uploadingFiles[q.id] ? (
-                                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                                        <div className="spinner-mini"></div>
-                                        <span style={{ fontSize: '12px', fontWeight: '600', color: '#8B5A2B' }}>Uploading...</span>
+                                    ) : formData[`custom_${q.id}`] ? (
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
+                                        <Check size={18} color="#166534" strokeWidth={2.5} />
+                                        <span style={{ fontSize: '15px', fontWeight: '600', color: '#166534', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                                          File Attached
+                                        </span>
                                       </div>
                                     ) : (
-                                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-                                        <span style={{ fontSize: '24px' }}></span>
-                                        <span style={{ fontSize: '13px', fontWeight: '600', color: '#8B5A2B' }}>Upload JPG/PNG (Max 2MB)</span>
-                                        <span style={{ fontSize: '11px', opacity: 0.6 }}>Tap to select</span>
+                                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'rgba(139, 90, 43, 0.55)', fontSize: '15px' }}>
+                                        <Upload size={17} color="rgba(139, 90, 43, 0.55)" strokeWidth={2} />
+                                        <span>Upload JPG/PNG (Max 2MB)</span>
                                       </div>
                                     )}
+
+                                    <span style={{
+                                      fontSize: '12px',
+                                      fontWeight: '700',
+                                      color: formData[`custom_${q.id}`] ? '#166534' : '#8B5A2B',
+                                      background: formData[`custom_${q.id}`] ? 'rgba(22, 101, 52, 0.1)' : 'rgba(139, 90, 43, 0.1)',
+                                      padding: '5px 12px',
+                                      borderRadius: '8px',
+                                      flexShrink: 0
+                                    }}>
+                                      {formData[`custom_${q.id}`] ? 'Change' : 'Browse'}
+                                    </span>
                                   </div>
                                   <input
                                     id={`file_input_${q.id}`}
@@ -2849,7 +2854,7 @@ const EventRegistration = () => {
                                       const file = e.target.files?.[0];
                                       if (!file) return;
 
-                                      // ADVERSARIAL FIX: Strict 2MB Limit
+                                      // Strict 2MB Limit
                                       if (file.size > 2 * 1024 * 1024) {
                                         alert("File is too large! Maximum size allowed is 2MB.");
                                         return;
@@ -2870,41 +2875,42 @@ const EventRegistration = () => {
                                 </div>
                               ) : (
                                 <>
-                                  <select className={`form-input ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`}
+                                  <SmoothSelect
+                                    className={`reg-select ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`}
                                     value={formData[`custom_${q.id}`] || ''}
-                                    onChange={e => handleInputChange(`custom_${q.id}`, e.target.value)}>
-                                  {q.type === 'boolean' ? (
+                                    placeholder={q.type === 'boolean' ? 'Select Yes/No' : 'Select Option'}
+                                    options={
+                                      q.type === 'boolean'
+                                        ? [
+                                            { value: 'Yes', label: 'Yes' },
+                                            { value: 'No', label: 'No' },
+                                          ]
+                                        : [
+                                            ...(q.options || '')
+                                              .split(',')
+                                              .map(o => o.trim())
+                                              .filter(Boolean)
+                                              .map(o => ({ value: o, label: o })),
+                                            ...(!(q.options || '').toLowerCase().includes('other') ? [{ value: 'Other', label: 'Other' }] : [])
+                                          ]
+                                    }
+                                    onChange={(val) => handleInputChange(`custom_${q.id}`, val)}
+                                  />
+                                  {validationErrors?.[`custom_${q.id}`] && <span className="field-error">{validationErrors[`custom_${q.id}`]}</span>}
+                                  {(formData[`custom_${q.id}`] === 'Other' || formData[`custom_${q.id}`] === 'Others') && (
                                     <>
-                                      <option value="">Select Yes/No</option>
-                                      <option value="Yes">Yes</option>
-                                      <option value="No">No</option>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <option value="">Select Option</option>
-                                      {(q.options || '').split(',').map(o => (
-                                        <option key={o.trim()} value={o.trim()}>{o.trim()}</option>
-                                      ))}
-                                      {/* Optionally add 'Other' if not in options */}
-                                      {!(q.options || '').toLowerCase().includes('other') && <option value="Other">Other</option>}
+                                      <input
+                                        type="text"
+                                        className={`form-input ${validationErrors?.[`custom_${q.id}_other`] ? 'error' : ''}`}
+                                        placeholder="Please specify"
+                                        style={{ marginTop: '10px' }}
+                                        value={formData[`custom_${q.id}_other`] || ''}
+                                        onChange={e => handleInputChange(`custom_${q.id}_other`, e.target.value)}
+                                      />
+                                      {validationErrors?.[`custom_${q.id}_other`] && <span className="field-error">{validationErrors[`custom_${q.id}_other`]}</span>}
                                     </>
                                   )}
-                                </select>
-                                {validationErrors?.[`custom_${q.id}`] && <span className="field-error">{validationErrors[`custom_${q.id}`]}</span>}
-                                {(formData[`custom_${q.id}`] === 'Other' || formData[`custom_${q.id}`] === 'Others') && (
-                              <>
-                              <input
-                                type="text"
-                                className={`form-input ${validationErrors?.[`custom_${q.id}_other`] ? 'error' : ''}`}
-                                placeholder="Please specify"
-                                style={{ marginTop: '10px' }}
-                                value={formData[`custom_${q.id}_other`] || ''}
-                                onChange={e => handleInputChange(`custom_${q.id}_other`, e.target.value)}
-                              />
-                              {validationErrors?.[`custom_${q.id}_other`] && <span className="field-error">{validationErrors[`custom_${q.id}_other`]}</span>}
-                              </>
-                            )}
-                                  </>
+                                </>
                                 )
                               ) : (
                                 <input type="text" className={`form-input ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`} placeholder="Your answer"

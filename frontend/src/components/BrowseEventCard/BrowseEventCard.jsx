@@ -1,7 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import hubLogo from "../../assets/Logo.png";
 import "./BrowseEventCard.css";
 import {
   getEventCategory,
@@ -48,7 +47,7 @@ const BrowseEventCard = ({ event, isRegistered, regStatus = {} }) => {
   const category = getEventCategory(event);
   const venue = getEventVenue(event);
   const dateStr = formatEventDate(event);
-  const hostLogo = event.clubLogo || event.hostLogo || event.organizerLogo || event.logo || hubLogo;
+  const hostLogo = event.clubLogo || event.hostLogo || event.organizerLogo || event.logo || null;
 
   const handleNavigate = () => {
     navigate(`/event/register?event=${event.id}&title=${encodeURIComponent(title)}`, {
@@ -89,16 +88,20 @@ const BrowseEventCard = ({ event, isRegistered, regStatus = {} }) => {
         {/* Event Image */}
         <img src={imageUrl} alt={title} loading="lazy" />
 
-        {/* Floating Host / Club Logo */}
-        <div className="card-host-avatar" title={event.clubName || event.hostName || "Host"}>
-          <img
-            src={hostLogo}
-            alt={event.clubName || event.hostName || "Club"}
-            onError={(e) => {
-              e.target.src = hubLogo;
-            }}
-          />
-        </div>
+        {/* Floating Host / Club Logo (Rendered only if an actual logo is uploaded) */}
+        {hostLogo && (
+          <div className="card-host-avatar" title={event.clubName || event.hostName || "Host"}>
+            <img
+              src={hostLogo}
+              alt={event.clubName || event.hostName || "Club"}
+              onError={(e) => {
+                if (e.target.parentElement) {
+                  e.target.parentElement.style.display = "none";
+                }
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {/* ── CARD BODY ── */}

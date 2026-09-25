@@ -225,6 +225,7 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
                             { value: 'dropdown', label: 'Dropdown (Select One)' },
                             { value: 'multi-select', label: 'Multi-Select (Sub-Events / Checkboxes)' },
                             { value: 'file', label: 'File Upload (JPG/PNG - Max 2MB)' },
+                            { value: 'rating', label: 'Rating (1 to 5 Stars)' },
                         ]}
                     />
                     {formErrors[`${errorPrefix}_q_type_${q.id}`] && (
@@ -1432,6 +1433,9 @@ const HostCreate = () => {
                 image: unifiedImage,
                 poster: unifiedImage,
                 banner_url: unifiedImage,
+                venue: formData.venue || formData.location || (formData.isOnline ? "Online" : "Venue TBD"),
+                location: formData.venue || formData.location || (formData.isOnline ? "Online" : "Venue TBD"),
+                event_location: formData.venue || formData.location || (formData.isOnline ? "Online" : "Venue TBD"),
                 selectedDepartments: formData.restrictedToCollege ? (formData.selectedDepartments || []) : [],
                 selectedYears: formData.restrictedToCollege ? (formData.selectedYears || []) : [],
                 lowercase_title: (formData.title || "").toLowerCase(),

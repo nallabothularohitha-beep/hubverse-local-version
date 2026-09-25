@@ -169,23 +169,24 @@ const EventCard = ({ event, onViewQr, onFeedback }) => {
             })()}
           </div>
           <div 
-            className={`meta-item ${ (event.googleMapsLink || (event.location && event.location !== "TBD")) ? "location-link-active" : ""}`}
+            className={`meta-item ${ (event.googleMapsLink || ((event.location || event.venue) && (event.location || event.venue) !== "TBD" && (event.location || event.venue) !== "Venue TBD")) ? "location-link-active" : ""}`}
             onClick={(e) => {
               e.stopPropagation();
+              const targetLoc = event.location || event.venue;
               if (event.googleMapsLink) {
                 window.open(event.googleMapsLink, '_blank');
-              } else if (event.location && event.location !== "TBD") {
-                window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`, '_blank');
+              } else if (targetLoc && targetLoc !== "TBD" && targetLoc !== "Venue TBD" && targetLoc !== "Online") {
+                window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetLoc)}`, '_blank');
               }
             }}
           >
             <div className="location-wrapper">
-              <svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                 <circle cx="12" cy="10" r="3"></circle>
               </svg>
             </div>
-            {event.location}
+            {event.location || event.venue || (event.isOnline ? "Online" : "Venue TBD")}
           </div>
         </div>
 
@@ -218,7 +219,11 @@ const EventCard = ({ event, onViewQr, onFeedback }) => {
             {event.isOnline ? "Dashboard" : "View QR"}
           </button>
 
-          {(event.is_paid || event.isPaidEvent || (event.finalPrice && Number(event.finalPrice) > 0) || (Boolean(event.paymentId) && event.paymentId !== 'FREE_EVENT')) && (
+          {(
+            ((event.is_paid || event.isPaidEvent) && ((event.finalPrice && Number(event.finalPrice) > 0) || (event.price && Number(event.price) > 0) || (event.eventFee && Number(event.eventFee) > 0))) ||
+            (event.finalPrice && Number(event.finalPrice) > 0) ||
+            (Boolean(event.paymentId) && event.paymentId !== 'FREE_EVENT' && event.paymentId !== 'free')
+          ) && (
             <button className="btn-event-details invoice-btn-card" onClick={handleInvoice}>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 26" width="20" height="48" fill="none" stroke="rgb(39, 23, 14)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>

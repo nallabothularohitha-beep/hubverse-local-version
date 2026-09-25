@@ -10,7 +10,10 @@ export function getEventCategory(event = {}) {
 }
 
 export function getEventVenue(event = {}) {
-  return event.venue || event.location || "Venue TBD";
+  if (event?.isOnline || event?.eventMode === "online" || event?.location === "online" || event?.venue === "online") {
+    return "Online Event";
+  }
+  return event?.venue || event?.location || event?.event_location || event?.eventVenue || "Venue TBD";
 }
 
 export function getEventImageUrl(event = {}, baseUrl = "") {

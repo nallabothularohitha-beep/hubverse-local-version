@@ -72,21 +72,33 @@ function MyEvents() {
           return;
         }
 
-        const cache = sessionStorage.getItem(`my_events_cache_v4_${uid}`);
+        // Clear older cache versions automatically
+        if (typeof sessionStorage !== "undefined") {
+          const keysToRemove = [];
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const k = sessionStorage.key(i);
+            if (k && k.startsWith("my_events_cache_") && !k.startsWith("my_events_cache_v5_")) {
+              keysToRemove.push(k);
+            }
+          }
+          keysToRemove.forEach(k => sessionStorage.removeItem(k));
+        }
+
+        const cache = sessionStorage.getItem(`my_events_cache_v5_${uid}`);
         if (cache && !forceRefetch) {
           try {
             const { live, past } = JSON.parse(cache);
-            const hasOldFormat = [...live, ...past].some(r => r.reg_id && !r.reg_id.includes('_') && !r.reg_id.startsWith('legacy_'));
+            const hasOldFormat = [...live, ...past].some(r => (r.reg_id && !r.reg_id.includes('_') && !r.reg_id.startsWith('legacy_')) || r.location === "Venue TBD" || r.venue === "Venue TBD");
             if (!hasOldFormat) {
               setRegisteredEvents(live);
               setPastEvents(past);
               setLoading(false);
               return;
             } else {
-              sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
+              sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
             }
           } catch (e) {
-            sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
+            sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
           }
         }
 
@@ -138,7 +150,9 @@ function MyEvents() {
             finalPrice: d.finalPrice || 0,
             paymentId: d.paymentId || null,
             orderId: d.orderId || null,
-            location: d.event_location || d.location || null,
+            location: d.venue || d.event_location || d.location || null,
+            venue: d.venue || d.event_location || d.location || null,
+            googleMapsLink: d.googleMapsLink || null,
             reg_id: regId
           };
         };
@@ -179,22 +193,25 @@ function MyEvents() {
         const verifiedData = [];
         const uniqueEventIds = [...new Set(data.map(r => r.eventId))].filter(id => id && id !== "undefined");
         if (uniqueEventIds.length > 0) {
-          const chunks = [];
-          for (let i = 0; i < uniqueEventIds.length; i += 10) chunks.push(uniqueEventIds.slice(i, i + 10));
-          
           const eventDetailsMap = {}; // Store full event config
-          for (const chunk of chunks) {
-            const snap = await getDocs(query(collection(db, "events"), where("__name__", "in", chunk)));
-            snap.docs.forEach(doc => { 
-              const d = doc.data();
-              eventDetailsMap[doc.id] = d;
-            });
-            const festSnap = await getDocs(query(collection(db, "fests"), where("__name__", "in", chunk)));
-            festSnap.docs.forEach(doc => {
-              const d = doc.data();
-              eventDetailsMap[doc.id] = d;
-            });
-          }
+          await Promise.all(
+            uniqueEventIds.map(async (eventId) => {
+              try {
+                let eventDoc = await getDoc(doc(db, "events", eventId));
+                if (eventDoc.exists()) {
+                  eventDetailsMap[eventId] = eventDoc.data();
+                } else {
+                  let festDoc = await getDoc(doc(db, "fests", eventId));
+                  if (festDoc.exists()) {
+                    eventDetailsMap[eventId] = festDoc.data();
+                  }
+                }
+              } catch (err) {
+                console.warn(`Failed to fetch event details for ${eventId}`, err);
+              }
+            })
+          );
+
           data.forEach(reg => { 
             verifiedData.push({
               ...reg,
@@ -228,12 +245,12 @@ function MyEvents() {
           const finalImage = getEventImageUrl({ ...reg.eventConfig, ...reg, posterUrl: rawImage }, baseUrl);
           
           const isPaidEvent = Boolean(
-            reg.eventConfig?.is_paid ||
-            reg.eventConfig?.isPaidEvent ||
+            reg.eventConfig?.is_paid === true ||
+            reg.eventConfig?.isPaidEvent === true ||
             (reg.eventConfig?.price && Number(reg.eventConfig?.price) > 0) ||
             (reg.eventConfig?.eventFee && Number(reg.eventConfig?.eventFee) > 0) ||
             (reg.finalPrice && Number(reg.finalPrice) > 0) ||
-            reg.paymentId
+            (reg.paymentId && reg.paymentId !== 'FREE_EVENT' && reg.paymentId !== 'free')
           );
 
           const formatted = {
@@ -246,7 +263,7 @@ function MyEvents() {
             registration_data: reg.registration_data,
             reg_id: reg.id,
             status: reg.status,
-            paid: reg.paid || !!reg.paymentId,
+            paid: Boolean((reg.paid && reg.paymentId !== 'FREE_EVENT') || (reg.finalPrice && Number(reg.finalPrice) > 0) || (reg.paymentId && reg.paymentId !== 'FREE_EVENT' && reg.paymentId !== 'free')),
             is_paid: isPaidEvent,
             isPaidEvent: isPaidEvent,
             finalPrice: reg.finalPrice || 0,
@@ -255,10 +272,12 @@ function MyEvents() {
             feedback_config: reg.eventConfig?.feedback_config || null, // 👈 ADDED THIS
             customQuestions: reg.eventConfig?.customQuestions || [],
             dailyAttendance: reg.dailyAttendance || null,
-            isOnline: reg.eventConfig?.isOnline || false,
+            isOnline: reg.eventConfig?.isOnline || reg.eventConfig?.eventMode === 'online' || false,
             eventMode: reg.eventConfig?.eventMode || null,
             type: reg.eventConfig?.type || null,
-            location: reg.eventConfig?.location || reg.location || null,
+            location: reg.eventConfig?.venue || reg.eventConfig?.location || reg.eventConfig?.event_location || reg.location || reg.event_location || reg.venue || (reg.eventConfig?.isOnline ? "Online" : "Venue TBD"),
+            venue: reg.eventConfig?.venue || reg.eventConfig?.location || reg.eventConfig?.event_location || reg.location || reg.event_location || reg.venue || (reg.eventConfig?.isOnline ? "Online" : "Venue TBD"),
+            googleMapsLink: reg.eventConfig?.googleMapsLink || reg.googleMapsLink || null,
             qrScanning: reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : (reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : true),
             qrScanningEnabled: reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : (reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : true)
           };
@@ -283,7 +302,7 @@ function MyEvents() {
 
         setRegisteredEvents(live);
         setPastEvents(past);
-        sessionStorage.setItem(`my_events_cache_v4_${uid}`, JSON.stringify({ live, past }));
+        sessionStorage.setItem(`my_events_cache_v5_${uid}`, JSON.stringify({ live, past }));
       } catch (error) {
         console.error("Fetch registrations error:", error);
       } finally {
@@ -298,7 +317,7 @@ function MyEvents() {
         unsubListener = onSnapshot(collection(db, "users", uid, "registrations"), (snap) => {
           if (initialCount === null) initialCount = snap.size;
           else if (initialCount !== snap.size) {
-            sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
+            sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
             initialCount = snap.size;
             fetchMyEvents(true, uid);
           }
@@ -413,10 +432,11 @@ function MyEvents() {
                 registration_data: data.registration_data || null,
                 customQuestions: eventConfig.customQuestions || [],
                 dailyAttendance: data.dailyAttendance || null,
-                isOnline: eventConfig.isOnline || false,
+                isOnline: eventConfig.isOnline || eventConfig.eventMode === 'online' || false,
                 eventMode: eventConfig.eventMode || null,
                 type: eventConfig.type || null,
-                location: eventConfig.location || data.location || null
+                location: eventConfig.venue || eventConfig.location || eventConfig.event_location || data.venue || data.location || data.event_location || reg.location || reg.venue || (eventConfig.isOnline ? "Online" : "Venue TBD"),
+                venue: eventConfig.venue || eventConfig.location || eventConfig.event_location || data.venue || data.location || data.event_location || reg.venue || reg.location || (eventConfig.isOnline ? "Online" : "Venue TBD")
               };
             }
           } catch (e) {
@@ -440,7 +460,7 @@ function MyEvents() {
         // Update Cache with healed data
         const uid = auth.currentUser?.uid;
         if (uid) {
-          sessionStorage.setItem(`my_events_cache_v4_${uid}`, JSON.stringify({ live: newLive, past: newPast }));
+          sessionStorage.setItem(`my_events_cache_v5_${uid}`, JSON.stringify({ live: newLive, past: newPast }));
         }
       } catch (e) {
         console.error("Deep Healing Failure:", e);
@@ -530,7 +550,7 @@ function MyEvents() {
                 onClick={() => {
                   const uid = auth.currentUser?.uid;
                   if (uid) {
-                    sessionStorage.removeItem(`my_events_cache_v4_${uid}`);
+                    sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
                     window.location.reload();
                   }
                 }}

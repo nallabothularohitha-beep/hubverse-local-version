@@ -57,7 +57,7 @@ const SmoothSelect = ({
   };
 
   return (
-    <div className={`smooth-select ${className}`} style={style} ref={rootRef}>
+    <div className={`smooth-select ${className} ${open ? 'is-open' : ''}`} style={style} ref={rootRef}>
       <button
         type="button"
         className={`smooth-select-trigger ${open ? 'open' : ''}`}

@@ -4,15 +4,12 @@ import autoTable from 'jspdf-autotable';
 export const generateInvoice = (registration, event) => {
     // Only paid events/registrations have invoices
     const isPaid = Boolean(
-        event?.is_paid ||
-        event?.isPaidEvent ||
-        (event?.price && Number(event.price) > 0) ||
-        (event?.eventFee && Number(event.eventFee) > 0) ||
+        ((event?.is_paid || event?.isPaidEvent) && ((event?.price && Number(event.price) > 0) || (event?.eventFee && Number(event.eventFee) > 0))) ||
         (registration?.finalPrice && Number(registration.finalPrice) > 0) ||
-        registration?.paymentId
+        (registration?.paymentId && registration.paymentId !== 'FREE_EVENT' && registration.paymentId !== 'free')
     );
 
-    if (!isPaid && (!registration?.finalPrice || Number(registration.finalPrice) <= 0) && !registration?.paymentId) {
+    if (!isPaid) {
         console.warn("Invoice generation skipped: Only paid events support invoices/receipts.");
         return;
     }

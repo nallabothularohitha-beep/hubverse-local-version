@@ -5,13 +5,10 @@ import { useDebounce } from "../../hooks/usePerformance";
 import "./Browse.css";
 import FeaturedCard from "../../components/FeaturedCard/FeaturedCard";
 import BrowseEventCard from "../../components/BrowseEventCard/BrowseEventCard";
-import HostEventManagementCard from "../../components/Host/HostEventManagementCard";
-import ShareModal from "../../components/Host/ShareModal";
-import EliteBroadcaster from "../../components/Host/EliteBroadcaster";
 import CardErrorBoundary from "../../components/Security/CardErrorBoundary";
 import { EventCardSkeleton } from "../../components/Skeletons/HighFidelitySkeletons";
 import { db, auth } from "../../config/firebase";
-import { collection, query, where, getDocs, limit, startAfter, doc, deleteDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, limit, startAfter } from "firebase/firestore";
 import CacheStore from "../../utils/CacheStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { isEventVisibleToUser, getUserProfileForFiltering } from "../../utils/audienceValidation";
@@ -63,9 +60,6 @@ const getRegistrationStatus = (event) => {
 const Browse = () => {
   const navigate = useNavigate();
   const { user, userData } = useAuth();
-  const localUser = JSON.parse(localStorage.getItem("user") || "{}");
-  const role = (userData?.role || localUser?.role || "").toLowerCase();
-  const isManager = Boolean(role && role !== "student" && role !== "attendee" && role !== "user");
 
   const [activeCategory, setActiveCategory] = useState("All Events");
   const [searchQuery, setSearchQuery] = useState("");
@@ -80,32 +74,8 @@ const Browse = () => {
   const [visibleCount, setVisibleCount] = useState(6);
   const [carouselScrollRatio, setCarouselScrollRatio] = useState(0.25);
 
-  const [shareModal, setShareModal] = useState({ isOpen: false, event: null, mode: "qr" });
-  const [announceModal, setAnnounceModal] = useState({ isOpen: false, eventId: null, title: "" });
-  
   const gridRef = useRef(null);
   const featuredCarouselRef = useRef(null);
-
-  const handleShare = (event, mode = "qr") => {
-    setShareModal({ isOpen: true, event, mode });
-  };
-
-  const handleAnnounce = (event) => {
-    setAnnounceModal({ isOpen: true, eventId: event.id, title: event.title });
-  };
-
-  const handleDeleteEvent = async (eventId, title) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
-    try {
-      const event = events.find(e => e.id === eventId);
-      await deleteDoc(doc(db, event?.type === "fest" ? "fests" : "events", eventId));
-      setEvents(prev => prev.filter(e => e.id !== eventId));
-      alert("Event deleted successfully.");
-    } catch (err) {
-      console.error("Failed to delete event:", err);
-      alert("Failed to delete event.");
-    }
-  };
 
   const fetchEvents = useCallback(async (isNextPage = false) => {
     if (isNextPage) setLoadingMore(true);
@@ -359,20 +329,11 @@ const Browse = () => {
 
                     return (
                       <CardErrorBoundary key={event.id || index} label={`event-${event.id}`}>
-                        {isManager ? (
-                          <HostEventManagementCard
-                            event={event}
-                            onShare={handleShare}
-                            onAnnounce={handleAnnounce}
-                            onDelete={handleDeleteEvent}
-                          />
-                        ) : (
-                          <BrowseEventCard
-                            event={event}
-                            isRegistered={isRegistered}
-                            regStatus={regStatus}
-                          />
-                        )}
+                        <BrowseEventCard
+                          event={event}
+                          isRegistered={isRegistered}
+                          regStatus={regStatus}
+                        />
                       </CardErrorBoundary>
                     );
                   })
@@ -431,21 +392,6 @@ const Browse = () => {
             </button>
           </motion.div>
         </div>
-
-        {/* ── MODALS FOR MANAGERS ── */}
-        <ShareModal
-          isOpen={shareModal.isOpen}
-          onClose={() => setShareModal({ ...shareModal, isOpen: false })}
-          event={shareModal.event}
-          mode={shareModal.mode}
-        />
-
-        <EliteBroadcaster
-          isOpen={announceModal.isOpen}
-          onClose={() => setAnnounceModal({ ...announceModal, isOpen: false })}
-          eventId={announceModal.eventId}
-          eventTitle={announceModal.title}
-        />
       </div>
     </>
   );
