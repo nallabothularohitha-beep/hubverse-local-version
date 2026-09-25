@@ -183,18 +183,18 @@ function Profile() {
 
   const [userData, setUserData] = useState({
     name: "",
-    title: "Student",
+    title: "",
     avatar: null,
     bio: "",
     location: "",
-    university: "Host Institute",
+    university: "",
     website: "",
     stats: [
       { label: "Events", value: "0" },
       { label: "Wins", value: "0" },
       { label: "Friends", value: "0" },
     ],
-    skills: ["React", "Node.js"],
+    skills: [],
     badges: [],
     experience: [],
     education: "",
@@ -405,7 +405,7 @@ function Profile() {
               title: decryptedDesignation || (isAdmin ? adminRoleTitle : (data.title || data.job_title || "")),
               company: decryptedCompany || data.company || "",
               role: data.role || "student",
-              bio: decryptedBio || data.bio || (isAdmin ? "Campus Administrator managing events, approvals, and student registrations." : ""),
+              bio: decryptedBio || data.bio || "",
               avatar:
                 currentUser?.photoURL || data.picture || data.google_picture || null,
               location: decryptedLocation || data.location || "",
@@ -486,9 +486,9 @@ function Profile() {
       const instId = userData.institute_id || 1;
       const enriched = await IdentityService.getDetails(newData.roll_no, instId);
       const updatedStats = [
-        { label: "Events", value: userData.stats?.find((s) => s.label === "Events")?.value || "24" },
-        { label: "Wins", value: userData.stats?.find((s) => s.label === "Wins")?.value || "3" },
-        { label: "Friends", value: userData.stats?.find((s) => s.label === "Friends")?.value || "145" },
+        { label: "Events", value: userData.stats?.find((s) => s.label === "Events")?.value || "0" },
+        { label: "Wins", value: userData.stats?.find((s) => s.label === "Wins")?.value || "0" },
+        { label: "Friends", value: userData.stats?.find((s) => s.label === "Friends")?.value || "0" },
       ];
 
       setUserData((prev) => ({
@@ -521,7 +521,7 @@ function Profile() {
   const isCurrentUserAdmin = ["admin", "superadmin", "headadmin", "master", "host"].includes(currentRole);
 
   const profileTabs = isCurrentUserAdmin
-    ? ["Overview", "Managed Events", "Governance"]
+    ? ["Overview", "Managed Events"]
     : ["Overview", "Project", "Events", "Certificates"];
 
   /* ── Main render ── */
@@ -580,10 +580,6 @@ function Profile() {
 
                 {activeTab === "Managed Events" && (
                   <AdminManagedEventsSection events={userData?.hostedEvents || []} />
-                )}
-
-                {activeTab === "Governance" && (
-                  <AdminGovernanceSection userData={userData} />
                 )}
 
                 {activeTab === "Project" && (

@@ -69,10 +69,10 @@ export default function HeadAdminNav() {
           Users
         </NavLink>
         <NavLink
-          to="/headadmin/approvals"
+          to="/headadmin/broadcast"
           className={({ isActive }) => `ha-nav-link ${isActive ? "ha-nav-link--active" : ""}`}
         >
-          Approvals
+          Broadcast
         </NavLink>
         <NavLink
           to="/headadmin/audit"

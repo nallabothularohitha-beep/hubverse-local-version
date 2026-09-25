@@ -272,7 +272,7 @@ const ProfileAboutCard = ({ userData, onUpdate }) => {
             </div>
             <div className="about-info-row">
               <span className="about-info-icon">{Icons.university}</span>
-              <span>{localData.university || localData.college || "Campus Governance"}</span>
+              <span>{localData.university || localData.college || "Host Institute"}</span>
             </div>
           </>
         ) : (

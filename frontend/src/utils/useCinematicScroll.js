@@ -86,16 +86,16 @@ export function useCinematicScroll(event) {
         killers.push(blobST);
       }
 
-      /* ── 2. HERO CONTENT — cinematic exit (upward fade) ──────────────────
+      /* ── 2. HERO CONTENT — subtle upward parallax on scroll ──────────────
        *  Targets the hero-left text block (badge, title, meta).
-       *  framer-motion already handled the entrance; GSAP handles the scroll exit.
-       *  We avoid touching .hero-container directly (framer-motion owns it).
+       *  framer-motion already handled the entrance; GSAP adds a gentle y-drift
+       *  as the user scrolls past the hero. Opacity is intentionally NOT changed
+       *  here — fading to 0.15 made text appear washed-out/unreadable.
        */
       const heroLeft = document.querySelector(".hero-left");
       if (heroLeft && heroSection) {
         const heroExitTween = gsap.to(heroLeft, {
-          y: -40,
-          opacity: 0.15,
+          y: -30,
           ease: "none",
           scrollTrigger: {
             trigger: heroSection,

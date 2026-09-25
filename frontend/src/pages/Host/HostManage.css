@@ -1177,12 +1177,14 @@
   .hm-nav-brand {
     gap: 0;
     flex-shrink: 0;
+    margin-right: 6px;
   }
 
   .hm-nav-logo {
     height: 34px;
     width: auto;
     max-width: 42px;
+    object-fit: contain;
   }
 
   .hm-nav-wordmark {
@@ -1190,16 +1192,18 @@
   }
 
   .hm-nav-links {
+    position: static;
+    transform: none;
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     flex: 1;
     min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
     -ms-overflow-style: none;
     -webkit-overflow-scrolling: touch;
-    padding: 0 4px;
+    padding: 0 2px;
     justify-content: flex-start;
   }
 
@@ -1209,22 +1213,33 @@
 
   .hm-nav-link {
     font-size: 13px;
+    font-weight: 500;
+    color: #927262;
     letter-spacing: 0.2px;
     padding: 4px 6px;
     white-space: nowrap;
     flex-shrink: 0;
   }
 
-  .hm-nav-link.active {
+  .hm-nav-link.active,
+  .hm-nav-link--active {
     font-size: 13.5px;
     font-weight: 700;
-    letter-spacing: 0.2px;
+    color: #966C54;
+  }
+
+  .hm-nav-link.active::after,
+  .hm-nav-link--active::after {
+    transform: scaleX(1);
+    bottom: -2px;
+    height: 2px;
+    background: #966C54;
   }
 
   .hm-nav-actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     flex-shrink: 0;
     margin-left: auto;
   }
@@ -1243,13 +1258,14 @@
   }
 
   .hm-nav-search-box {
-    position: fixed;
-    top: 60px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    max-width: none;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    position: absolute;
+    top: 48px;
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 24px);
+    min-width: 220px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
   }
 
   .hm-nav-search-box input {
@@ -1257,11 +1273,14 @@
   }
 
   .hm-nav-dropdown {
-    position: fixed;
-    top: 60px;
-    right: 12px;
-    left: 12px;
-    min-width: auto;
+    position: absolute;
+    top: 48px;
+    right: 0;
+    left: auto;
+    max-width: calc(100vw - 24px);
+    min-width: 200px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
   }
 
   .hm-page-header {

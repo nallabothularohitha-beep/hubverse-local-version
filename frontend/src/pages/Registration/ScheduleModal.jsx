@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { db } from '../../config/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -53,19 +54,28 @@ const ScheduleModal = ({ isOpen, onClose, eventId }) => {
         return () => window.removeEventListener('keydown', handleEsc);
     }, [onClose]);
 
-    return (
+    if (typeof document === 'undefined') return null;
+
+    return createPortal(
         <AnimatePresence>
             {isOpen && (
-                <div className="sched-modal-overlay" onClick={onClose}>
+                <motion.div 
+                    className="sched-modal-overlay" 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    onClick={onClose}
+                >
                     <motion.div 
                         className="sched-modal"
-                        initial={{ opacity: 0, y: '100%' }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: '100%' }}
+                        initial={{ opacity: 0, scale: 0.92, y: 15 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.92, y: 15 }}
                         transition={{ type: 'spring', damping: 25, stiffness: 300 }}
                         onClick={e => e.stopPropagation()}
                     >
-                        <button className="sched-close-btn" onClick={onClose}>
+                        <button className="sched-close-btn" onClick={onClose} aria-label="Close Schedule">
                             <CloseIcon size={24} />
                         </button>
                         
@@ -86,7 +96,7 @@ const ScheduleModal = ({ isOpen, onClose, eventId }) => {
                             ) : (
                                 <div className="sched-timeline">
                                     {schedules.map((item, idx) => (
-                                        <motion.div 
+                                         <motion.div 
                                             key={item.id} 
                                             className="sched-item"
                                             initial={{ opacity: 0, x: -20 }}
@@ -129,9 +139,10 @@ const ScheduleModal = ({ isOpen, onClose, eventId }) => {
                             )}
                         </div>
                     </motion.div>
-                </div>
+                </motion.div>
             )}
-        </AnimatePresence>
+        </AnimatePresence>,
+        document.body
     );
 };
 

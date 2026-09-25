@@ -508,42 +508,42 @@ function AdminConsole() {
 
       {/* ── MY ACTIVITY HISTORY MODAL ── */}
       {showMyActivityModal && createPortal(
-        <div className="admin-modal-overlay" onClick={() => setShowMyActivityModal(false)}>
-          <div className="admin-modal-container" style={{ maxWidth: '750px', width: '90%', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
-            <div className="admin-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0,0,0,0.08)', paddingBottom: '16px', marginBottom: '16px' }}>
-              <div>
-                <h3 className="admin-modal-title" style={{ margin: 0, fontSize: '20px' }}>My Admin Activity History</h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '13px', opacity: 0.6 }}>Showing only actions performed by your administrator account ({currentUser?.email || 'You'})</p>
+        <div className="admin-modal-overlay ah-history-overlay" onClick={() => setShowMyActivityModal(false)}>
+          <div className="admin-modal-container ah-history-modal" onClick={e => e.stopPropagation()}>
+            <div className="admin-modal-header ah-history-header">
+              <div className="ah-history-header-text">
+                <h3 className="admin-modal-title ah-history-title">My Admin Activity History</h3>
+                <p className="ah-history-subtitle">Showing actions performed by your administrator account ({currentUser?.email || 'You'})</p>
               </div>
-              <button className="admin-modal-close" onClick={() => setShowMyActivityModal(false)} style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}>×</button>
+              <button className="admin-modal-close ah-history-close" onClick={() => setShowMyActivityModal(false)} aria-label="Close modal">×</button>
             </div>
 
-            <div style={{ overflowY: 'auto', flex: 1, paddingRight: '6px' }}>
+            <div className="ah-history-content">
               {(() => {
                 const myActivities = recentActivity.filter(isMyAdminActivity);
                 if (myActivities.length === 0) {
                   return (
-                    <div style={{ textAlign: 'center', padding: '60px 20px', color: '#888' }}>
-                      <div style={{ fontSize: '32px', marginBottom: '10px' }}>🕒</div>
+                    <div className="ah-history-empty">
+                      <div className="ah-history-empty-icon">🕒</div>
                       <p>No activity history recorded for this admin account yet.</p>
                     </div>
                   );
                 }
                 return (
-                  <div className="ah-activity-list" style={{ gap: '16px', display: 'flex', flexDirection: 'column' }}>
+                  <div className="ah-activity-list ah-history-list">
                     {myActivities.map((item) => {
                       const meta = getActivityMeta(item.action);
                       return (
-                        <div key={item.id} className="ah-activity-item" style={{ background: '#FAF6F0', padding: '14px 16px', borderRadius: '12px', border: '1px solid #E2D7C8', display: 'flex', gap: '14px', alignItems: 'flex-start' }}>
-                          <div className="ah-activity-icon-wrap" style={{ background: '#F0E6D8', width: '40px', height: '40px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <meta.icon className="ah-activity-icon" style={{ width: '20px', height: '20px', color: '#5C3A21' }} />
+                        <div key={item.id} className="ah-activity-item ah-history-item">
+                          <div className="ah-activity-icon-wrap ah-history-icon-wrap">
+                            <meta.icon className="ah-activity-icon" />
                           </div>
-                          <div className="ah-activity-body" style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '4px' }}>
-                              <p className="ah-activity-title" style={{ margin: 0, fontWeight: '700', color: '#2C1B12', fontSize: '14px' }}>{meta.title}</p>
-                              <span style={{ fontSize: '11px', opacity: 0.6, fontWeight: '600' }}>{item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString() : timeAgo(item.timestamp)}</span>
+                          <div className="ah-activity-body ah-history-body">
+                            <div className="ah-history-item-top">
+                              <p className="ah-activity-title ah-history-item-title">{meta.title}</p>
+                              <span className="ah-history-item-time">{item.timestamp?.toDate ? item.timestamp.toDate().toLocaleString() : timeAgo(item.timestamp)}</span>
                             </div>
-                            <p className="ah-activity-desc" style={{ margin: 0, fontSize: '13px', color: '#5C3A21', lineHeight: '1.4' }}>{typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}</p>
+                            <p className="ah-activity-desc ah-history-item-desc">{typeof item.details === 'string' ? item.details : JSON.stringify(item.details)}</p>
                           </div>
                         </div>
                       );
@@ -553,8 +553,8 @@ function AdminConsole() {
               })()}
             </div>
 
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(0,0,0,0.08)', display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="admin-modal-btn admin-modal-btn--cancel" onClick={() => setShowMyActivityModal(false)} style={{ padding: '8px 20px', borderRadius: '8px', cursor: 'pointer', border: '1px solid #ccc', background: '#fff', fontWeight: '600' }}>Close</button>
+            <div className="ah-history-footer">
+              <button className="admin-modal-btn admin-modal-btn--cancel ah-history-close-btn" onClick={() => setShowMyActivityModal(false)}>Close</button>
             </div>
           </div>
         </div>,

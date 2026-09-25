@@ -1633,7 +1633,7 @@ const EventRegistration = () => {
       {/* Price header — fixed height section */}
       <div className="ticket-price-section ticket-header">
         <span className="label">TOTAL PRICE</span>
-        <div className="price">
+        <div key={displayPrice} className="price price-flash">
           {displayPrice === 0 ? "FREE" : currencyFormatter.format(displayPrice)}
         </div>
         <span className="tax-info" style={{ opacity: 0.5, fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -1884,8 +1884,8 @@ const EventRegistration = () => {
       )}
 
       {/* Get Ticket CTA & Schedule */}
-      <div style={{ display: 'flex', gap: '12px', padding: '0 28px', marginTop: 'auto', marginBottom: '28px' }}>
-        <div style={{ flex: 1 }}>
+      <div className="ticket-cta-row">
+        <div className="ticket-main-cta-wrapper">
           {!recoveryOrderId && !isRegistered ? (
             <button
               className="get-ticket-btn"
@@ -1894,7 +1894,7 @@ const EventRegistration = () => {
               style={{ width: '100%', margin: 0, ...((isRegistrationClosed || isSiblingLocked || !eligibility.eligible || isFull) ? { background: '#ccc', cursor: 'not-allowed', color: '#666' } : {}) }}
             >
               <span>
-                {registering ? 'Submitting Request...' :
+                {registering ? 'Submitting...' :
                   isRegistrationClosed ? 'Registration Closed' :
                     isSiblingLocked ? 'Registration Locked' :
                       !eligibility.eligible ? 'Not Eligible' :
@@ -1902,7 +1902,7 @@ const EventRegistration = () => {
                           Boolean(event.approvalRequired || event.approval_required || event.requiresApproval) ? 'Request Approval' :
                             event.is_paid ? 'Buy Ticket' : 'Get Ticket'}
               </span>
-              {!registering && <LucideTicket size={18} style={{ flexShrink: 0 }} />}
+              {!registering && <LucideTicket size={17} style={{ flexShrink: 0 }} />}
             </button>
           ) : !isRegistered ? (
             <div className="recovery-ui" style={{ margin: 0 }}>
@@ -1971,8 +1971,8 @@ const EventRegistration = () => {
         </div>
         
         <button
-          className="get-ticket-btn success schedule-btn"
-          style={{ flex: '0 0 auto', width: 'auto', padding: '0 20px', margin: 0 }}
+          type="button"
+          className="ticket-schedule-btn"
           onClick={() => {
             if (event?.schedulePdfUrl) {
               window.open(event.schedulePdfUrl, '_blank');
@@ -2438,7 +2438,7 @@ const EventRegistration = () => {
               {/* ─ Smart Membership & Registration Details ─ */}
               {/* 1. Membership / Pricing */}
                 {event.isPaidEvent && event.membershipPricing?.length > 0 && (
-                  <div className="membership-block" style={{ marginBottom: '40px' }}>
+                  <div className="membership-block">
                     <h2 className="section-title">Pricing Category</h2>
                     <p className="form-hint">Select your status to apply the correct pricing.</p>
                     <div className="membership-options-grid">

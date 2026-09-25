@@ -7,19 +7,8 @@ const ProfileBadgesCard = ({ userData }) => {
   const role = (userData?.role || "").toLowerCase();
   const isAdmin = ["admin", "superadmin", "headadmin", "master", "host"].includes(role);
 
-  const skills = (userData?.skills && userData.skills.length > 0)
-    ? userData.skills
-    : (isAdmin ? ["Event Operations", "Campus Moderation", "Registration Control", "Analytics"] : []);
-
-  const defaultAdminBadges = [
-    { name: "Verified Administrator", icon: myBadge1 },
-    { name: "Campus Governance", icon: myBadge2 },
-    { name: "Security & Operations Clearance", icon: myBadge3 }
-  ];
-
-  const badges = (userData?.badges && userData.badges.length > 0)
-    ? userData.badges
-    : (isAdmin ? defaultAdminBadges : []);
+  const skills = userData?.skills || [];
+  const badges = userData?.badges || [];
 
   return (
     <div className="card badges-card">

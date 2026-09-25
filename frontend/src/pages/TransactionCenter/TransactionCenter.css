@@ -1265,10 +1265,120 @@
   }
 }
 
-/* Tablets */
+/* Tablets & Mobile */
 @media (max-width: 768px) {
   .tc-navbar {
-    padding: 0 20px;
+    padding: 0 12px;
+    height: 56px;
+  }
+
+  .tc-nav-brand {
+    gap: 0;
+    flex-shrink: 0;
+    margin-right: 6px;
+  }
+
+  .tc-nav-logo {
+    height: 34px;
+    width: auto;
+    max-width: 42px;
+    object-fit: contain;
+  }
+
+  .tc-nav-wordmark {
+    display: none;
+  }
+
+  .tc-nav-links {
+    position: static;
+    transform: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 2px;
+    justify-content: flex-start;
+  }
+
+  .tc-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tc-nav-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: #927262;
+    letter-spacing: 0.2px;
+    padding: 4px 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .tc-nav-link.active,
+  .tc-nav-link--active {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #966C54;
+  }
+
+  .tc-nav-link.active::after,
+  .tc-nav-link--active::after {
+    transform: scaleX(1);
+    bottom: -2px;
+    height: 2px;
+    background: #966C54;
+  }
+
+  .tc-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .tc-nav-icon-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tc-nav-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .tc-nav-dropdown {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    max-width: calc(100vw - 24px);
+    min-width: 200px;
+    z-index: 1200;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+  }
+
+  .tc-nav-search-box {
+    position: absolute;
+    top: 48px;
+    right: 0;
+    max-width: calc(100vw - 24px);
+    min-width: 220px;
+    z-index: 1200;
+  }
+
+  .tc-body {
+    padding-top: calc(56px + 18px);
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   .tc-financial-grid {
@@ -1300,28 +1410,6 @@
 
 /* Mobile */
 @media (max-width: 540px) {
-  .tc-navbar {
-    padding: 0 16px;
-  }
-
-  .tc-nav-links {
-    display: none;
-  }
-
-  .tc-nav-wordmark {
-    font-size: 18px;
-  }
-
-  .tc-nav-logo {
-    width: 60px;
-    height: 48px;
-  }
-
-  .tc-body {
-    padding-top: calc(70px + 20px);
-    padding-left: 14px;
-    padding-right: 14px;
-  }
 
   .tc-financial-grid {
     grid-template-columns: 1fr;

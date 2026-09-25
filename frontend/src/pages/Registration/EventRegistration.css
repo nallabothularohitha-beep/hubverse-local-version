@@ -713,25 +713,23 @@
    ════════════════════════════════════════════════════════════ */
 .main-content-wrapper {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 460px;
-  gap: 56px;
-
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 40px;
   align-items: start;
-
   width: 100%;
-  max-width: none;
-
-  margin: 0;
-
-  padding: 44px 72px 48px 72px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 40px 48px 80px 48px;
+  box-sizing: border-box;
 }
 
 .content-left {
   min-width: 0;
-  max-width: 760px;
+  width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: 28px;
 }
 
 /* ── Blurs the page and centers the processing modal ── */
@@ -921,28 +919,10 @@
 .content-right {
   display: flex;
   flex-direction: column;
-  gap: 28px !important;
+  gap: 20px !important;
   visibility: visible;
-}
-
-.event-info-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 56px;
-  align-items: stretch;
-  margin-bottom: var(--space-xl);
-}
-
-.event-info-grid .section {
-  margin-bottom: 0 !important;
-  height: 100%;
-}
-
-@media (max-width: 1024px) {
-  .event-info-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
+  position: sticky;
+  top: 100px;
 }
 
 .section {
@@ -951,7 +931,7 @@
   border-radius: 0;
   box-shadow: none;
   border: none;
-  margin-bottom: 100px;
+  margin-bottom: 0;
   opacity: 1 !important;
   transform: none !important;
   filter: none !important;
@@ -1010,43 +990,49 @@
   box-shadow: none !important;
   padding: 0 !important;
   min-height: auto !important;
-  margin-bottom: 100px;
-  max-width: 720px;
+  margin-bottom: 0 !important;
+  width: 100%;
 }
 
 /* ── SECTION TITLES ── */
 .section-title {
-  font-size: 56px;
-  line-height: 1;
-  letter-spacing: -3px;
-  margin-bottom: 18px;
-  color: #111111;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em !important;
+  word-spacing: normal !important;
+  margin-bottom: 14px;
+  color: #2C1608;
 }
 
-/* Informational (read-only) sections carry less visual weight than actionable form sections */
+/* Informational (read-only) sections carry clean balanced typography */
 .about-section .section-title,
 .schedule-section .section-title,
-.prizepool-section .section-title {
-  font-size: 38px;
+.prizepool-section .section-title,
+.membership-block .section-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -1px;
-  color: #3A1F12;
+  letter-spacing: -0.01em !important;
+  color: #2C1608;
   margin-bottom: 12px;
 }
 
 .form-hint {
   font-size: 14px;
   color: rgba(26, 26, 26, 0.5);
-  margin-bottom: 18px;
-  line-height: 1.6;
+  margin-bottom: 16px;
+  line-height: 1.5;
 }
 
 .about-description {
-  max-width: 620px;
-  font-size: 24px;
-  line-height: 1.5;
-  color: #A88E7E;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #5A4033;
   font-weight: 500;
+  margin: 0;
 }
 
 /* ── FORM SECTIONS ── */
@@ -1056,7 +1042,7 @@
   border: none;
   box-shadow: none;
   padding: 0;
-  margin-bottom: 80px;
+  margin-bottom: 0;
 }
 
 section.section.registration-form-section.active-step,
@@ -1279,56 +1265,86 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   padding-left: 0px;
 }
 
+.event-info-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  width: 100%;
+  margin-bottom: 0;
+}
+
 .schedule-timeline {
   position: relative;
-  margin-top: 30px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .schedule-timeline::before {
   content: "";
   position: absolute;
-  left: 8px;
-  top: 12px;
-  bottom: 12px;
+  left: 7px;
+  top: 8px;
+  bottom: 8px;
   width: 2px;
-  background: #2C1608;
+  background: rgba(44, 22, 8, 0.25);
+  border-radius: 2px;
 }
 
 .timeline-item {
   position: relative;
-  display: grid;
-  grid-template-columns: 170px auto;
-  gap: 40px;
-  min-height: 90px;
-  padding-left: 44px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding-left: 32px;
+  min-height: auto;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .timeline-dot {
   position: absolute;
   left: 0;
-  top: 18px;
-  width: 18px;
-  height: 18px;
+  top: 5px;
+  width: 16px;
+  height: 16px;
   background: #2C1608;
   border-radius: 50%;
+  border: 3px solid #EAD9C5;
+  box-sizing: border-box;
+  z-index: 2;
+  flex-shrink: 0;
 }
 
 .timeline-time {
-  width: 140px;
-  font-size: 22px;
+  flex: 0 0 auto;
+  min-width: 80px;
+  font-size: 16px;
   font-weight: 700;
   color: #6A3E22;
+  white-space: nowrap;
+  line-height: 1.4;
 }
 
 .timeline-content {
-  font-size: 22px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
   font-weight: 500;
-  color: #B39B8B;
+  color: #3D2C24;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 /* ── SPEAKERS ── */
 .speakers-section {
-  margin-bottom: 48px;
+  margin-bottom: 0;
 }
 
 .speakers-grid {
@@ -1338,76 +1354,77 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 }
 
 .speaker-card-item {
-  width: 380px;
-  height: 160px;
+  width: 100%;
+  max-width: 380px;
+  min-height: 120px;
   background: #FFFFFF;
-  border-radius: 30px;
+  border-radius: 20px;
   border: none;
   box-shadow: none;
-  padding: 24px;
+  padding: 20px;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
+  box-sizing: border-box;
 }
 
 .speaker-avatar {
-  width: 110px;
-  height: 110px;
+  width: 80px;
+  height: 80px;
   border-radius: 50%;
   background: #3B1605;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
-  font-size: 52px;
+  font-size: 36px;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
 .speaker-name {
-  font-size: 24px;
-  font-weight: 500;
+  font-size: 20px;
+  font-weight: 600;
   color: #6A3E22;
 }
 
 .speaker-role {
-  font-size: 18px;
+  font-size: 15px;
   color: #C5AF9A;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 /* ── PRIZEPOOL ── */
 .prizepool-section {
-  margin-bottom: 48px;
+  margin-bottom: 0;
   padding-left: 0 !important;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .prize-grid {
   display: flex;
-  gap: 22px;
+  gap: 16px;
   flex-wrap: wrap;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .prize-card {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 220px;
-  max-width: 300px;
-  height: 130px;
+  max-width: 320px;
+  width: fit-content;
+  min-height: 90px;
   background: #fff;
-  border-radius: 16px;
+  border-radius: 20px;
   display: flex;
   align-items: center;
-  padding: 0 28px;
+  padding: 18px 24px;
+  gap: 16px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
   transition: all 0.4s ease;
-  animation: prizeFloat 4s ease-in-out infinite 0.4s;
-}
-
-.prize-card:nth-child(1) {
-  animation-delay: 0.2s;
-}
-
-.prize-card:nth-child(2) {
-  animation-delay: 0.6s;
+  box-sizing: border-box;
 }
 
 .prize-card:hover {
@@ -1416,8 +1433,8 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 }
 
 .prize-icon-circle {
-  width: 80px;
-  height: 80px;
+  width: 56px;
+  height: 56px;
   background: rgba(0, 68, 7, 0.90);
   border-radius: 50%;
   display: flex;
@@ -1433,22 +1450,26 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 
 .trophy-icon {
   color: #fff;
-  width: 38px;
-  height: 38px;
+  width: 28px;
+  height: 28px;
 }
 
 .prize-info {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .prize-amount {
-  font-family: 'Helvetica Neue', sans-serif;
-  font-size: 26px;
+  font-family: 'Helvetica Neue', 'Inter', sans-serif;
+  font-size: 22px;
   font-weight: 800;
   color: #004407;
   line-height: 1.2;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .prize-label {
@@ -1456,6 +1477,9 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   font-weight: 600;
   color: #004407;
   opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -1680,6 +1704,98 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   height: 20px;
 }
 
+/* ── Ticket CTA Row (Get Ticket & Schedule) ── */
+.ticket-cta-row {
+  display: flex;
+  gap: 12px;
+  padding: 0 28px;
+  margin-top: auto;
+  margin-bottom: 24px;
+  align-items: stretch;
+}
+
+.ticket-main-cta-wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+
+.ticket-main-cta-wrapper .get-ticket-btn {
+  width: 100% !important;
+  margin: 0 !important;
+  min-height: 54px;
+  height: 54px;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.ticket-main-cta-wrapper .get-ticket-btn span {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+}
+
+.ticket-schedule-btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-height: 54px;
+  height: 54px;
+  padding: 12px 18px;
+  margin: 0 !important;
+  font-size: 14.5px;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  color: #2C1810;
+  background: #E8D5BD;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.ticket-schedule-btn:hover {
+  background: #FDF9F4;
+  transform: translateY(-2px);
+}
+
+.ticket-schedule-btn:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 480px) {
+  .ticket-cta-row {
+    padding: 0 20px;
+    gap: 8px;
+  }
+
+  .ticket-main-cta-wrapper .get-ticket-btn {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .ticket-main-cta-wrapper .get-ticket-btn span {
+    font-size: 14px;
+  }
+
+  .ticket-schedule-btn {
+    padding: 10px 14px;
+    font-size: 13.5px;
+  }
+}
+
 /* ── Share / Save ── */
 .ticket-actions {
   display: flex;
@@ -1704,13 +1820,20 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.22s ease, border-color 0.22s ease, transform 0.2s ease;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.10);
-  border-color: rgba(255, 255, 255, 0.50);
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: translateY(-2px) scale(1.02);
+}
+
+.action-btn:active {
+  transform: scale(0.95) !important;
+  opacity: 0.85;
+  transition-duration: 0.08s !important;
 }
 
 .action-icon {
@@ -1753,7 +1876,7 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   justify-content: space-between;
   align-items: center;
   gap: 14px;
-  margin-top: 50px;
+  margin-top: 0 !important;
   box-shadow: 0 6px 20px rgba(74, 44, 26, 0.06);
 }
 
@@ -2019,13 +2142,7 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     top: 0;
     height: auto;
     min-height: auto;
-    padding-bottom: 20px;
     margin-bottom: 20px;
-  }
-
-  .ticket-card::before,
-  .ticket-card::after {
-    display: none;
   }
 
   /* 🛡️ SECURITY FIX: Universal Force reveal all sections to prevent "Void" */
@@ -2139,12 +2256,13 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 
   .main-content-wrapper {
     margin: 20px 0 0 0;
-    padding: 0 16px 100px 16px;
-    gap: 16px;
+    padding: 0 16px 120px 16px !important;
+    gap: 20px;
     display: flex;
     flex-direction: column;
     width: 100%;
     box-sizing: border-box;
+    overflow-x: hidden;
   }
 
   .desktop-only {
@@ -2153,40 +2271,109 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 
   .mobile-only-organizer-container {
     display: block !important;
-    padding: 20px 0 120px !important;
+    padding: 0 16px 120px 16px !important;
+    margin: 0;
+    width: 100%;
+    box-sizing: border-box;
   }
 
   .mobile-only-ticket-container {
-    display: block !important;
-    margin-bottom: 120px;
+    display: none !important;
   }
 
   .content-right {
     order: 20 !important;
     display: block;
     width: 100% !important;
-    margin-bottom: 10px;
+    margin-bottom: 0;
   }
 
   .section {
-    padding: 24px 16px !important;
+    padding: 24px 20px !important;
     border-radius: 24px !important;
-    margin-bottom: 16px;
+    margin-bottom: 20px !important;
     width: 100% !important;
+    box-sizing: border-box !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
-    /* Opacity and transforms already handled by 1024px global mobile override */
+  }
+
+  .schedule-timeline {
+    margin-top: 16px;
+    gap: 16px;
+  }
+
+  .schedule-timeline::before {
+    left: 6px;
+    top: 6px;
+    bottom: 6px;
+  }
+
+  .timeline-item {
+    padding-left: 28px;
+    gap: 12px;
+  }
+
+  .timeline-dot {
+    left: 0;
+    top: 4px;
+    width: 14px;
+    height: 14px;
+    border-width: 2.5px;
+  }
+
+  .timeline-time {
+    font-size: 14px;
+    min-width: 72px;
+  }
+
+  .timeline-content {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .prize-grid {
+    gap: 12px;
+  }
+
+  .prize-card {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+    padding: 14px 18px;
+    gap: 14px;
+    border-radius: 18px;
+    min-height: auto;
+  }
+
+  .prize-icon-circle {
+    width: 48px;
+    height: 48px;
+  }
+
+  .trophy-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .prize-amount {
+    font-size: 20px;
+  }
+
+  .prize-label {
+    font-size: 12px;
   }
 
   .section-title {
-    font-size: 28px !important;
+    font-size: 24px !important;
     margin-bottom: 16px !important;
     line-height: 1.2;
   }
 
   .section-description {
-    font-size: 16px !important;
-    margin-bottom: 20px !important;
-    opacity: 0.8;
+    font-size: 15px !important;
+    margin-bottom: 16px !important;
+    opacity: 0.85;
+    overflow-wrap: break-word;
   }
 
   .form-grid {
@@ -2203,6 +2390,7 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     display: flex !important;
     flex-direction: column !important;
     gap: 6px !important;
+    margin-bottom: 16px !important;
   }
 
   .form-input,
@@ -2214,12 +2402,6 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     display: block !important;
     box-sizing: border-box !important;
     margin: 0 !important;
-  }
-
-  .ticket-card {
-    padding: 12px 16px;
-    min-height: auto;
-    border-radius: 20px;
   }
 
   .total-price-label {
@@ -2250,43 +2432,33 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     height: 44px;
     font-size: 14px;
   }
-
-  .form-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .form-group {
-    margin-bottom: 20px !important;
-  }
 }
 
 @media (max-width: 480px) {
   .event-title {
-    font-size: 30px;
+    font-size: 28px;
   }
 
-  .prize-icon-circle {
-    width: 60px;
-    height: 60px;
+  .timeline-time {
+    font-size: 13px;
+    min-width: 65px;
   }
 
-  .trophy-icon {
-    width: 28px;
-    height: 28px;
+  .timeline-content {
+    font-size: 13.5px;
   }
 
   .prize-amount {
-    font-size: 22px;
+    font-size: 18px;
   }
 
   .organizer-name {
-    font-size: 22px;
+    font-size: 18px;
   }
 
   .follow-btn {
     padding: 8px 14px;
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 
@@ -2528,69 +2700,135 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
 }
 
 /* ── MEMBERSHIP CARDS ── */
-.membership-options-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-top: 20px;
+.membership-block {
   width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0 !important;
 }
 
-/* Mobile stacking */
+.membership-options-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Mobile stacking — full-width cards identical to web layout */
 @media (max-width: 600px) {
   .membership-options-grid {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .membership-card {
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    /* Preserve full web-style card layout */
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding: 18px 20px !important;
+    border-radius: 16px !important;
+    background: #FBF4EA !important;
+    border: 1.5px solid rgba(139, 90, 43, 0.15) !important;
+  }
+
+  .membership-label {
+    font-size: 11px !important;
+  }
+
+  .membership-name {
+    font-size: 16px !important;
+  }
+
+  .membership-price {
+    font-size: 22px !important;
+  }
+
+  .radio-indicator {
+    top: 14px;
+    right: 14px;
   }
 }
 
 .membership-card {
-  padding: 16px 20px !important;
-  border-radius: 14px !important;
+  flex: 1 1 0px;
+  min-width: 200px;
+  max-width: 100%;
+  box-sizing: border-box !important;
+  padding: 18px 22px !important;
+  border-radius: 16px !important;
   border: 1.5px solid rgba(139, 90, 43, 0.15) !important;
   background: #FBF4EA !important;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  gap: 6px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease !important;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03) !important;
 }
 
 .membership-card:hover {
-  border-color: rgba(139, 90, 43, 0.4) !important;
-  box-shadow: 0 8px 24px rgba(139, 90, 43, 0.08) !important;
-  transform: translateY(-2px) !important;
+  border-color: rgba(139, 90, 43, 0.45) !important;
+  box-shadow: 0 10px 24px rgba(139, 90, 43, 0.12) !important;
+  transform: scale(1.02) translateY(-1px) !important;
+}
+
+.membership-card:active {
+  transform: scale(0.98) !important;
+  box-shadow: 0 2px 8px rgba(139, 90, 43, 0.08) !important;
+  transition-duration: 0.1s !important;
 }
 
 .membership-card.active {
   background: #FBF4EA !important;
-  border-color: #2C1608 !important;
-  border-width: 1.5px !important;
-  box-shadow: 0 8px 24px rgba(139, 90, 43, 0.1), 0 0 0 4px rgba(139, 90, 43, 0.08) !important;
-  transform: translateY(-2px) !important;
+  border-color: #8B5A2B !important;
+  border-width: 2px !important;
+  box-shadow: 0 8px 24px rgba(139, 90, 43, 0.14), 0 0 0 3px rgba(139, 90, 43, 0.1) !important;
+  transform: scale(1.01) translateY(-1px) !important;
 }
 
 .membership-label {
+  font-family: 'Inter', sans-serif !important;
   font-weight: 700 !important;
   font-size: 11px !important;
-  color: rgba(139, 90, 43, 0.6) !important;
+  color: rgba(139, 90, 43, 0.7) !important;
   text-transform: uppercase;
-  letter-spacing: 1.2px !important;
+  letter-spacing: 1px !important;
 }
 
 .membership-name {
-  font-size: 16px !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 17px !important;
   font-weight: 700 !important;
   color: #2C1608 !important;
-  line-height: 1.2;
+  line-height: 1.3;
+  letter-spacing: normal !important;
 }
 
 .membership-price {
-  font-size: 22px !important;
+  font-family: 'Helvetica Neue', 'Inter', sans-serif !important;
+  font-size: 24px !important;
   font-weight: 800 !important;
   color: #2C1608 !important;
+  letter-spacing: normal !important;
+}
+
+@keyframes checkmarkPop {
+  0%   { transform: scale(0) rotate(-15deg); opacity: 0; }
+  60%  { transform: scale(1.25) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes indicatorFill {
+  from { background: transparent; border-color: rgba(139, 90, 43, 0.3); }
+  to   { background: #8B5A2B;     border-color: #8B5A2B; }
 }
 
 .radio-indicator {
@@ -2608,13 +2846,18 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   font-size: 13px;
   font-weight: 900;
   color: white;
-  transition: all 0.3s ease;
+  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .radio-indicator.checked {
   background: #8B5A2B;
   border-color: #8B5A2B;
-  box-shadow: 0 4px 12px rgba(139, 90, 43, 0.25);
+  box-shadow: 0 4px 12px rgba(139, 90, 43, 0.28);
+  animation: indicatorFill 0.2s ease forwards;
+}
+
+.radio-indicator.checked > * {
+  animation: checkmarkPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
 .conditional-question {
@@ -3509,4 +3752,59 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   .pfb-rating-num {
     font-size: 17px;
   }
+}
+
+/* ════════════════════════════════════════════════════════════
+   MICRO-ANIMATIONS — Event Details Page
+   Only transform/opacity — no layout-shifting
+   ════════════════════════════════════════════════════════════ */
+
+/* ── Price flash when displayPrice changes (keyed element) ── */
+@keyframes priceFlash {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.97); }
+  60%  { opacity: 1; transform: translateY(-2px) scale(1.01); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.price-flash {
+  animation: priceFlash 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ── Prizepool card hover lift ── */
+.prize-card {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease !important;
+}
+
+/* ── Prize icon spin on prize-card hover ── */
+.prize-card:hover .prize-icon-circle {
+  animation: trophySpin 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes trophySpin {
+  0%   { transform: rotate(0deg) scale(1); }
+  40%  { transform: rotate(-12deg) scale(1.1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+/* Framer Motion whileInView already handles scroll-reveal staggering for
+   About, Schedule, and Prizepool. No CSS transition-delay needed here — it
+   would conflict with Framer Motion's opacity transitions and cause sections
+   to visually lag/appear faded during animation. */
+
+/* ── Register / main submit button press effect ── */
+.register-btn-main,
+.register-btn {
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, opacity 0.18s ease !important;
+}
+
+.register-btn-main:not(:disabled):hover,
+.register-btn:not(:disabled):hover {
+  transform: translateY(-2px) scale(1.01) !important;
+}
+
+.register-btn-main:not(:disabled):active,
+.register-btn:not(:disabled):active {
+  transform: scale(0.96) !important;
+  opacity: 0.9;
+  transition-duration: 0.08s !important;
 }

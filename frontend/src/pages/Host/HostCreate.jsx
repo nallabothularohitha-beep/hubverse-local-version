@@ -1953,91 +1953,95 @@ const HostCreate = () => {
                                     </div>
                                 )}
                             </div>
-                            <div className="precision-section" style={{marginTop: '24px'}}>
-                                <label className="input-label">Select Sub-Events (Optional)</label>
-                                <p style={{fontSize: '12px', color: 'var(--host-text-muted)', marginTop: '4px', marginBottom: '12px'}}>
-                                    Check any events below to instantly link them as Sub-Events. They will be featured as beautiful cards on this event's registration page!
-                                </p>
-                                <div style={{display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto', padding: '12px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '12px'}}>
-                                    {hostEvents.filter(evt => evt.id !== eventId).map(evt => {
-                                        const subEventIdsList = formData.subEventIds || [];
-                                        const isChecked = subEventIdsList.includes(evt.id);
-                                        const orderIndex = subEventIdsList.indexOf(evt.id);
-                                        return (
-                                            <div key={evt.id} style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', background: isChecked ? 'rgba(139, 90, 43, 0.05)' : 'transparent', borderRadius: '8px', border: isChecked ? '1px solid var(--host-brown-primary)' : '1px solid rgba(0,0,0,0.05)'}}>
-                                                <label style={{display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1, margin: 0, padding: '4px 0'}}>
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={isChecked}
-                                                        onChange={() => {
-                                                            const newList = isChecked 
-                                                                ? subEventIdsList.filter(id => id !== evt.id) 
-                                                                : [...subEventIdsList, evt.id];
-                                                            setFormData(prev => ({...prev, subEventIds: newList}));
-                                                        }}
-                                                        style={{accentColor: 'var(--host-brown-primary)', width: '18px', height: '18px', cursor: 'pointer'}}
-                                                    />
-                                                    <span style={{fontSize: '14px', fontWeight: isChecked ? '600' : '400', color: isChecked ? 'var(--host-brown-primary)' : '#1a1a1a'}}>{evt.title}</span>
-                                                </label>
-                                                {isChecked && (
-                                                    <div style={{display: 'flex', alignItems: 'center', gap: '6px'}} onClick={e => e.stopPropagation()}>
-                                                        <span style={{fontSize: '11px', color: 'var(--host-text-muted)', fontWeight: '600'}}>Order:</span>
-                                                        <div style={{ width: '64px' }} onClick={(e) => e.stopPropagation()}>
-                                                            <SmoothSelect
-                                                                className="compact"
-                                                                value={orderIndex}
-                                                                onChange={(val) => {
-                                                                    const targetIndex = parseInt(val);
-                                                                    const updatedList = [...subEventIdsList];
-                                                                    updatedList.splice(orderIndex, 1);
-                                                                    updatedList.splice(targetIndex, 0, evt.id);
-                                                                    setFormData(prev => ({...prev, subEventIds: updatedList}));
+                            {formData.isFest && (
+                                <>
+                                    <div className="precision-section" style={{marginTop: '24px'}}>
+                                        <label className="input-label">Select Sub-Events (Optional)</label>
+                                        <p style={{fontSize: '12px', color: 'var(--host-text-muted)', marginTop: '4px', marginBottom: '12px'}}>
+                                            Check any events below to instantly link them as Sub-Events. They will be featured as beautiful cards on this event's registration page!
+                                        </p>
+                                        <div style={{display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto', padding: '12px', border: '1px solid rgba(0,0,0,0.1)', borderRadius: '12px'}}>
+                                            {hostEvents.filter(evt => evt.id !== eventId).map(evt => {
+                                                const subEventIdsList = formData.subEventIds || [];
+                                                const isChecked = subEventIdsList.includes(evt.id);
+                                                const orderIndex = subEventIdsList.indexOf(evt.id);
+                                                return (
+                                                    <div key={evt.id} style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 12px', background: isChecked ? 'rgba(139, 90, 43, 0.05)' : 'transparent', borderRadius: '8px', border: isChecked ? '1px solid var(--host-brown-primary)' : '1px solid rgba(0,0,0,0.05)'}}>
+                                                        <label style={{display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', flex: 1, margin: 0, padding: '4px 0'}}>
+                                                            <input 
+                                                                type="checkbox" 
+                                                                checked={isChecked}
+                                                                onChange={() => {
+                                                                    const newList = isChecked 
+                                                                        ? subEventIdsList.filter(id => id !== evt.id) 
+                                                                        : [...subEventIdsList, evt.id];
+                                                                    setFormData(prev => ({...prev, subEventIds: newList}));
                                                                 }}
-                                                                options={subEventIdsList.map((_, idx) => ({ value: idx, label: String(idx + 1) }))}
+                                                                style={{accentColor: 'var(--host-brown-primary)', width: '18px', height: '18px', cursor: 'pointer'}}
                                                             />
-                                                        </div>
+                                                            <span style={{fontSize: '14px', fontWeight: isChecked ? '600' : '400', color: isChecked ? 'var(--host-brown-primary)' : '#1a1a1a'}}>{evt.title}</span>
+                                                        </label>
+                                                        {isChecked && (
+                                                            <div style={{display: 'flex', alignItems: 'center', gap: '6px'}} onClick={e => e.stopPropagation()}>
+                                                                <span style={{fontSize: '11px', color: 'var(--host-text-muted)', fontWeight: '600'}}>Order:</span>
+                                                                <div style={{ width: '64px' }} onClick={(e) => e.stopPropagation()}>
+                                                                    <SmoothSelect
+                                                                        className="compact"
+                                                                        value={orderIndex}
+                                                                        onChange={(val) => {
+                                                                            const targetIndex = parseInt(val);
+                                                                            const updatedList = [...subEventIdsList];
+                                                                            updatedList.splice(orderIndex, 1);
+                                                                            updatedList.splice(targetIndex, 0, evt.id);
+                                                                            setFormData(prev => ({...prev, subEventIds: updatedList}));
+                                                                        }}
+                                                                        options={subEventIdsList.map((_, idx) => ({ value: idx, label: String(idx + 1) }))}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                    {hostEvents.filter(evt => evt.id !== eventId).length === 0 && (
-                                        <p style={{fontSize: '12px', opacity: 0.5, textAlign: 'center', margin: 0}}>No other events found.</p>
-                                    )}
-                                </div>
-                            </div>
-                            {formData.subEventIds && formData.subEventIds.length > 0 && (
-                                <div className="precision-section" style={{marginTop: '16px'}}>
-                                    <label className="input-label">Sub-Event Registration Mode</label>
-                                    <div className="card-row" style={{marginTop: '8px', display: 'flex', gap: '16px'}}>
-                                        <div 
-                                            className={`selection-card ${formData.subEventLimit === 'single' ? 'active' : ''}`} 
-                                            onClick={() => setFormData(prev => ({...prev, subEventLimit: 'single'}))}
-                                            style={{
-                                                flex: 1, padding: '16px', borderRadius: '16px', 
-                                                border: formData.subEventLimit === 'single' ? '1.5px solid var(--host-brown-primary)' : '1.5px solid rgba(0,0,0,0.1)', 
-                                                background: formData.subEventLimit === 'single' ? 'rgba(139, 90, 43, 0.05)' : 'white',
-                                                cursor: 'pointer', transition: 'all 0.2s ease'
-                                            }}
-                                        >
-                                            <h4 style={{margin: 0, fontSize: '14px', color: formData.subEventLimit === 'single' ? 'var(--host-brown-primary)' : '#1a1a1a'}}>Single Selection Only</h4>
-                                            <p style={{margin: '4px 0 0 0', fontSize: '11px', opacity: 0.6, color: '#444', lineHeight: 1.3}}>Members can register for only one of these sub-events.</p>
-                                        </div>
-                                        <div 
-                                            className={`selection-card ${formData.subEventLimit !== 'single' ? 'active' : ''}`} 
-                                            onClick={() => setFormData(prev => ({...prev, subEventLimit: 'multiple'}))}
-                                            style={{
-                                                flex: 1, padding: '16px', borderRadius: '16px', 
-                                                border: formData.subEventLimit !== 'single' ? '1.5px solid var(--host-brown-primary)' : '1.5px solid rgba(0,0,0,0.1)', 
-                                                background: formData.subEventLimit !== 'single' ? 'rgba(139, 90, 43, 0.05)' : 'white',
-                                                cursor: 'pointer', transition: 'all 0.2s ease'
-                                            }}
-                                        >
-                                            <h4 style={{margin: 0, fontSize: '14px', color: formData.subEventLimit !== 'single' ? 'var(--host-brown-primary)' : '#1a1a1a'}}>Multiple Selections Allowed</h4>
-                                            <p style={{margin: '4px 0 0 0', fontSize: '11px', opacity: 0.6, color: '#444', lineHeight: 1.3}}>Members can register for multiple sub-events freely.</p>
+                                                );
+                                            })}
+                                            {hostEvents.filter(evt => evt.id !== eventId).length === 0 && (
+                                                <p style={{fontSize: '12px', opacity: 0.5, textAlign: 'center', margin: 0}}>No other events found.</p>
+                                            )}
                                         </div>
                                     </div>
-                                </div>
+                                    {formData.subEventIds && formData.subEventIds.length > 0 && (
+                                        <div className="precision-section" style={{marginTop: '16px'}}>
+                                            <label className="input-label">Sub-Event Registration Mode</label>
+                                            <div className="card-row" style={{marginTop: '8px', display: 'flex', gap: '16px'}}>
+                                                <div 
+                                                    className={`selection-card ${formData.subEventLimit === 'single' ? 'active' : ''}`} 
+                                                    onClick={() => setFormData(prev => ({...prev, subEventLimit: 'single'}))}
+                                                    style={{
+                                                        flex: 1, padding: '16px', borderRadius: '16px', 
+                                                        border: formData.subEventLimit === 'single' ? '1.5px solid var(--host-brown-primary)' : '1.5px solid rgba(0,0,0,0.1)', 
+                                                        background: formData.subEventLimit === 'single' ? 'rgba(139, 90, 43, 0.05)' : 'white',
+                                                        cursor: 'pointer', transition: 'all 0.2s ease'
+                                                    }}
+                                                >
+                                                    <h4 style={{margin: 0, fontSize: '14px', color: formData.subEventLimit === 'single' ? 'var(--host-brown-primary)' : '#1a1a1a'}}>Single Selection Only</h4>
+                                                    <p style={{margin: '4px 0 0 0', fontSize: '11px', opacity: 0.6, color: '#444', lineHeight: 1.3}}>Members can register for only one of these sub-events.</p>
+                                                </div>
+                                                <div 
+                                                    className={`selection-card ${formData.subEventLimit !== 'single' ? 'active' : ''}`} 
+                                                    onClick={() => setFormData(prev => ({...prev, subEventLimit: 'multiple'}))}
+                                                    style={{
+                                                        flex: 1, padding: '16px', borderRadius: '16px', 
+                                                        border: formData.subEventLimit !== 'single' ? '1.5px solid var(--host-brown-primary)' : '1.5px solid rgba(0,0,0,0.1)', 
+                                                        background: formData.subEventLimit !== 'single' ? 'rgba(139, 90, 43, 0.05)' : 'white',
+                                                        cursor: 'pointer', transition: 'all 0.2s ease'
+                                                    }}
+                                                >
+                                                    <h4 style={{margin: 0, fontSize: '14px', color: formData.subEventLimit !== 'single' ? 'var(--host-brown-primary)' : '#1a1a1a'}}>Multiple Selections Allowed</h4>
+                                                    <p style={{margin: '4px 0 0 0', fontSize: '11px', opacity: 0.6, color: '#444', lineHeight: 1.3}}>Members can register for multiple sub-events freely.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
                             )}
                             <div className="grid-2-col">
                                 <div className="prize-schedule-section">
