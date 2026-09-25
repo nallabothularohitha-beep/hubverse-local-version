@@ -1576,17 +1576,20 @@ const HostAttendees = () => {
     };
 
     // ── Premium motion choreography ──────────────────────────────
+    // A single orchestrated page-load sequence (header → KPIs → insights →
+    // toolbar/table) instead of scattered per-element fades, plus gentle
+    // scroll-reveal for content that starts below the fold.
     const pageStagger = {
         hidden: {},
-        show: { transition: { staggerChildren: 0.08, delayChildren: 0.04 } }
+        show: { transition: { staggerChildren: 0.09, delayChildren: 0.04 } }
     };
     const riseIn = {
         hidden: { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }
+        show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } }
     };
     const scrollReveal = {
-        hidden: { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }
+        hidden: { opacity: 0, y: 22, scale: 0.98 },
+        show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }
     };
     const springTap = { scale: 0.96 };
 
@@ -1734,6 +1737,9 @@ const HostAttendees = () => {
             {/* ── Insights grid (scroll-revealed as the user reaches it) ── */}
             <motion.section
                 className="ha-insights-grid"
+                initial="hidden"
+                whileInView="show"
+                viewport={{ once: true, amount: 0.15 }}
                 variants={pageStagger}
             >
                 {/* Branch Distribution */}
@@ -1806,7 +1812,7 @@ const HostAttendees = () => {
             </motion.section>
 
             {/* ── Toolbar ── */}
-            <motion.div className="ha-toolbar" variants={riseIn}>
+            <motion.div className="ha-toolbar" variants={riseIn} initial="hidden" animate="show">
                 <div className="ha-toolbar-left">
                     <motion.div className="ha-found-badge" key={filteredAttendees.length} initial={{ scale: 0.85, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }}>{filteredAttendees.length} Found</motion.div>
                     {(searchQuery || filters.branch || filters.payment || filters.attendance) && (

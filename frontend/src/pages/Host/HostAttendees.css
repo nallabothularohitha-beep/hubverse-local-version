@@ -143,10 +143,8 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
-    margin: 0 0 20px 0;
+    margin-bottom: 20px;
     width: 100%;
-    box-sizing: border-box;
-    justify-items: stretch;
 }
 
 .ha-kpi-card {
@@ -159,9 +157,6 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 14px;
-    margin: 0;
-    width: 100%;
-    box-sizing: border-box;
     transition: box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     will-change: transform;
 }
@@ -255,10 +250,9 @@
     border: 1px solid var(--ha-line-soft);
     border-radius: 14px;
     padding: 12px 18px;
-    margin: 0 0 20px 0;
+    margin-bottom: 20px;
     box-shadow: var(--ha-shadow-soft);
     width: 100%;
-    box-sizing: border-box;
 }
 
 .ha-logistics-label {
@@ -288,10 +282,8 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 16px;
-    margin: 0 0 24px 0;
+    margin-bottom: 24px;
     width: 100%;
-    box-sizing: border-box;
-    justify-items: stretch;
 }
 
 .ha-insight-card {
@@ -302,9 +294,6 @@
     box-shadow: var(--ha-shadow-card);
     display: flex;
     flex-direction: column;
-    margin: 0;
-    width: 100%;
-    box-sizing: border-box;
     transition: box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .ha-insight-card:hover { box-shadow: 0 24px 48px rgba(74, 44, 26, 0.12); }
@@ -404,9 +393,7 @@
     border: 1px solid var(--ha-line-soft);
     border-radius: 16px;
     padding: 14px 20px;
-    margin: 0 0 18px 0;
-    width: 100%;
-    box-sizing: border-box;
+    margin-bottom: 18px;
     box-shadow: var(--ha-shadow-soft);
 }
 
@@ -472,9 +459,7 @@
     background: var(--ha-surface);
     border-radius: 20px;
     padding: 22px;
-    margin: 0 0 18px 0;
-    width: 100%;
-    box-sizing: border-box;
+    margin-bottom: 18px;
     border: 1px solid var(--ha-line-soft);
     box-shadow: var(--ha-shadow-card);
     display: grid;
