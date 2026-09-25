@@ -1020,16 +1020,6 @@ const HostAttendees = () => {
         return Object.entries(stats).sort((a, b) => b[1] - a[1]);
     }, [filteredAttendees]);
 
-    const momentumStats = React.useMemo(() => {
-        const stats = {};
-        filteredAttendees.forEach(a => {
-            const date = a.timestamp?.toDate ? a.timestamp.toDate().toLocaleDateString() : 
-                        (a.timestamp?.seconds ? new Date(a.timestamp.seconds * 1000).toLocaleDateString() : 'Pending');
-            stats[date] = (stats[date] || 0) + 1;
-        });
-        return Object.entries(stats).sort((a, b) => new Date(a[0]) - new Date(b[0])).slice(-7);
-    }, [filteredAttendees]);
-
     const yearStats = React.useMemo(() => {
         const stats = {};
         filteredAttendees.forEach(a => {
@@ -1586,20 +1576,17 @@ const HostAttendees = () => {
     };
 
     // ── Premium motion choreography ──────────────────────────────
-    // A single orchestrated page-load sequence (header → KPIs → insights →
-    // toolbar/table) instead of scattered per-element fades, plus gentle
-    // scroll-reveal for content that starts below the fold.
     const pageStagger = {
         hidden: {},
-        show: { transition: { staggerChildren: 0.09, delayChildren: 0.04 } }
+        show: { transition: { staggerChildren: 0.08, delayChildren: 0.04 } }
     };
     const riseIn = {
         hidden: { opacity: 0, y: 16 },
-        show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.16, 1, 0.3, 1] } }
+        show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }
     };
     const scrollReveal = {
-        hidden: { opacity: 0, y: 22, scale: 0.98 },
-        show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } }
+        hidden: { opacity: 0, y: 16 },
+        show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] } }
     };
     const springTap = { scale: 0.96 };
 
@@ -1747,9 +1734,6 @@ const HostAttendees = () => {
             {/* ── Insights grid (scroll-revealed as the user reaches it) ── */}
             <motion.section
                 className="ha-insights-grid"
-                initial="hidden"
-                whileInView="show"
-                viewport={{ once: true, amount: 0.15 }}
                 variants={pageStagger}
             >
                 {/* Branch Distribution */}
@@ -1783,55 +1767,6 @@ const HostAttendees = () => {
                                 <p className="ha-cohort-value">{count}</p>
                             </div>
                         ))}
-                    </div>
-                </motion.div>
-
-                {/* Momentum */}
-                <motion.div variants={scrollReveal} whileHover={{ y: -5 }} className="ha-insight-card">
-                    <h3 className="ha-insight-header">
-                        <span className="ha-insight-icon-chip"><BoltIcon size={11} style={{ fill: 'currentColor' }} /></span>
-                        Momentum (7d)
-                    </h3>
-                    <div className="ha-momentum-row">
-                        {momentumStats.map(([date, count]) => {
-                            const maxVal = Math.max(...momentumStats.map(s => s[1]), 1);
-                            return (
-                                <div key={date} className="ha-momentum-col">
-                                    {count > 0 && <span className="ha-momentum-count">{count}</span>}
-                                    <div className="ha-momentum-bar-wrap">
-                                        <motion.div
-                                            initial={{ height: 0, opacity: 0 }}
-                                            animate={{ height: `${(count / maxVal) * 100}%`, opacity: 1 }}
-                                            transition={{ type: 'spring', damping: 15, stiffness: 80 }}
-                                            className="ha-momentum-bar"
-                                        />
-                                    </div>
-                                    <span className="ha-momentum-date">{date.split('/')[1]}/{date.split('/')[0]}</span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </motion.div>
-
-                {/* Pulse Check */}
-                <motion.div variants={scrollReveal} whileHover={{ y: -5 }} className="ha-insight-card">
-                    <h3 className="ha-insight-header">
-                        <span className="ha-insight-icon-chip"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg></span>
-                        Pulse Check
-                    </h3>
-                    <div className="ha-pulse-grid">
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Conversion</p>
-                            <p className="ha-pulse-value success">{attendees.length > 0 ? Math.round((attendees.filter(a => a.paid).length / attendees.length) * 100) : 0}%</p>
-                        </div>
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Avg Yield</p>
-                            <p className="ha-pulse-value">₹{attendees.length > 0 ? Math.round(totalCollection / attendees.length) : 0}</p>
-                        </div>
-                        <div className="ha-pulse-box">
-                            <p className="ha-pulse-label">Waitlist</p>
-                            <p className="ha-pulse-value warn">{waitlistCount}</p>
-                        </div>
                     </div>
                 </motion.div>
 
@@ -1871,7 +1806,7 @@ const HostAttendees = () => {
             </motion.section>
 
             {/* ── Toolbar ── */}
-            <motion.div className="ha-toolbar" variants={riseIn} initial="hidden" animate="show">
+            <motion.div className="ha-toolbar" variants={riseIn}>
                 <div className="ha-toolbar-left">
                     <motion.div className="ha-found-badge" key={filteredAttendees.length} initial={{ scale: 0.85, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }}>{filteredAttendees.length} Found</motion.div>
                     {(searchQuery || filters.branch || filters.payment || filters.attendance) && (
