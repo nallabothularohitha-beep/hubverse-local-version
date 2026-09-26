@@ -170,8 +170,11 @@ function RoleBasedHome() {
     return <Navigate to="/headadmin" replace />;
   }
 
-  // Slow path: wait for AuthContext if user is logged in but context not ready yet
-  if (!userData) return null;
+  // Slow path: userData not yet loaded from Firestore — render Home anyway
+  // (avoids infinite blank screen if Firestore is slow or returns an error)
+  if (!userData) {
+    return <PageTransition><Home /></PageTransition>;
+  }
 
   // AuthContext resolved — final role check
   const ctxRole = userData?.role?.toLowerCase();

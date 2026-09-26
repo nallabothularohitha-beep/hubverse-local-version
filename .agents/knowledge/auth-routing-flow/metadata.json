@@ -1,0 +1,12 @@
+﻿{
+  "title": "Auth Routing & Login-First Flow",
+  "summary": "Documents how Hubverse enforces login-first behavior: unauthenticated users always land on /login. Covers AuthContext loading state, RoleBasedHome redirect logic, ProtectedRoute, and fixes for blank screen race conditions.",
+  "created_at": "2026-09-26",
+  "tags": ["auth", "routing", "login", "firebase", "react-router"],
+  "references": [
+    "frontend/src/context/AuthContext.jsx",
+    "frontend/src/App.jsx",
+    "frontend/src/components/ProtectedRoute.jsx",
+    "frontend/src/pages/Auth/Login.jsx"
+  ]
+}

@@ -17,54 +17,10 @@ export default function HeadAdminAudit() {
           query(collection(db, "security_audit"), orderBy("timestamp", "desc"), limit(40))
         ).catch(() => ({ docs: [] }));
 
-        if (snap.docs && snap.docs.length > 0) {
-          setLogs(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        } else {
-          setLogs([
-            {
-              id: "aud-901",
-              action: "ROLE_DELEGATION_ELEVATED",
-              actor: "headadmin@hubverse.in",
-              target: "principal@vnrvjiet.in",
-              ip: "103.241.144.12",
-              severity: "CRITICAL",
-              time: "10 mins ago",
-              status: "VERIFIED"
-            },
-            {
-              id: "aud-902",
-              action: "REFUND_GATEWAY_APPROVED",
-              actor: "headadmin@hubverse.in",
-              target: "TXN_RZP_99182312",
-              ip: "103.241.144.12",
-              severity: "MEDIUM",
-              time: "45 mins ago",
-              status: "VERIFIED"
-            },
-            {
-              id: "aud-903",
-              action: "CAMPUS_CONFIG_UPDATE",
-              actor: "superadmin@vnrvjiet.in",
-              target: "Academic Shift v5 Schedule",
-              ip: "172.56.21.90",
-              severity: "LOW",
-              time: "2 hours ago",
-              status: "VERIFIED"
-            },
-            {
-              id: "aud-904",
-              action: "QR_TOKEN_TAMPER_BLOCKED",
-              actor: "115.112.45.10 (Untrusted IP)",
-              target: "Registration Reg_672381",
-              ip: "115.112.45.10",
-              severity: "HIGH",
-              time: "3 hours ago",
-              status: "REJECTED_BY_FERNET"
-            }
-          ]);
-        }
+        setLogs(snap.docs ? snap.docs.map(d => ({ id: d.id, ...d.data() })) : []);
       } catch (err) {
         console.warn("Error fetching audit logs:", err);
+        setLogs([]);
       } finally {
         setLoading(false);
       }
@@ -123,6 +79,23 @@ export default function HeadAdminAudit() {
 
         {/* Audit Log Table */}
         <div className="ha-table-card">
+          {loading ? (
+            <div style={{ padding: "60px 20px", textAlign: "center", color: "#8C7B72", fontSize: 14 }}>
+              Loading audit logs...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div style={{ padding: "60px 20px", textAlign: "center" }}>
+              <Shield size={40} color="#8E5945" style={{ opacity: 0.4, marginBottom: 12 }} />
+              <p style={{ margin: 0, fontWeight: 700, color: "#2C1B12", fontSize: 16 }}>
+                {searchTerm ? "No matching audit entries" : "No audit logs yet"}
+              </p>
+              <p style={{ margin: "6px 0 0", color: "#8C7B72", fontSize: 13 }}>
+                {searchTerm
+                  ? "Try a different search term."
+                  : "Security events and admin actions will appear here as they occur."}
+              </p>
+            </div>
+          ) : (
           <table className="ha-table">
             <thead>
               <tr>
@@ -162,20 +135,21 @@ export default function HeadAdminAudit() {
                   <td>
                     <span
                       className={`ha-badge ${
-                        log.severity === "HIGH" || log.status.includes("REJECTED")
+                        (log.severity === "HIGH" || (log.status || "").includes("REJECTED"))
                           ? "ha-badge--danger"
                           : log.severity === "CRITICAL"
                           ? "ha-badge--warning"
                           : "ha-badge--success"
                       }`}
                     >
-                      <Shield size={12} /> {log.status}
+                      <Shield size={12} /> {log.status || "LOGGED"}
                     </span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          )}
         </div>
       </main>
     </div>

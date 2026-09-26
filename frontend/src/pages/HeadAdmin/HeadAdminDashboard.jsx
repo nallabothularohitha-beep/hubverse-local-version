@@ -152,47 +152,42 @@ export default function HeadAdminDashboard() {
             </span>
           </div>
 
-          <table className="ha-table">
-            <thead>
-              <tr>
-                <th>Service Component</th>
-                <th>Target Node</th>
-                <th>Latency</th>
-                <th>Security Clearance</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Firestore Cluster</strong></td>
-                <td>asia-south1 (Mumbai)</td>
-                <td>18ms</td>
-                <td>Level 4 (Encrypted)</td>
-                <td><span className="ha-badge ha-badge--success">Active</span></td>
-              </tr>
-              <tr>
-                <td><strong>Discovery Recommendation Engine</strong></td>
-                <td>Cloud Functions (v2)</td>
-                <td>42ms</td>
-                <td>High Integrity</td>
-                <td><span className="ha-badge ha-badge--success">Active</span></td>
-              </tr>
-              <tr>
-                <td><strong>Payment Gateway & Ledger</strong></td>
-                <td>Razorpay / Cashfree API</td>
-                <td>65ms</td>
-                <td>PCI-DSS Validated</td>
-                <td><span className="ha-badge ha-badge--success">Active</span></td>
-              </tr>
-              <tr>
-                <td><strong>QR Ticket Tokenizer</strong></td>
-                <td>Fernet SHA-256 Guard</td>
-                <td>4ms</td>
-                <td>Tamper-Proof</td>
-                <td><span className="ha-badge ha-badge--success">Active</span></td>
-              </tr>
-            </tbody>
-          </table>
+          {loading ? (
+            <div style={{ padding: "40px 20px", textAlign: "center", color: "#8C7B72", fontSize: 14 }}>
+              Loading telemetry data...
+            </div>
+          ) : recentAudits.length === 0 && stats.events === 0 && stats.users === 0 ? (
+            <div style={{ padding: "50px 20px", textAlign: "center" }}>
+              <Activity size={36} color="#8E5945" style={{ opacity: 0.4, marginBottom: 12 }} />
+              <p style={{ margin: 0, fontWeight: 700, color: "#2C1B12", fontSize: 16 }}>No telemetry data yet</p>
+              <p style={{ margin: "6px 0 0", color: "#8C7B72", fontSize: 13 }}>
+                Service health and infrastructure metrics will appear as the platform processes data.
+              </p>
+            </div>
+          ) : (
+            <div style={{ padding: "20px 0" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 16 }}>
+                <div style={{ padding: 16, borderRadius: 12, background: "rgba(142, 89, 69, 0.06)", border: "1px solid rgba(142, 89, 69, 0.1)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#8C7B72", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Firestore</div>
+                  <span className="ha-badge ha-badge--success"><ShieldCheck size={12} /> Connected</span>
+                </div>
+                <div style={{ padding: 16, borderRadius: 12, background: "rgba(142, 89, 69, 0.06)", border: "1px solid rgba(142, 89, 69, 0.1)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#8C7B72", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Authentication</div>
+                  <span className="ha-badge ha-badge--success"><ShieldCheck size={12} /> Active</span>
+                </div>
+                <div style={{ padding: 16, borderRadius: 12, background: "rgba(142, 89, 69, 0.06)", border: "1px solid rgba(142, 89, 69, 0.1)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#8C7B72", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Audit Trail</div>
+                  <span className={`ha-badge ${recentAudits.length > 0 ? "ha-badge--success" : "ha-badge--warning"}`}>
+                    {recentAudits.length > 0 ? `${recentAudits.length} recent entries` : "No entries yet"}
+                  </span>
+                </div>
+                <div style={{ padding: 16, borderRadius: 12, background: "rgba(142, 89, 69, 0.06)", border: "1px solid rgba(142, 89, 69, 0.1)" }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: "#8C7B72", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>Platform Build</div>
+                  <span className="ha-badge ha-badge--success">v2.0 Local</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </main>
     </div>

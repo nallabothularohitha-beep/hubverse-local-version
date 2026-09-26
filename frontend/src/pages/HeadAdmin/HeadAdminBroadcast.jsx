@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { 
   collection, getDocs, addDoc, deleteDoc, doc, 
-  query, orderBy, limit, serverTimestamp, onSnapshot 
+  query, orderBy, limit, serverTimestamp 
 } from "firebase/firestore";
 import { db, auth } from "../../config/firebase";
 import UploadService from "../../services/UploadService";
@@ -92,23 +92,23 @@ export default function HeadAdminBroadcast() {
     loadMeta();
   }, []);
 
-  // Listen to Broadcast Archive in Real-Time
-  useEffect(() => {
+  // Load Broadcast Archive (one-shot fetch — avoids Firestore watch stream assertion crash)
+  const fetchBroadcasts = async () => {
     setLoadingHistory(true);
-    const q = query(collection(db, "broadcasts"), orderBy("createdAt", "desc"), limit(40));
-    const unsubscribe = onSnapshot(q, (snap) => {
-      const items = snap.docs.map(d => ({
-        id: d.id,
-        ...d.data()
-      }));
+    try {
+      const q = query(collection(db, "broadcasts"), orderBy("createdAt", "desc"), limit(40));
+      const snap = await getDocs(q);
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setBroadcasts(items);
-      setLoadingHistory(false);
-    }, (err) => {
+    } catch (err) {
       console.error("Broadcast history error:", err);
+    } finally {
       setLoadingHistory(false);
-    });
+    }
+  };
 
-    return () => unsubscribe();
+  useEffect(() => {
+    fetchBroadcasts();
   }, []);
 
   // Image File Handling
@@ -215,6 +215,9 @@ export default function HeadAdminBroadcast() {
       // 1. Add to Broadcast History
       await addDoc(collection(db, "broadcasts"), broadcastPayload);
 
+      // Refresh history list after sending
+      await fetchBroadcasts();
+
       // 2. Dispatch to live announcements collection so users receive notifications
       await addDoc(collection(db, "announcements"), {
         type: "broadcast",
@@ -265,6 +268,7 @@ export default function HeadAdminBroadcast() {
     try {
       await deleteDoc(doc(db, "broadcasts", id));
       showToast("success", "Broadcast removed from archive.");
+      await fetchBroadcasts();
     } catch (err) {
       console.error("Delete error:", err);
       showToast("error", "Failed to delete transmission.");
@@ -299,8 +303,8 @@ export default function HeadAdminBroadcast() {
           <button 
             type="button" 
             className="ha-bc-refresh-btn"
-            onClick={() => window.location.reload()}
-            title="Refresh Broadcast Center"
+            onClick={fetchBroadcasts}
+            title="Refresh Broadcast History"
           >
             <RefreshCw size={20} />
           </button>
