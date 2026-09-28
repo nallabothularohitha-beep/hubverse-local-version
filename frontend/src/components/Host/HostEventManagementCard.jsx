@@ -141,7 +141,8 @@ const HostEventManagementCard = ({
 
   const handleCopyLink = () => {
     setMenuOpen(false);
-    const url = `https://hubverse.in/event/register?event=${event.id}`;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hubverse.in';
+    const url = `${origin}/event/register?event=${event.id}`;
     navigator.clipboard.writeText(url);
     alert("🔗 Event registration link copied to clipboard!");
   };

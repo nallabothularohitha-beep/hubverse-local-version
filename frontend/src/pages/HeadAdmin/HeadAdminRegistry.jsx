@@ -31,11 +31,12 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  addDoc,
   serverTimestamp,
   query,
   limit
 } from "firebase/firestore";
-import { db } from "../../config/firebase";
+import { db, auth } from "../../config/firebase";
 import DataCipher from "../../utils/DataCipher";
 import { normalizeInstitute } from "../../utils/DataNormalizer";
 import HeadAdminNav from "./HeadAdminNav";
@@ -315,6 +316,21 @@ export default function HeadAdminRegistry() {
         }, { merge: true });
         alert(`Role ${assignForm.role.toUpperCase()} assigned to ${targetEmail}. It will apply on their next login.`);
       }
+
+      // Audit Log for Role Assignment
+      await addDoc(collection(db, "security_audit"), {
+        action: "ROLE_ASSIGNED",
+        actor: auth.currentUser?.email || "HeadAdmin",
+        target: targetEmail,
+        targetInstitute: showAssignModal?.name || "Global",
+        assignedRole: assignForm.role,
+        newRole: assignForm.role,
+        status: "ASSIGNED",
+        severity: "HIGH",
+        timestamp: serverTimestamp(),
+        time: new Date().toLocaleString(),
+        ip: window.location.hostname || "127.0.0.1"
+      }).catch((e) => console.warn("Audit log write warning:", e));
 
       setShowAssignModal(null);
       setAssignForm({ email: "", role: "superadmin" });

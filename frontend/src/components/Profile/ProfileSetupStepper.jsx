@@ -12,6 +12,11 @@ import "./ProfileSetupStepper.css";
 
 const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
   const isUpdateMode = mode === "legal_update";
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [userRole, setUserRole] = useState("student"); // student, faculty, industry
+
   const nextStep = async () => {
     setLoading(true);
     try {
@@ -23,9 +28,6 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
       setLoading(false);
     }
   };
-  const [step, setStep] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [userRole, setUserRole] = useState("student"); // student, faculty, industry
 
   const [formData, setFormData] = useState({
     roll_no: "",
@@ -129,6 +131,7 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
 
   // 2. 💾 AUTO-SAVE DRAFT ON CHANGE
   useEffect(() => {
+    if (loading || isSubmitted) return;
     const timeoutId = setTimeout(() => {
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         data: formData,
@@ -138,7 +141,7 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
     }, 500); // Debounce to save performance
 
     return () => clearTimeout(timeoutId);
-  }, [formData, userRole, step, DRAFT_KEY]);
+  }, [formData, userRole, step, DRAFT_KEY, loading, isSubmitted]);
 
   const selectedCollege = COLLEGES.find(c => c.name === formData.institute);
   const collegeType = selectedCollege?.type || "JNTUH";
@@ -148,12 +151,13 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
   // Auto-resolve identity for students
   useEffect(() => {
     const resolveIdentity = async () => {
-      if (userRole === "student" && formData.roll_no.length >= 8 && !isOtherInstitute) {
+      if (userRole === "student" && formData.roll_no && formData.roll_no.length >= 6 && !isOtherInstitute) {
         const details = await IdentityService.getDetails(formData.roll_no);
         setFormData(prev => ({
           ...prev,
-          branch: details.branch !== "N/A" ? details.branch : prev.branch,
-          year: details.year !== "N/A" ? details.year : prev.year
+          branch: (details.branch && details.branch !== "N/A") ? details.branch : prev.branch,
+          year: (details.year && details.year !== "N/A") ? details.year : prev.year,
+          institute: (!prev.institute && details.college) ? details.college : prev.institute
         }));
       }
     };
@@ -221,6 +225,7 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
       await setDoc(userRef, cleanData, { merge: true });
     } catch (err) {
       console.error("Progress Save Error:", err);
+      throw err;
     }
   };
 
@@ -228,10 +233,14 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
     setLoading(true);
     try {
       await saveProgress({ setup_skipped: true });
+      setIsSubmitted(true);
       localStorage.removeItem(DRAFT_KEY);
-      onComplete();
+      if (typeof onComplete === "function") {
+        onComplete();
+      }
     } catch (err) {
       console.error("Skip Error:", err);
+      alert("Failed to skip setup. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -246,13 +255,17 @@ const ProfileSetupStepper = ({ user, onComplete, mode = "setup" }) => {
         terms_version: 2,
         agreed_to_terms_at: serverTimestamp()
       });
+      setIsSubmitted(true);
       localStorage.removeItem(DRAFT_KEY);
       if (mode !== "legal_update") {
         sessionStorage.setItem('hubverse_first_login', 'true');
       }
-      onComplete();
+      if (typeof onComplete === "function") {
+        onComplete();
+      }
     } catch (err) {
       console.error("Setup Error:", err);
+      alert("Failed to complete setup: " + (err.message || "Network error. Please try again."));
     } finally {
       setLoading(false);
     }

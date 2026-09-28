@@ -51,6 +51,8 @@ const SearchableSelect = ({ options, placeholder, value, onChange, label, search
           >
             <div className="search-box">
               <input 
+                id="searchable-select-input"
+                name="searchTerm"
                 type="text" 
                 placeholder={searchPlaceholder} 
                 autoFocus

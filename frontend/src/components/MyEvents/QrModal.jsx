@@ -270,7 +270,7 @@ function QrModal({ event, onClose }) {
                       <p style={{ fontSize: '12px', fontWeight: '900', color: THEME.accent, marginBottom: '20px', textTransform: 'uppercase' }}>Verify Day {day} Attendance</p>
                       {slot?.secretKey ? (
                         <>
-                          <input type="text" placeholder="ENTER ATTENDANCE PASSCODE" maxLength={10} value={keyInput} onChange={(e) => setKeyInput(e.target.value.toUpperCase())}
+                          <input id="attendance-passcode-input" name="keyInput" type="text" placeholder="ENTER ATTENDANCE PASSCODE" maxLength={10} value={keyInput} onChange={(e) => setKeyInput(e.target.value.toUpperCase())}
                              style={{ width: '100%', padding: '18px', borderRadius: '18px', border: `2.5px solid ${THEME.primary}`, textAlign: 'center', fontSize: '20px', fontWeight: '900', letterSpacing: '2px', color: THEME.primary, background: THEME.bg, marginBottom: '18px' }}
                           />
                           <button disabled={isMarking || !keyInput} onClick={async () => {

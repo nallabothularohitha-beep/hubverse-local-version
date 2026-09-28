@@ -261,20 +261,20 @@ export const PATTERNS = {
 
 export const JNTUH_BRANCHES = {
   "01": "Civil Engineering (CE)",
-  "02": "Electrical and Electronics Engineering (EEE)",
+  "02": "Electrical & Electronics Engineering (EEE)",
   "03": "Mechanical Engineering (ME)",
-  "04": "Electronics and Communication Engineering (ECE)",
+  "04": "Electronics & Communication Engineering (ECE)",
   "05": "Computer Science Engineering (CSE)",
-  "10": "Electronics and Instrumentation Engineering (EIE)",
+  "10": "Electronics & Instrumentation Engineering (EIE)",
   "12": "Information Technology (IT)",
-  "21": "Aeronautical Engineering (AE)",
-  "42": "Computer Science and Business Systems (CSBS)",
-  "66": "Artificial Intelligence & Machine Learning (CS-AIML)",
-  "67": "Computer Science & Data Science (CS-DS)",
-  "68": "Computer Science & IoT (CS-IOT)",
-  "69": "Artificial Intelligence & Data Science (AI & DS)",
-  "70": "Computer Science & Cyber Security (CS-CyS)",
-  "71": "ECE - VLSI Design",
-  "72": "Robotics & Artificial Intelligence (R&AI)",
-  "73": "Biotechnology (Bio-Tech)"
+  "21": "Aeronautical / Aerospace Engineering",
+  "42": "Computer Science & Business Systems (CSBS)",
+  "62": "Cyber Security (CSC / CYBER)",
+  "66": "Data Science (CSD)",
+  "67": "Artificial Intelligence & Machine Learning (AIML / CSM)",
+  "68": "Data Science (CSD)",
+  "69": "Artificial Intelligence & Data Science (AIDS)",
+  "70": "Cyber Security (CSC / CYBER)",
+  "72": "Artificial Intelligence & Data Science (AIDS)",
+  "73": "Bio-Technology"
 };

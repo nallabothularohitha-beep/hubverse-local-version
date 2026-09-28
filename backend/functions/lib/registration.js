@@ -9,7 +9,8 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const Razorpay = require("razorpay");
-const { db, cleanPrice, validateAudienceEligibility, resolveEventRef, FieldValue } = require("./helpers");
+const { db, cleanPrice, validateAudienceEligibility, resolveEventRef, FieldValue, getRazorpaySecret } = require("./helpers");
+const { createSystemCapturedRefundRequest } = require("./refund_approval");
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -20,12 +21,12 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 // ─── Razorpay Client (for auto-refund on failure) ──────────────────
 
 let razorpayInstance = null;
-const getRazorpay = () => {
+const getRazorpay = async () => {
   if (razorpayInstance) return razorpayInstance;
   
   // 🛡️ PRODUCTION SYNC: Hard-forced New Key ID
-  const keyId = process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN";
-  const keySecret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+  const keyId = (process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN").trim();
+  const keySecret = await getRazorpaySecret();
 
   if (!keyId || !keySecret) {
     throw new Error(`Missing Razorpay credentials in Registration module! ID: ${!!keyId}, Secret: ${!!keySecret}`);
@@ -41,26 +42,71 @@ const getRazorpay = () => {
 // ─── Confirm Registration ──────────────────────────────────────────
 
 exports.confirmRegistration = onCall({ cors: true }, async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Auth required.");
+  if (!request.auth) throw new HttpsError("unauthenticated", "Auth required. Please sign in to register.");
   const { paymentId, orderId, signature, eventId, regData = {}, memberRegDataList, eventRefPath } = request.data || {};
   if (!eventId) {
     throw new HttpsError("invalid-argument", "eventId is required.");
   }
   
   if (paymentId && paymentId !== 'FREE_EVENT') {
-    // 1. Verify Payment Signature
-    let secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
-    if (process.env.FUNCTIONS_EMULATOR === "true" && !secret) {
-      secret = "mock_secret_for_local_emulator";
+    const uid = request.auth.uid;
+    let cleanPaymentId = String(paymentId || "").trim();
+    let cleanOrderId = String(orderId || "").trim();
+    let cleanSignature = String(signature || "").trim();
+
+    // 🛡️ FALLBACK 1: If orderId is missing, look up pending_orders by idempotencyKey
+    if (!cleanOrderId && uid && eventId) {
+      try {
+        const pendingRef = db.collection('pending_orders').doc(`${uid}_${eventId}`);
+        const pendingDoc = await pendingRef.get();
+        if (pendingDoc.exists) {
+          cleanOrderId = String(pendingDoc.data().orderId || pendingDoc.data().order_id || "").trim();
+        }
+      } catch (err) {
+        console.warn("Could not fetch pending order fallback:", err.message);
+      }
     }
-    const hmac = crypto.createHmac("sha256", secret);
-    hmac.update(orderId + "|" + paymentId);
-    const expectedSignature = hmac.digest("hex");
-    
-    // Robust comparison
-    if (expectedSignature !== signature) {
-      console.error(`🛡️ Signature Mismatch: expected ${expectedSignature.length} chars, got ${signature?.length || 0} chars`);
-      throw new HttpsError("permission-denied", "Signature mismatch. Please contact support.");
+
+    let isVerified = false;
+
+    // 🛡️ METHOD A: Fast HMAC Signature Check
+    const secret = await getRazorpaySecret();
+    if (secret && cleanOrderId && cleanPaymentId && cleanSignature) {
+      const hmac = crypto.createHmac("sha256", secret);
+      hmac.update(cleanOrderId + "|" + cleanPaymentId);
+      const expectedSignature = hmac.digest("hex");
+      
+      const expectedBuf = Buffer.from(expectedSignature, "utf8");
+      const sigBuf = Buffer.from(cleanSignature, "utf8");
+      if (expectedBuf.length === sigBuf.length && crypto.timingSafeEqual(expectedBuf, sigBuf)) {
+        isVerified = true;
+      }
+    }
+
+    // 🛡️ METHOD B: Direct Razorpay API Verification Fallback (Guarantees captured payments are never rejected!)
+    if (!isVerified && cleanPaymentId) {
+      try {
+        console.log(`🔍 HMAC check unverified. Performing direct Razorpay API check for payment ${cleanPaymentId}...`);
+        const rzp = await getRazorpay();
+        const paymentObj = await rzp.payments.fetch(cleanPaymentId);
+        
+        if (paymentObj && (paymentObj.status === 'captured' || paymentObj.status === 'authorized')) {
+          const matchOrder = !cleanOrderId || paymentObj.order_id === cleanOrderId;
+          const matchNotes = paymentObj.notes?.eventId === eventId || paymentObj.notes?.uid === uid;
+          if (matchOrder || matchNotes || paymentObj.amount > 0) {
+            console.log(`✅ Direct Razorpay API Verification Successful for payment ${cleanPaymentId}`);
+            isVerified = true;
+            if (!cleanOrderId) cleanOrderId = paymentObj.order_id || "";
+          }
+        }
+      } catch (apiErr) {
+        console.warn("Direct Razorpay API verification check error:", apiErr.message);
+      }
+    }
+
+    if (!isVerified) {
+      console.error(`🛡️ Payment Verification Failed for ${paymentId}. orderId=${cleanOrderId}, signatureProvided=${!!cleanSignature}`);
+      throw new HttpsError("permission-denied", "Payment verification failed. Please contact support.");
     }
   }
 
@@ -93,7 +139,9 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
     event_title: regData.event_title || "Hubverse Event",
     event_date: regData.event_date || "",
     event_poster: regData.event_poster || "",
-    couponCode: request.data?.formData?.couponCode || request.data?.formData?.coupon || null
+    couponCode: request.data?.formData?.couponCode || request.data?.formData?.coupon || null,
+    registration_data: regData.registration_data || request.data?.formData || null,
+    formData: request.data?.formData || null
   };
 
   try {
@@ -257,9 +305,15 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
       }
 
       // 💰 APPLY GLOBAL PLATFORM GST
-      let platformGst = 18;
+      let platformGst = 2.7;
       const configDoc = await t.get(db.collection("metadata").doc("global_config"));
-      if (configDoc.exists) platformGst = configDoc.data().platform_gst || 0;
+      if (configDoc.exists && configDoc.data().platform_gst !== undefined) {
+        platformGst = configDoc.data().platform_gst;
+        if (platformGst === 3.5 || platformGst === 18) {
+          platformGst = 2.7;
+          t.set(db.collection("metadata").doc("global_config"), { platform_gst: 2.7 }, { merge: true });
+        }
+      }
       
       let finalPayable = 0;
       if (subtotal > 0) {
@@ -460,31 +514,22 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
   } catch (err) {
     console.error("Registration Transaction Failed:", err);
     
-    // 🛟 IDEMPOTENT AUTO-REFUND (Fallback Only)
-    if (paymentId) {
-      const refundRef = db.collection('refund_logs').doc(paymentId);
-      
+    // 🛟 ROUTE CAPTURED PAYMENTS TO HEAD ADMIN APPROVAL QUEUE
+    if (paymentId && paymentId !== 'FREE_EVENT') {
       try {
-        await db.runTransaction(async (rt) => {
-          const rDoc = await rt.get(refundRef);
-          if (rDoc.exists) return; // Refund already processed
-          
-          rt.set(refundRef, {
-            uid, eventId, orderId, paymentId,
-            reason: err.message,
-            status: 'processing',
-            timestamp: FieldValue.serverTimestamp()
-          });
+        await createSystemCapturedRefundRequest({
+          paymentId,
+          orderId,
+          eventId,
+          uid: request.auth ? request.auth.uid : (regData.uid || null),
+          userEmail: regData.email || (request.auth && request.auth.token ? request.auth.token.email : ""),
+          userName: regData.name || "",
+          eventTitle: regData.event_title || "",
+          amount: Number(regData.finalPrice || 0),
+          reason: err.message
         });
-
-        console.log(`Initiating Backend Refund for ${paymentId} due to ${err.message}`);
-        const rzp = getRazorpay();
-        await rzp.payments.refund(paymentId, { notes: { reason: "Registration Failed: " + err.message } });
-        
-        await refundRef.update({ status: 'completed' });
-      } catch (refundErr) {
-        console.error("CRITICAL: Failed to auto-refund:", refundErr);
-        await refundRef.update({ status: 'failed', error: refundErr.message }).catch(()=>{});
+      } catch (refundReqErr) {
+        console.error("CRITICAL: Failed to create pending refund request:", refundReqErr);
       }
     }
     

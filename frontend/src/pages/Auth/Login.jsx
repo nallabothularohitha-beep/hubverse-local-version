@@ -8,6 +8,7 @@ import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChan
 import { doc, updateDoc, serverTimestamp, getDoc, setDoc } from "firebase/firestore";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
+import AuditService from "../../services/AuditService";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 
 import { motion, AnimatePresence } from "framer-motion";
@@ -186,6 +187,9 @@ const Login = () => {
         created_at: serverTimestamp()
       };
       await setDoc(userRef, profileData);
+
+      // 📜 AUDIT ENTRY: Record new user creation on first Google login
+      AuditService.logUserRegistration({ uid: user.uid, email: user.email, displayName: profileData.name, role: "USER" }, "Google Auth").catch(() => {});
     }
 
     const finalRole = profileData.role || "USER";
@@ -477,6 +481,8 @@ const Login = () => {
                   <motion.div className="input-group" variants={itemVariants}>
                     <div className="floating-group">
                       <input
+                        id="login-email"
+                        name="email"
                         type="email"
                         required
                         placeholder=" "
@@ -489,7 +495,7 @@ const Login = () => {
                           ${touched.email && !errors.email ? "success" : ""}
                         `.trim()}
                       />
-                      <label>Email Address</label>
+                      <label htmlFor="login-email">Email Address</label>
                     </div>
                     {touched.email && errors.email && (
                       <span className="error-text">{errors.email}</span>
@@ -500,6 +506,8 @@ const Login = () => {
                   <motion.div className="input-group" variants={itemVariants}>
                     <div className="floating-group password-group">
                       <input
+                        id="login-password"
+                        name="password"
                         type={showPassword ? "text" : "password"}
                         required
                         placeholder=" "
@@ -512,7 +520,7 @@ const Login = () => {
                           ${touched.password && !errors.password ? "success" : ""}
                         `.trim()}
                       />
-                      <label>Password</label>
+                      <label htmlFor="login-password">Password</label>
                       <span className="eye-icon" onClick={togglePassword} aria-label="Toggle password visibility">
                         {showPassword ? (
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -535,8 +543,10 @@ const Login = () => {
 
                   {/* Remember / Forgot */}
                   <motion.div className="auth-actions" variants={itemVariants}>
-                    <label className="remember-me">
+                    <label className="remember-me" htmlFor="login-remember">
                       <input
+                        id="login-remember"
+                        name="remember"
                         type="checkbox"
                         checked={remember}
                         onChange={(e) => setRemember(e.target.checked)}
@@ -656,6 +666,8 @@ const Login = () => {
                   <div className="input-group" style={{ marginBottom: '20px' }}>
                     <div className="floating-group">
                       <input
+                        id="login-otp"
+                        name="otp"
                         type="text"
                         required
                         placeholder=" "
@@ -667,7 +679,7 @@ const Login = () => {
                         style={{ letterSpacing: '12px', fontSize: '24px', textAlign: 'center', fontWeight: 'bold' }}
                         autoFocus
                       />
-                      <label style={{ textAlign: 'center', width: '100%', left: 0 }}>Enter 6-Digit Code</label>
+                      <label htmlFor="login-otp" style={{ textAlign: 'center', width: '100%', left: 0 }}>Enter 6-Digit Code</label>
                     </div>
                   </div>
 

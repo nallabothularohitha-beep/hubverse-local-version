@@ -12,6 +12,7 @@ import { auth, googleProvider, db } from "../../config/firebase";
 import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "firebase/auth";
 import AuthService from "../../services/AuthService";
 import MigrationService from "../../services/MigrationService";
+import AuditService from "../../services/AuditService";
 import { doc, setDoc, serverTimestamp, getDoc } from "firebase/firestore";
 
 import background from "../../assets/registeration-1.jpg";
@@ -282,6 +283,9 @@ const Register = () => {
         created_at: serverTimestamp()
       };
       await setDoc(userRef, profileData);
+
+      // 📜 AUDIT ENTRY: Log new user registration
+      AuditService.logUserRegistration({ uid: user.uid, email: user.email, displayName: profileData.name, role: "USER" }, "Google Auth").catch(() => {});
     }
 
     const finalRole = profileData.role || "USER";

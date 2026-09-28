@@ -327,6 +327,8 @@ function Hub() {
             {openMenu === 'search' && (
               <div className="ah-nav-search-box">
                 <input
+                  id="hub-nav-search"
+                  name="navSearch"
                   autoFocus
                   value={navSearch}
                   onChange={e => setNavSearch(e.target.value)}
@@ -417,8 +419,10 @@ function Hub() {
             </div>
 
             <div className="hub-tool-body">
-              <label className="hub-field-label">PASTE LONG URL</label>
+              <label className="hub-field-label" htmlFor="hub-url-input">PASTE LONG URL</label>
               <input
+                id="hub-url-input"
+                name="longUrl"
                 className="hub-text-input"
                 type="text"
                 placeholder="https://example.com/very-long-url..."

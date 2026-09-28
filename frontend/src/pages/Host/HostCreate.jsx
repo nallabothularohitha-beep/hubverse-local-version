@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSmartBack } from '../../utils/navigation';
 import { db, auth } from '../../config/firebase';
@@ -531,6 +532,7 @@ const HostCreate = () => {
     const [hostEvents, setHostEvents] = useState([]);
     const [availableFests, setAvailableFests] = useState([]);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+    const [isFestDoc, setIsFestDoc] = useState(false);
 
     useEffect(() => {
         let unsubscribeAuth;
@@ -590,6 +592,7 @@ const HostCreate = () => {
                         docSnap = await getDoc(doc(db, "fests", eventId));
                         isFest = docSnap.exists();
                     }
+                    setIsFestDoc(isFest);
 
                     if (docSnap.exists()) {
                         const data = docSnap.data();
@@ -1016,8 +1019,13 @@ const HostCreate = () => {
             setLoading(true);
             try {
                 const title = formData.title;
-                await deleteDoc(doc(db, "events", eventId));
-                await createAuditLog("EVENT_DELETED", `Host deleted event: ${title} (${eventId})`);
+                const collectionName = isFestDoc || formData.type === 'fest' ? 'fests' : 'events';
+                await deleteDoc(doc(db, collectionName, eventId));
+                try {
+                    await createAuditLog("EVENT_DELETED", `Host deleted ${collectionName === 'fests' ? 'fest' : 'event'}: ${title} (${eventId})`);
+                } catch (auditErr) {
+                    console.warn("Audit log creation failed, continuing:", auditErr);
+                }
                 handleBack();
             } catch (error) {
                 console.error("Deletion Failure:", error);
@@ -1488,15 +1496,17 @@ const HostCreate = () => {
                 finalPayload.enableDirectRegistration = true;
             }
 
+            let selectedFestObj = null;
+            let isSubEventPending = false;
             // If Admin selected a parent Fest
             if (!isFestEvent && formData.parentEventId) {
-                const selectedFest = availableFests.find(f => f.id === formData.parentEventId);
+                selectedFestObj = availableFests.find(f => f.id === formData.parentEventId);
                 // If it's an admin fest, no approval needed. If institution, follow the flag.
-                const isPending = selectedFest?.type === 'admin' ? false : selectedFest?.requiresApprovalForSubEvents === true;
+                isSubEventPending = selectedFestObj?.type === 'admin' ? false : selectedFestObj?.requiresApprovalForSubEvents === true;
                 
                 finalPayload.parentEventId = formData.parentEventId;
                 finalPayload.is_sub_event = true;
-                finalPayload.status = isPending ? 'pending_approval' : 'approved';
+                finalPayload.status = isSubEventPending ? 'pending_approval' : 'approved';
                 finalPayload.createdBy = auth.currentUser.uid;
             } else if (!isFestEvent) {
                 finalPayload.parentEventId = null;
@@ -1522,6 +1532,15 @@ const HostCreate = () => {
                 });
                 parentId = newDoc.id;
                 await createAuditLog("EVENT_CREATED", `Host launched new event: ${formData.title} (${newDoc.id})`);
+                if (isSubEventPending && selectedFestObj?.hostUid) {
+                    NotificationService.sendFestHostSubEventApprovalRequestNotification(
+                        selectedFestObj.hostUid,
+                        auth.currentUser?.displayName || auth.currentUser?.email || 'A host',
+                        formData.title,
+                        selectedFestObj.title || selectedFestObj.name || 'Fest',
+                        parentId
+                    ).catch(() => {});
+                }
             }
 
             const newSubEventIds = formData.subEventIds || [];
@@ -1585,82 +1604,85 @@ const HostCreate = () => {
 
     return (
         <div className="host-create-page">
-            <AnimatePresence>
-                {toast && (
-                    <motion.div
-                        className="hc-toast-overlay"
-                        onClick={(e) => { if (e.target === e.currentTarget && !toast.showCancel) closeToast(); }}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                    >
+            {createPortal(
+                <AnimatePresence>
+                    {toast && (
                         <motion.div
-                            className="hc-toast-box"
-                            initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                            transition={{ type: 'spring', stiffness: 340, damping: 26 }}
+                            className="hc-toast-overlay"
+                            onClick={(e) => { if (e.target === e.currentTarget && !toast.showCancel) closeToast(); }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
                         >
-                            <div className={`hc-toast-icon ${toast.type}`}>
-                                {toast.type === 'success' && (
-                                    <>
-                                        {[0, 1, 2].map(i => (
-                                            <motion.span
-                                                key={i}
-                                                className="hc-toast-burst-ring"
-                                                initial={{ opacity: 0.5, scale: 0.6 }}
-                                                animate={{ opacity: 0, scale: 2.4 }}
-                                                transition={{ duration: 0.9, delay: 0.1 + i * 0.12, ease: 'easeOut' }}
-                                            />
-                                        ))}
-                                        <motion.svg
-                                            width="30" height="30" viewBox="0 0 24 24" fill="none"
-                                            initial={{ scale: 0, rotate: -20 }}
-                                            animate={{ scale: 1, rotate: 0 }}
-                                            transition={{ type: 'spring', stiffness: 380, damping: 18, delay: 0.08 }}
-                                        >
-                                            <motion.path
-                                                d="M20 6L9 17L4 12"
-                                                stroke="#8B5A2B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                                                initial={{ pathLength: 0 }}
-                                                animate={{ pathLength: 1 }}
-                                                transition={{ duration: 0.4, delay: 0.22, ease: 'easeOut' }}
-                                            />
-                                        </motion.svg>
-                                    </>
-                                )}
-                                {toast.type === 'error' && (
-                                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#E05252" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <circle cx="12" cy="12" r="10" />
-                                        <line x1="12" y1="8" x2="12" y2="12" />
-                                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                                    </svg>
-                                )}
-                                {toast.type === 'info' && (
-                                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <circle cx="12" cy="12" r="10" />
-                                        <line x1="12" y1="16" x2="12" y2="12" />
-                                        <line x1="12" y1="8" x2="12.01" y2="8" />
-                                    </svg>
-                                )}
-                            </div>
-                            <h3 className="hc-toast-title">{toast.title}</h3>
-                            <p className="hc-toast-message">{toast.message}</p>
-                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-                                {toast.showCancel && (
-                                    <button className="hc-toast-btn" style={{ background: '#F4EBE0', color: 'var(--host-text-main)', boxShadow: 'none' }} onClick={closeToast}>
-                                        Cancel
+                            <motion.div
+                                className="hc-toast-box"
+                                initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                                animate={{ opacity: 1, scale: 1, y: 0 }}
+                                exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                                transition={{ type: 'spring', stiffness: 340, damping: 26 }}
+                            >
+                                <div className={`hc-toast-icon ${toast.type}`}>
+                                    {toast.type === 'success' && (
+                                        <>
+                                            {[0, 1, 2].map(i => (
+                                                <motion.span
+                                                    key={i}
+                                                    className="hc-toast-burst-ring"
+                                                    initial={{ opacity: 0.5, scale: 0.6 }}
+                                                    animate={{ opacity: 0, scale: 2.4 }}
+                                                    transition={{ duration: 0.9, delay: 0.1 + i * 0.12, ease: 'easeOut' }}
+                                                />
+                                            ))}
+                                            <motion.svg
+                                                width="30" height="30" viewBox="0 0 24 24" fill="none"
+                                                initial={{ scale: 0, rotate: -20 }}
+                                                animate={{ scale: 1, rotate: 0 }}
+                                                transition={{ type: 'spring', stiffness: 380, damping: 18, delay: 0.08 }}
+                                            >
+                                                <motion.path
+                                                    d="M20 6L9 17L4 12"
+                                                    stroke="#8B5A2B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+                                                    initial={{ pathLength: 0 }}
+                                                    animate={{ pathLength: 1 }}
+                                                    transition={{ duration: 0.4, delay: 0.22, ease: 'easeOut' }}
+                                                />
+                                            </motion.svg>
+                                        </>
+                                    )}
+                                    {toast.type === 'error' && (
+                                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#E05252" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <line x1="12" y1="8" x2="12" y2="12" />
+                                            <line x1="12" y1="16" x2="12.01" y2="16" />
+                                        </svg>
+                                    )}
+                                    {toast.type === 'info' && (
+                                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <line x1="12" y1="16" x2="12" y2="12" />
+                                            <line x1="12" y1="8" x2="12.01" y2="8" />
+                                        </svg>
+                                    )}
+                                </div>
+                                <h3 className="hc-toast-title">{toast.title}</h3>
+                                <p className="hc-toast-message">{toast.message}</p>
+                                <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                                    {toast.showCancel && (
+                                        <button className="hc-toast-btn" style={{ background: '#F4EBE0', color: 'var(--host-text-main)', boxShadow: 'none' }} onClick={closeToast}>
+                                            Cancel
+                                        </button>
+                                    )}
+                                    <button className="hc-toast-btn" style={toast.showCancel ? { background: '#E05252', boxShadow: '0 8px 20px rgba(224,82,82,0.3)' } : {}} onClick={confirmToast}>
+                                        {toast.showCancel ? 'Delete' : 'OK'}
                                     </button>
-                                )}
-                                <button className="hc-toast-btn" style={toast.showCancel ? { background: '#E05252', boxShadow: '0 8px 20px rgba(224,82,82,0.3)' } : {}} onClick={confirmToast}>
-                                    {toast.showCancel ? 'Delete' : 'OK'}
-                                </button>
-                            </div>
+                                </div>
+                            </motion.div>
                         </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                    )}
+                </AnimatePresence>,
+                document.body
+            )}
             <div className="hc-content-wrap">
             <div className="hc-breadcrumb" onClick={() => handleBack()}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6" /></svg>
@@ -2781,7 +2803,7 @@ const HostCreate = () => {
                                 </div>
                             </div>
 
-                            {questionModal && (
+                            {questionModal && createPortal(
                                 <div className="hc-modal-overlay" onClick={closeQuestionModal}>
                                     <div className="hc-modal-container" onClick={(e) => e.stopPropagation()}>
                                         <button className="hc-modal-close" onClick={closeQuestionModal}>×</button>
@@ -2818,7 +2840,8 @@ const HostCreate = () => {
                                             <button className="hc-modal-add" onClick={confirmAddQuestion} disabled={!modalQText.trim()}>Add Question</button>
                                         </div>
                                     </div>
-                                </div>
+                                </div>,
+                                document.body
                             )}
 
                             {(formData.customQuestions?.length > 0 || formData.feedbackQuestions?.length > 0) && (

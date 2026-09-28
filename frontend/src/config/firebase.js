@@ -25,6 +25,9 @@ const app = initializeApp(firebaseConfig);
 // Initialize Services
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: "select_account"
+});
 
 // Initialize Firestore with Force Long Polling for maximum network stability
 export const db = initializeFirestore(app, {
@@ -34,15 +37,16 @@ export const db = initializeFirestore(app, {
 export const functions = getFunctions(app);
 export const storage = getStorage(app);
 
-// EMULATOR SYNC: (Enabled for local development environments, disabled in tests)
+// EMULATOR SYNC: (Enabled only for local development environments, never in production)
 const isLocalEnv =
   import.meta.env.MODE !== 'test' &&
   (
-    window.location.hostname === "localhost" ||
-    window.location.hostname === "127.0.0.1" ||
-    window.location.hostname === "dev.hubverse.in" ||
-    window.location.hostname.endsWith(".local") ||
-    import.meta.env.DEV
+    (import.meta.env.DEV && (
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1" ||
+      window.location.hostname.endsWith(".local")
+    )) ||
+    import.meta.env.VITE_USE_EMULATORS === "true"
   );
 
 if (isLocalEnv) {

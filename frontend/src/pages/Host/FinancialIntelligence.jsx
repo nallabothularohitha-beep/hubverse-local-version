@@ -53,17 +53,34 @@ const FinancialIntelligence = () => {
   useEffect(() => {
     if (!eventId) return;
     const unsubEvent = onSnapshot(doc(db, 'events', eventId), async (snap) => {
+      let ev = null;
       if (snap.exists()) {
-        setEvent({ id: snap.id, ...snap.data() });
+        ev = { id: snap.id, ...snap.data() };
       } else {
         const festSnap = await getDoc(doc(db, 'fests', eventId));
         if (festSnap.exists()) {
-          setEvent({ id: festSnap.id, ...festSnap.data() });
+          ev = { id: festSnap.id, ...festSnap.data() };
         }
+      }
+      if (ev) {
+        const user = auth.currentUser;
+        const localUser = JSON.parse(localStorage.getItem('user') || "{}");
+        const role = (localUser.role || '').toLowerCase();
+        const isHead = role === 'headadmin' || role === 'master';
+        const isSuper = role === 'superadmin' && ev.college && localUser.institute === ev.college;
+        const isOwner = ev.hostUid === user?.uid || ev.hostId === user?.uid || (Array.isArray(ev.admins) && ev.admins.includes(user?.uid));
+        
+        if (!isHead && !isSuper && !isOwner) {
+          console.error("Unauthorized financial access attempt for event:", eventId);
+          alert("Access Denied: You do not have permission to view financial details for this event.");
+          navigate('/admin');
+          return;
+        }
+        setEvent(ev);
       }
     }, (err) => console.error("Error fetching event:", err));
     return () => unsubEvent();
-  }, [eventId]);
+  }, [eventId, navigate]);
 
   /* ── Budget doc listener ── */
   useEffect(() => {

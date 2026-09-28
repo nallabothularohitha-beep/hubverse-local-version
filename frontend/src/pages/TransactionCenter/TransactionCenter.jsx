@@ -249,13 +249,25 @@ export default function TransactionCenter({ embedded = false }) {
         console.warn("Event ledger fetch error:", err);
       }
 
+      const isHead = userData?.role === 'headadmin' || userData?.role === 'master';
       const userCollege = userData?.institute || userData?.college || userData?.institute_name || userData?.university || "";
-      if (userData?.role === 'superadmin' && userCollege) {
-        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
-        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
-      } else if (userData?.role === 'admin' || userData?.role === 'host') {
-        regDocs = regDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);
-        ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.hostUid === currentUser?.uid);
+      
+      if (!isHead) {
+        if (userData?.role === 'superadmin' && userCollege) {
+          regDocs = regDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
+          ledgerDocs = ledgerDocs.filter(d => eventsMap[d.eventId]?.college === userCollege);
+        } else {
+          // Regular Admin / Host: strictly scope to events owned or co-administered in admins array
+          const isMyEvent = (eventId) => {
+            const ev = eventsMap[eventId];
+            if (!ev) return false;
+            if (ev.hostUid === currentUser?.uid) return true;
+            if (Array.isArray(ev.admins) && ev.admins.includes(currentUser?.uid)) return true;
+            return false;
+          };
+          regDocs = regDocs.filter(d => isMyEvent(d.eventId));
+          ledgerDocs = ledgerDocs.filter(d => isMyEvent(d.eventId));
+        }
       }
 
       const raw = [...regDocs, ...ledgerDocs];

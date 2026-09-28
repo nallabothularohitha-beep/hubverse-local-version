@@ -22,6 +22,7 @@ import {
 } from "firebase/functions";
 import DataCipher from "../utils/DataCipher";
 import NotificationService from "./NotificationService";
+import AuditService from "./AuditService";
 
 
 class AuthService {
@@ -53,6 +54,9 @@ class AuthService {
         last_platform: "Web",
         auth_method: "password"
       });
+
+      // 📜 AUDIT ENTRY: Record new user creation
+      AuditService.logUserRegistration({ uid: user.uid, email, displayName: name, role: "USER" }, "Email / Password").catch(() => {});
 
       // 4. Send Welcome Notification (Targeted Announcement)
       await NotificationService.sendWelcomeNotification(user.uid, name);
@@ -86,6 +90,9 @@ class AuthService {
           lastLogin: serverTimestamp(),
           last_platform: "Web"
         });
+
+        // 📜 AUDIT ENTRY: Record new user creation
+        AuditService.logUserRegistration({ uid: user.uid, email: user.email, displayName: user.displayName || email.split('@')[0], role: "USER" }, "Email Login (Auto-provisioned)").catch(() => {});
 
         // 🎁 Welcome first-time login (if profile was missing)
         await NotificationService.sendWelcomeNotification(user.uid, user.displayName || email.split('@')[0]);

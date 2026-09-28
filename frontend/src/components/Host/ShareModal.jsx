@@ -10,9 +10,9 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
     if (!isOpen || !event) return null;
 
     const eventId = event.id;
-    const eventTitle = event.title || 'Event';
-    const regUrl = `https://hubverse.in/event/register?event=${eventId}&v=17.5`;
-    const fbUrl = `https://hubverse.in/feedback/${eventId}/day1`;
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hubverse.in';
+    const regUrl = `${origin}/event/register?event=${eventId}&v=17.5`;
+    const fbUrl = `${origin}/feedback/${eventId}/day1`;
 
     const handleCopy = (urlToCopy) => {
         navigator.clipboard.writeText(urlToCopy || regUrl);
@@ -56,6 +56,8 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
                     <p className="qr-modal-description">Copy the link below to share with attendees.</p>
                     <div className="qr-link-container" style={{ marginBottom: '10px' }}>
                         <input 
+                            id="share-link-input"
+                            name="regUrl"
                             type="text" 
                             readOnly 
                             value={regUrl} 
@@ -107,6 +109,8 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
                     <p className="qr-modal-description">Scan this QR code or use the link below to submit feedback.</p>
                     <div className="qr-link-container">
                         <input 
+                            id="share-feedback-input"
+                            name="fbUrl"
                             type="text" 
                             readOnly 
                             value={fbUrl} 
@@ -153,7 +157,7 @@ const ShareModal = ({ isOpen, onClose, event, mode = 'qr' }) => {
                         {subEventsList.map((item, idx) => {
                             const subTitle = typeof item === 'object' && item.title ? item.title : `Sub-Event ${idx + 1}`;
                             const subId = typeof item === 'object' && item.id ? item.id : (typeof item === 'string' ? item : null);
-                            const subRegUrl = subId ? `https://hubverse.in/event/register?event=${subId}&v=17.5` : regUrl;
+                            const subRegUrl = subId ? `${origin}/event/register?event=${subId}&v=17.5` : regUrl;
                             return (
                                 <div key={subId || idx} className="sub-event-card-prestige">
                                     <span className="sub-event-title-prestige">{subTitle}</span>

@@ -36,6 +36,8 @@ const NetworkingFilterBar = ({ activeFilter, setActiveFilter, searchQuery, setSe
           />
         </svg>
         <input 
+          id="networking-search-input"
+          name="searchQuery"
           type="text" 
           className="networking-search-input" 
           placeholder="Search by name,major,or skill..."

@@ -438,14 +438,31 @@ const HostManage = () => {
         if (!reason || reason.trim().length < 5) { alert("Please provide a valid reason for deletion."); return; }
         try {
             const event = events.find(e => e.id === eventId);
-            await deleteDoc(doc(db, event?.type === 'fest' ? 'fests' : 'events', eventId));
-            await addDoc(collection(db, "audit_logs"), {
-                action: "EVENT_DELETED",
-                details: `Host deleted event: ${title} (${eventId}). Reason: ${reason}`,
-                college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
-                performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
-                timestamp: serverTimestamp()
-            });
+            const collectionName = (event?.type === 'fest' || event?.isFest) ? 'fests' : 'events';
+            await deleteDoc(doc(db, collectionName, eventId));
+
+            // Clean up registrations
+            getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId))).then(snap => {
+                snap.docs.forEach(rDoc => {
+                    const rData = rDoc.data();
+                    deleteDoc(doc(db, "registrations", rDoc.id)).catch(() => {});
+                    if (rData && rData.uid) {
+                        deleteDoc(doc(db, "users", rData.uid, "registrations", rDoc.id)).catch(() => {});
+                    }
+                });
+            }).catch(() => {});
+
+            try {
+                await addDoc(collection(db, "audit_logs"), {
+                    action: "EVENT_DELETED",
+                    details: `Host deleted event: ${title} (${eventId}). Reason: ${reason}`,
+                    college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
+                    performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
+                    timestamp: serverTimestamp()
+                });
+            } catch (aErr) {
+                console.warn("Audit log creation failed:", aErr);
+            }
             setDeleteModal({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
             localStorage.removeItem("home_data_cache_v8");
             localStorage.removeItem("home_data_cache_time_v8");
@@ -453,7 +470,7 @@ const HostManage = () => {
                 const CacheStore = (await import("../../utils/CacheStore")).default;
                 await CacheStore.remove("browse_events_v12");
             } catch (_) {}
-        } catch (err) { console.error(err); alert("Failed to delete event."); }
+        } catch (err) { console.error(err); alert("Failed to delete event: " + (err.message || err)); }
     };
 
     // ── RENDER ──

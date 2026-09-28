@@ -14,7 +14,8 @@ const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
 const Razorpay = require("razorpay");
-const { db, cleanPrice, FieldValue } = require("./helpers");
+const { db, cleanPrice, FieldValue, getRazorpaySecret } = require("./helpers");
+const { createSystemCapturedRefundRequest } = require("./refund_approval");
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -25,16 +26,12 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 // ─── Razorpay Client (Lazy Singleton) ──────────────────────────────
 
 let razorpayInstance = null;
-const getRazorpay = () => {
+const getRazorpay = async () => {
   if (razorpayInstance) return razorpayInstance;
   
   // 🛡️ PRODUCTION SYNC: Hard-forced New Key ID
-  const keyId = process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN";
-  let keySecret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
-
-  if (process.env.FUNCTIONS_EMULATOR === "true" && !keySecret) {
-    keySecret = "mock_secret_for_local_emulator";
-  }
+  const keyId = (process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN").trim();
+  let keySecret = await getRazorpaySecret();
   
   if (!keyId || !keySecret) {
     throw new Error(`Missing Razorpay credentials! ID: ${!!keyId}, Secret: ${!!keySecret}`);
@@ -181,10 +178,14 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
     }
 
     // 💰 APPLY GLOBAL PLATFORM GST
-    let platformGst = 18; // fallback default
+    let platformGst = 2.7; // default fallback
     const configSnap = await db.collection("metadata").doc("global_config").get();
-    if (configSnap.exists) {
-      platformGst = configSnap.data().platform_gst || 0;
+    if (configSnap.exists && configSnap.data().platform_gst !== undefined) {
+      platformGst = configSnap.data().platform_gst;
+      if (platformGst === 3.5 || platformGst === 18) {
+        platformGst = 2.7;
+        db.collection("metadata").doc("global_config").set({ platform_gst: 2.7 }, { merge: true }).catch(() => {});
+      }
     }
     
     const gstAmount = total * (platformGst / 100);
@@ -239,7 +240,7 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
     // Purge expired locks in the background (non-blocking cleanup)
     purgeExpiredLocks(eventRef).catch(() => {});
 
-    const rzp = getRazorpay();
+    const rzp = await getRazorpay();
     const order = await rzp.orders.create({
       amount: orderAmount,
       currency: currency || "INR",
@@ -283,11 +284,23 @@ exports.verifyRazorpayPayment = onCall({ cors: true }, async (request) => {
   if (!order_id || !payment_id || !signature) {
     throw new HttpsError("invalid-argument", "Missing payment verification parameters.");
   }
-  const secret = (process.env.HUB_RZP_KEY_SECRET || "").trim();
+  const secret = await getRazorpaySecret();
+  if (!secret) {
+    throw new HttpsError("failed-precondition", "Server payment credentials not configured.");
+  }
+  const cleanOrderId = String(order_id).trim();
+  const cleanPaymentId = String(payment_id).trim();
+  const cleanSignature = String(signature).trim();
+
   const hmac = crypto.createHmac("sha256", secret);
-  hmac.update(order_id + "|" + payment_id);
+  hmac.update(cleanOrderId + "|" + cleanPaymentId);
   const expectedSignature = hmac.digest("hex");
-  if (expectedSignature !== signature) {
+
+  const expectedBuf = Buffer.from(expectedSignature, "utf8");
+  const sigBuf = Buffer.from(cleanSignature, "utf8");
+  const isMatch = expectedBuf.length === sigBuf.length && crypto.timingSafeEqual(expectedBuf, sigBuf);
+
+  if (!isMatch) {
     throw new HttpsError("permission-denied", "Verification failed.");
   }
   return { success: true };
@@ -296,23 +309,19 @@ exports.verifyRazorpayPayment = onCall({ cors: true }, async (request) => {
 // ─── Payment Recovery Core Logic ─────────────────────────────────────
 
 const handleCapacityFullRefund = async (payment, uid, eventId) => {
-  const refundRef = db.collection('refund_logs').doc(payment.id);
   try {
-    await db.runTransaction(async (rt) => {
-      const rDoc = await rt.get(refundRef);
-      if (rDoc.exists) return;
-      rt.set(refundRef, {
-        uid, eventId, paymentId: payment.id, orderId: payment.order_id,
-        reason: "Fallback: Capacity Full", status: 'processing',
-        timestamp: FieldValue.serverTimestamp()
-      });
+    await createSystemCapturedRefundRequest({
+      paymentId: payment.id,
+      orderId: payment.order_id,
+      eventId: eventId || payment.notes?.eventId || null,
+      uid: uid || payment.notes?.uid || null,
+      userEmail: payment.notes?.email || "",
+      userName: payment.notes?.name || "",
+      amount: payment.amount ? payment.amount / 100 : 0,
+      reason: "Capacity Full"
     });
-    const rzp = getRazorpay();
-    await rzp.payments.refund(payment.id, { notes: { reason: "Fallback: Capacity Full" } });
-    await refundRef.update({ status: 'completed' });
   } catch (refErr) {
-    console.error("Refund Failed:", refErr);
-    await refundRef.update({ status: 'failed', error: refErr.message }).catch(()=>{});
+    console.error("Refund Request Creation Failed:", refErr);
   }
 };
 
@@ -466,7 +475,7 @@ exports.razorpayWebhook = onRequest(async (req, res) => {
 
 exports.syncMissedPayments = onSchedule("every 10 minutes", async (event) => {
   console.log("Starting scheduled payment reconciliation...");
-  const rzp = getRazorpay();
+  const rzp = await getRazorpay();
   
   // Look back 4 hours to catch any missed webhooks or delayed sessions
   const lookbackSeconds = 4 * 60 * 60; 
@@ -517,7 +526,7 @@ exports.verifyPayment = onCall({ cors: true }, async (request) => {
   }
 
   try {
-    const rzp = getRazorpay();
+    const rzp = await getRazorpay();
     let payment = null;
 
     if (payment_id) {

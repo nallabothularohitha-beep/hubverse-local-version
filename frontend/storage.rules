@@ -24,7 +24,7 @@ service firebase.storage {
 
     function isHeadAdmin() {
       return isSignedIn() && (
-        request.auth.token.email == 'mrpk@ieee.org' ||
+        request.auth.token.email in ['mrpk@ieee.org', 'nallabothularohitha@gmail.com'] ||
         firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(headadmin|master)')
       );
     }
@@ -38,7 +38,8 @@ service firebase.storage {
     function isAdmin() {
       return isSignedIn() && (
         isHeadAdmin() ||
-        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(admin|host)')
+        request.auth.token.email in ['rohithahubverse@gmail.com', '24071a05t2@vnrvjiet.in'] ||
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role.matches('(?i)(admin|host|superadmin)')
       );
     }
 
@@ -89,6 +90,13 @@ service firebase.storage {
     match /event_receipts/{allPaths=**} {
       allow read: if true;
       allow write: if isSignedIn() && isSmallFile(25);
+      allow delete: if isSignedIn();
+    }
+    
+    // --- SCHEDULES (Event Schedule PDFs) ---
+    match /schedules/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && isSmallFile(10);
       allow delete: if isSignedIn();
     }
   }

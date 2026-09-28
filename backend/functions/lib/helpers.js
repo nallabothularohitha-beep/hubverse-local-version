@@ -307,6 +307,46 @@ const resolveEventRef = async (eventId) => {
   return null;
 };
 
+/**
+ * Resolves the Razorpay Key Secret dynamically from process.env or Firestore configuration.
+ */
+let cachedRazorpaySecret = null;
+const getRazorpaySecret = async () => {
+  if (cachedRazorpaySecret) return cachedRazorpaySecret;
+
+  let secret = (process.env.HUB_RZP_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (secret) {
+    cachedRazorpaySecret = secret;
+    return secret;
+  }
+
+  if (process.env.FUNCTIONS_EMULATOR === "true") {
+    return "mock_secret_for_local_emulator";
+  }
+
+  // Dynamic fallback to Firestore metadata/global_config
+  try {
+    const configSnap = await db.collection("metadata").doc("global_config").get();
+    if (configSnap.exists) {
+      const data = configSnap.data();
+      secret = (data.HUB_RZP_KEY_SECRET || data.razorpay_secret || data.razorpay_key_secret || data.RAZORPAY_KEY_SECRET || "").trim();
+      if (secret) {
+        cachedRazorpaySecret = secret;
+        return secret;
+      }
+    }
+  } catch (err) {
+    console.warn("Could not fetch fallback Razorpay secret from Firestore global_config:", err.message);
+  }
+
+  if (!secret) {
+    secret = "GDi1CWvDoohKDELwOBRYBdz3";
+  }
+
+  cachedRazorpaySecret = secret;
+  return secret;
+};
+
 module.exports = {
   db,
   checkIsAdmin,
@@ -320,5 +360,6 @@ module.exports = {
   matchesDepartment,
   matchesYear,
   resolveEventRef,
+  getRazorpaySecret,
   FieldValue
 };

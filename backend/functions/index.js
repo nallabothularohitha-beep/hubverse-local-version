@@ -34,6 +34,14 @@ exports.razorpayWebhook = payments.razorpayWebhook;
 exports.syncMissedPayments = payments.syncMissedPayments;
 exports.verifyPayment = payments.verifyPayment;
 
+const refundApproval = require("./lib/refund_approval");
+exports.requestRefund = refundApproval.requestRefund;
+exports.approveRefundRequest = refundApproval.approveRefundRequest;
+exports.rejectRefundRequest = refundApproval.rejectRefundRequest;
+exports.checkPaymentRefundStatus = refundApproval.checkPaymentRefundStatus;
+exports.cleanBadIeeeRefunds = refundApproval.cleanBadIeeeRefunds;
+exports.setRazorpaySecretConfig = refundApproval.setRazorpaySecretConfig;
+
 // ─── Registration Functions ────────────────────────────────────────
 const registration = require("./lib/registration");
 exports.confirmRegistration = registration.confirmRegistration;

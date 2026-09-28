@@ -214,20 +214,9 @@ const Navbar = () => {
               to={getRoleProfileRoute(userRole)}
               state={{ from: location.pathname }}
               className="icon-button"
+              aria-label="Profile"
             >
-              {profileAvatar ? (
-                <motion.img
-                  layoutId="profile-avatar"
-                  src={profileAvatar}
-                  alt="Profile"
-                  width="30"
-                  height="30"
-                  transition={{ type: "spring", stiffness: 120, damping: 20 }}
-                  style={{ borderRadius: "50%", objectFit: "cover" }}
-                />
-              ) : (
-                <img src={profileIcon} alt="" width="22" height="22" />
-              )}
+              <img src={profileIcon} alt="Profile" width="30" height="30" />
             </Link>
           </div>
         </div>

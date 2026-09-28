@@ -1,9 +1,35 @@
 import { db, auth, functions } from "../config/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
+import { COLLEGES } from "../data/colleges";
 
 const CACHE_KEY_PREFIX = "inst_config_v5_"; // Optimized for Academic Shift v5
 const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 Hours
+
+const CANONICAL_BRANCHES = [
+  "Computer Science Engineering (CSE)",
+  "Information Technology (IT)",
+  "Electronics & Communication Engineering (ECE)",
+  "Electrical & Electronics Engineering (EEE)",
+  "Mechanical Engineering (ME)",
+  "Civil Engineering (CE)",
+  "Artificial Intelligence & Machine Learning (AIML / CSM)",
+  "Artificial Intelligence & Data Science (AIDS)",
+  "Data Science (CSD)",
+  "Computer Science & Business Systems (CSBS)",
+  "Information Security (CSG)",
+  "Cyber Security (CSC / CYBER)",
+  "Electronics & Instrumentation Engineering (EIE)",
+  "Automobile Engineering (AE)",
+  "Chemical Engineering",
+  "Aeronautical / Aerospace Engineering",
+  "Bio-Technology",
+  "BBA / MBA",
+  "BCA / MCA",
+  "B.Com / M.Com",
+  "B.Sc / M.Sc",
+  "Other / Non-Engineering"
+];
 
 const FALLBACK_CONFIGS = {
   "1": {
@@ -22,10 +48,18 @@ const FALLBACK_CONFIGS = {
       "03": "Mechanical Engineering (ME)",
       "04": "Electronics & Communication Engineering (ECE)",
       "05": "Computer Science Engineering (CSE)",
+      "10": "Electronics & Instrumentation Engineering (EIE)",
       "12": "Information Technology (IT)",
+      "21": "Aeronautical / Aerospace Engineering",
+      "42": "Computer Science & Business Systems (CSBS)",
+      "62": "Cyber Security (CSC / CYBER)",
       "66": "Data Science (CSD)",
       "67": "Artificial Intelligence & Machine Learning (AIML / CSM)",
-      "69": "Information Security (CSG)"
+      "68": "Data Science (CSD)",
+      "69": "Artificial Intelligence & Data Science (AIDS)",
+      "70": "Cyber Security (CSC / CYBER)",
+      "72": "Artificial Intelligence & Data Science (AIDS)",
+      "73": "Bio-Technology"
     }
   },
   "2": {
@@ -55,6 +89,83 @@ class IdentityService {
   constructor() {
     this.memo = new Map();
     this.purgeOldCache();
+  }
+
+  /**
+   * 🏷️ Canonical Branch Normalizer
+   * Maps any university code, raw string, or shorthand to Hubverse canonical branch names.
+   */
+  normalizeBranch(raw) {
+    if (!raw || typeof raw !== "string") return "N/A";
+    const str = raw.trim();
+    if (CANONICAL_BRANCHES.includes(str)) return str;
+    const upper = str.toUpperCase();
+
+    if (/\b(CSE|COMPUTER SCIENCE)\b/.test(upper) && !/\b(BUSINESS|DATA|SECURITY|CYBER|AI|AIML|CSM|CSD|CSG|CSC)\b/.test(upper)) {
+      return "Computer Science Engineering (CSE)";
+    }
+    if (/\b(CSD|CS-DS|DATA SCIENCE)\b/.test(upper)) {
+      return "Data Science (CSD)";
+    }
+    if (/\b(CSM|CS-AIML|AIML|MACHINE LEARNING)\b/.test(upper)) {
+      return "Artificial Intelligence & Machine Learning (AIML / CSM)";
+    }
+    if (/\b(AIDS|AI & DS|AI&DS)\b/.test(upper) || (upper.includes("ARTIFICIAL INTELLIGENCE") && upper.includes("DATA SCIENCE"))) {
+      return "Artificial Intelligence & Data Science (AIDS)";
+    }
+    if (/\b(CSG|INFORMATION SECURITY)\b/.test(upper)) {
+      return "Information Security (CSG)";
+    }
+    if (/\b(CSC|CYBER|CS-CYS)\b/.test(upper)) {
+      return "Cyber Security (CSC / CYBER)";
+    }
+    if (/\b(CSBS|BUSINESS SYSTEMS)\b/.test(upper)) {
+      return "Computer Science & Business Systems (CSBS)";
+    }
+    if (/\b(ECE|ELECTRONICS AND COMMUNICATION|ELECTRONICS & COMMUNICATION)\b/.test(upper)) {
+      return "Electronics & Communication Engineering (ECE)";
+    }
+    if (/\b(EEE|ELECTRICAL AND ELECTRONICS|ELECTRICAL & ELECTRONICS)\b/.test(upper)) {
+      return "Electrical & Electronics Engineering (EEE)";
+    }
+    if (/\b(EIE|INSTRUMENTATION)\b/.test(upper)) {
+      return "Electronics & Instrumentation Engineering (EIE)";
+    }
+    if (/\b(IT|INFORMATION TECHNOLOGY)\b/.test(upper)) {
+      return "Information Technology (IT)";
+    }
+    if (/\b(ME|MECHANICAL)\b/.test(upper)) {
+      return "Mechanical Engineering (ME)";
+    }
+    if (/\b(CE|CIVIL)\b/.test(upper)) {
+      return "Civil Engineering (CE)";
+    }
+    if (/\b(AE|AERONAUTICAL|AEROSPACE)\b/.test(upper)) {
+      return "Aeronautical / Aerospace Engineering";
+    }
+    if (/\b(BIOTECH|BIO-TECHNOLOGY|BIOTECHNOLOGY)\b/.test(upper)) {
+      return "Bio-Technology";
+    }
+    if (/\b(AUTOMOBILE)\b/.test(upper)) {
+      return "Automobile Engineering (AE)";
+    }
+    if (/\b(CHEMICAL)\b/.test(upper)) {
+      return "Chemical Engineering";
+    }
+    if (/\b(MBA|BBA)\b/.test(upper)) {
+      return "BBA / MBA";
+    }
+    if (/\b(MCA|BCA)\b/.test(upper)) {
+      return "BCA / MCA";
+    }
+    if (/\b(B.COM|M.COM|BCOM|MCOM)\b/.test(upper)) {
+      return "B.Com / M.Com";
+    }
+    if (/\b(B.SC|M.SC|BSC|MSC)\b/.test(upper)) {
+      return "B.Sc / M.Sc";
+    }
+
+    return str;
   }
 
   /**
@@ -134,7 +245,7 @@ class IdentityService {
   }
 
   async getDetails(rollNo, instituteId = "1") {
-    if (!rollNo) return { branch: "N/A", year: "N/A" };
+    if (!rollNo) return { branch: "N/A", year: "N/A", college: null };
 
     const roll = rollNo.toString().split('@')[0].toUpperCase().trim();
     const memoKey = `details_${instituteId}_${roll}`;
@@ -151,7 +262,7 @@ class IdentityService {
     }
 
     const config = await this.getInstituteConfig(finalId);
-    if (!config) return { branch: "N/A", year: "N/A" };
+    if (!config) return { branch: "N/A", year: "N/A", college: null };
 
     const now = new Date();
     const CACHE_DURATION_INDIVIDUAL = 24 * 60 * 60 * 1000;
@@ -164,6 +275,7 @@ class IdentityService {
       const parsed = JSON.parse(cachedData);
       // 🚀 CACHE BUST: If previous result was "N/A", ignore cache and re-calculate
       if (parsed.branch !== "N/A" && parsed.year !== "N/A") {
+        parsed.branch = this.normalizeBranch(parsed.branch);
         this.memo.set(memoKey, parsed);
         return parsed;
       }
@@ -211,10 +323,22 @@ class IdentityService {
 
     if (branchMatch && branchMatch[1]) {
       const code = branchMatch[1];
-      branch = config.branch_mapping?.[code] || "N/A";
+      const rawBranch = config.branch_mapping?.[code] || 
+        FALLBACK_CONFIGS["1"]?.branch_mapping?.[code] || 
+        FALLBACK_CONFIGS["2"]?.branch_mapping?.[code] || "N/A";
+      branch = this.normalizeBranch(rawBranch);
     }
 
-    const result = { branch, year };
+    // Auto College Code detection from roll number (e.g. 07 in 24071A05T2)
+    let college = null;
+    const collegeMatch = roll.match(/^\d{2}([A-Z\d]{2})[A-Z\d]{2}[A-Z\d]{2}/);
+    if (collegeMatch && collegeMatch[1]) {
+      const cCode = collegeMatch[1];
+      const foundCol = COLLEGES.find(c => c.code.toUpperCase() === cCode);
+      if (foundCol) college = foundCol.name;
+    }
+
+    const result = { branch, year, college };
     
     // Write back to layers
     localStorage.setItem(CACHE_KEY, JSON.stringify(result));

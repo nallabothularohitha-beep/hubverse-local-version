@@ -19,20 +19,48 @@ service cloud.firestore {
              get(/databases/$(database)/documents/users/$(uid)).data.get('role', '').lower() in roles;
     }
 
-    // Helper function to check for Master/God Mode Access
-    function isMaster() {
+    // Helper function to check for Head Admin / Platform Leadership Access
+    function isHeadAdmin() {
       return request.auth != null && (
-        (request.auth.token != null && request.auth.token.get('email', '') in ['mrpk@ieee.org']) ||
-        hasRole(request.auth.uid, ['master'])
+        (request.auth.token != null && request.auth.token.get('email', '') in ['mrpk@ieee.org', 'nallabothularohitha@gmail.com']) ||
+        hasRole(request.auth.uid, ['headadmin', 'master'])
       );
+    }
+
+    // Backward-compatible alias for master
+    function isMaster() {
+      return isHeadAdmin();
     }
 
     // Helper function to dynamically check for Administrative/Hosting Roles
     function isAdmin() {
       return request.auth != null && (
-        isMaster() ||
+        isHeadAdmin() ||
+        isSuperAdmin() ||
+        (request.auth.token != null && request.auth.token.get('email', '') in ['rohithahubverse@gmail.com']) ||
         hasRole(request.auth.uid, ['admin', 'host'])
       );
+    }
+
+    // Helper function to dynamically check for Super Admin (College scoped)
+    function isSuperAdmin() {
+      return request.auth != null && (
+        isHeadAdmin() ||
+        (request.auth.token != null && request.auth.token.get('email', '') in ['24071a05t2@vnrvjiet.in']) ||
+        hasRole(request.auth.uid, ['superadmin'])
+      );
+    }
+
+    // Helper function to check if Super Admin's college matches the event's college
+    function isSuperAdminForEvent(eventId) {
+      return eventId != '' && isSuperAdmin() &&
+        (
+          isHeadAdmin() ||
+          (exists(/databases/$(database)/documents/events/$(eventId)) &&
+           get(/databases/$(database)/documents/events/$(eventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '')) ||
+          (exists(/databases/$(database)/documents/fests/$(eventId)) &&
+           get(/databases/$(database)/documents/fests/$(eventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', ''))
+        );
     }
 
     // Helper function to check if user owns document via Email (for Migration)
@@ -61,7 +89,9 @@ service cloud.firestore {
           get(/databases/$(database)/documents/events/$(eventId)).data.get('hostUid', '') == uid ||
           get(/databases/$(database)/documents/events/$(eventId)).data.get('hostId', '') == uid ||
           get(/databases/$(database)/documents/events/$(eventId)).data.get('organizerId', '') == uid ||
-          get(/databases/$(database)/documents/events/$(eventId)).data.get('uid', '') == uid
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('creatorId', '') == uid ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('uid', '') == uid ||
+          (uid in get(/databases/$(database)/documents/events/$(eventId)).data.get('admins', []))
         )
       ) || (
         exists(/databases/$(database)/documents/fests/$(eventId)) &&
@@ -69,7 +99,39 @@ service cloud.firestore {
           get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostUid', '') == uid ||
           get(/databases/$(database)/documents/fests/$(eventId)).data.get('hostId', '') == uid ||
           get(/databases/$(database)/documents/fests/$(eventId)).data.get('organizerId', '') == uid ||
-          get(/databases/$(database)/documents/fests/$(eventId)).data.get('uid', '') == uid
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('creatorId', '') == uid ||
+          get(/databases/$(database)/documents/fests/$(eventId)).data.get('uid', '') == uid ||
+          (uid in get(/databases/$(database)/documents/fests/$(eventId)).data.get('admins', []))
+        )
+      );
+    }
+
+    // Helper function to check if Admin's college matches the event's college
+    function isAdminForEvent(eventId) {
+      return isHeadAdmin() || (
+        isAdmin() && (
+          !exists(/databases/$(database)/documents/events/$(eventId)) ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('college', '') == '' ||
+          get(/databases/$(database)/documents/events/$(eventId)).data.get('college', '').lower() == 'hubverse' ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/events/$(eventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '')
+          )
+        )
+      );
+    }
+
+    // Helper function to check if Admin's college matches the fest's college
+    function isAdminForFest(festId) {
+      return isHeadAdmin() || (
+        isAdmin() && (
+          !exists(/databases/$(database)/documents/fests/$(festId)) ||
+          get(/databases/$(database)/documents/fests/$(festId)).data.get('college', '') == '' ||
+          get(/databases/$(database)/documents/fests/$(festId)).data.get('college', '').lower() == 'hubverse' ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/fests/$(festId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '')
+          )
         )
       );
     }
@@ -85,63 +147,162 @@ service cloud.firestore {
         (request.auth.token != null && request.auth.token.get('email', '') in ['mrpk@ieee.org'])
       );
       
-      // Allow owners to update non-sensitive fields, and admins to perform updates
+      // Allow owners to update non-sensitive fields (ensuring role/banned/is_active cannot be self-escalated), and Head Admins to perform role/administrative updates
       allow update: if request.auth != null && resource != null && (
         (
           (isOwner(userId) || isEmailOwner(userId)) &&
-          request.resource.data.get('role', 'USER') in ['USER', 'student', 'STUDENT', 'FACULTY', 'INDUSTRY', 'faculty', 'industry'] &&
-          resource.data.get('role', 'USER') in ['USER', 'student', 'STUDENT', 'FACULTY', 'INDUSTRY', 'faculty', 'industry'] &&
-          request.resource.data.get('email', '') == request.auth.token.get('email', '') &&
+          (
+            request.resource.data.get('role', 'USER') == resource.data.get('role', 'USER') ||
+            (
+              resource.data.get('role', 'USER').lower() in ['user', 'student', 'faculty', 'industry'] &&
+              request.resource.data.get('role', 'USER').lower() in ['user', 'student', 'faculty', 'industry']
+            )
+          ) &&
           request.resource.data.get('banned', false) == resource.data.get('banned', false) &&
           request.resource.data.get('is_active', true) == resource.data.get('is_active', true)
         ) ||
-        isMaster() || 
-        isAdmin()
+        isHeadAdmin()
       );
       
-      // Allow owners and admins to perform deletes
+      // Allow owners and Head Admins to perform deletes
       allow delete: if request.auth != null && (
-        isOwner(userId) || isEmailOwner(userId) || isMaster() || isAdmin()
+        isOwner(userId) || isEmailOwner(userId) || isHeadAdmin()
       );
 
       // Allow authenticated users to read the new scalable registrations subcollection
       // for team-member discovery and verification. Contains no PII.
       match /registrations/{regId} {
-        allow read: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow read: if isSignedIn() && (isOwner(userId) || isAdmin() || isSuperAdmin() || isHeadAdmin() || isEventHost(resource.data.get('eventId', ''), request.auth.uid));
+        allow write: if isSignedIn() && (isOwner(userId) || isAdmin() || isSuperAdmin() || isHeadAdmin() || isEventHost(resource.data.get('eventId', request.resource.data.get('eventId', '')), request.auth.uid));
       }
+    }
+    // --- SCHEDULES COLLECTION ---
+    match /schedules/{scheduleId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (
+        isHeadAdmin() || isSuperAdmin() || isAdmin() ||
+        (request.resource.data.eventId != null && isEventHost(request.resource.data.eventId, request.auth.uid))
+      );
+      allow update, delete: if isSignedIn() && (
+        isHeadAdmin() || isSuperAdmin() || isAdmin() ||
+        (resource.data.eventId != null && isEventHost(resource.data.eventId, request.auth.uid))
+      );
     }
 
     // --- EVENTS & FESTS COLLECTIONS ---
     match /events/{eventId} {
       allow read: if true; 
-      allow create: if isAdmin() && 
-                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
+      allow create: if (isAdmin() || isSuperAdmin()) && 
+                    (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time) &&
+                    (
+                      !request.resource.data.get('is_sub_event', false) ||
+                      !exists(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)) ||
+                      (
+                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('type', 'institution') == 'institution' &&
+                        (
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('requiresApprovalForSubEvents', false) == false ||
+                          request.resource.data.get('status', '') == 'pending_approval'
+                        )
+                      ) ||
+                      (
+                        get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('type', 'institution') == 'admin' &&
+                        (
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('hostUid', '') == request.auth.uid ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('institute', '') ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '') == '' ||
+                          get(/databases/$(database)/documents/fests/$(request.resource.data.parentEventId)).data.get('college', '').lower() == 'hubverse'
+                        )
+                      )
+                    ); 
       allow update: if isSignedIn() && (
-        resource.data.hostUid == request.auth.uid || 
-        isAdmin() || 
-        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
+        resource.data.get('hostUid', '') == request.auth.uid || 
+        resource.data.get('hostId', '') == request.auth.uid || 
+        resource.data.get('organizerId', '') == request.auth.uid || 
+        resource.data.get('uid', '') == request.auth.uid || 
+        isAdmin() ||
+        isSuperAdmin() ||
+        isHeadAdmin() ||
+        isAdminForEvent(eventId) || 
+        isEventHost(eventId, request.auth.uid) ||
+        (isSuperAdminForEvent(eventId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'description', 'date', 'time', 'venue', 'poster', 'posterUrl', 'coverImage', 'startDate', 'endDate', 'startTime', 'endTime', 'eventFee', 'capacity', 'maxParticipants', 'category'])) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count', 'status'])
       ) && (
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
-        request.resource.data.start_timestamp > request.time
+        (request.resource.data.get('start_timestamp', null) != null && request.resource.data.start_timestamp > request.time)
       );
-      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (
+        resource.data.get('hostUid', '') == request.auth.uid || 
+        resource.data.get('hostId', '') == request.auth.uid || 
+        resource.data.get('organizerId', '') == request.auth.uid || 
+        resource.data.get('creatorId', '') == request.auth.uid || 
+        resource.data.get('uid', '') == request.auth.uid || 
+        (request.auth.uid in resource.data.get('admins', [])) ||
+        isAdmin() || 
+        isSuperAdmin() || 
+        isHeadAdmin() || 
+        isAdminForEvent(eventId) || 
+        isSuperAdminForEvent(eventId) ||
+        isEventHost(eventId, request.auth.uid)
+      );
     }
 
     match /fests/{festId} {
       allow read: if true; 
-      allow create: if isAdmin() && 
+      allow create: if (
+                      (
+                        (isSuperAdmin() || isHeadAdmin()) && 
+                        (request.resource.data.get('type', 'institution') == 'institution' || request.resource.data.get('type', 'institution') == 'admin')
+                      ) || (
+                        isAdmin() && request.resource.data.get('type', 'institution') == 'admin' && request.resource.data.get('hostUid', '') == request.auth.uid
+                      )
+                    ) && 
                     (request.resource.data.get('start_timestamp', null) == null || request.resource.data.start_timestamp > request.time); 
       allow update: if isSignedIn() && (
-        resource.data.hostUid == request.auth.uid || 
-        isAdmin() || 
+        resource.data.get('hostUid', '') == request.auth.uid || 
+        resource.data.get('hostId', '') == request.auth.uid || 
+        resource.data.get('organizerId', '') == request.auth.uid || 
+        resource.data.get('uid', '') == request.auth.uid || 
+        isAdmin() ||
+        isSuperAdmin() ||
+        isHeadAdmin() ||
+        isAdminForFest(festId) || 
+        isEventHost(festId, request.auth.uid) ||
+        (isSuperAdminForEvent(festId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['title', 'description', 'date', 'time', 'venue', 'poster', 'posterUrl', 'coverImage', 'startDate', 'endDate', 'startTime', 'endTime', 'eventFee', 'capacity', 'maxParticipants', 'category'])) ||
         request.resource.data.diff(resource.data).affectedKeys().hasAny(['registrationsCount', 'waitlist_count'])
       ) && (
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['start_timestamp']) ||
-        request.resource.data.start_timestamp > request.time
+        (request.resource.data.get('start_timestamp', null) != null && request.resource.data.start_timestamp > request.time)
       );
-      allow delete: if isSignedIn() && (resource.data.hostUid == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && (
+        resource.data.get('hostUid', '') == request.auth.uid || 
+        resource.data.get('hostId', '') == request.auth.uid || 
+        resource.data.get('organizerId', '') == request.auth.uid || 
+        resource.data.get('creatorId', '') == request.auth.uid || 
+        resource.data.get('uid', '') == request.auth.uid || 
+        (request.auth.uid in resource.data.get('admins', [])) ||
+        isAdmin() || 
+        isSuperAdmin() || 
+        isHeadAdmin() || 
+        isAdminForFest(festId) || 
+        isSuperAdminForEvent(festId) ||
+        isEventHost(festId, request.auth.uid)
+      );
     }
     
+
+    // Helper function to check if a user has a valid parent fest ticket
+    function hasValidFestTicket(parentEventId, uid) {
+      return exists(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)) &&
+             (get(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)).data.get('status', '') == 'approved' ||
+              get(/databases/$(database)/documents/registrations/$(uid + '_' + parentEventId)).data.get('paid', false) == true);
+    }
+
+    // Helper function to check if an event requires a fest ticket
+    function requireFestTicketForSubEvent(eventId, uid) {
+      return !exists(/databases/$(database)/documents/events/$(eventId)) ||
+             !get(/databases/$(database)/documents/events/$(eventId)).data.get('is_sub_event', false) ||
+             hasValidFestTicket(get(/databases/$(database)/documents/events/$(eventId)).data.parentEventId, uid);
+    }
 
     // --- REGISTRATIONS COLLECTION ---
     match /registrations/{regId} {
@@ -149,6 +310,7 @@ service cloud.firestore {
       allow list: if isSignedIn() && (
         isMaster() || 
         isAdmin() ||
+        isSuperAdmin() ||
         (
           (request.query.get('limit', null) == null || request.query.limit <= 100) &&
           (
@@ -163,6 +325,7 @@ service cloud.firestore {
         request.auth.uid == resource.data.get('uid', '') || 
         (request.auth.token != null && request.auth.token.get('email', '') == resource.data.get('email', '')) ||
         isAdmin() || 
+        (isSuperAdmin() && isSuperAdminForEvent(resource.data.get('eventId', ''))) ||
         (resource.data.get('eventId', '') != '' && isEventHost(resource.data.eventId, request.auth.uid))
       );
 
@@ -189,7 +352,7 @@ service cloud.firestore {
           (request.resource.data.get('uid', '') == request.auth.uid || (request.auth.token != null && request.resource.data.get('uid', '') == request.auth.token.get('email', ''))) &&
           (
             request.resource.data.get('eventId', '') == '' ||
-            isRegistrationOpen(request.resource.data.get('eventId', ''))
+            (isRegistrationOpen(request.resource.data.get('eventId', '')) && requireFestTicketForSubEvent(request.resource.data.get('eventId', ''), request.auth.uid))
           ) &&
           request.resource.data.get('paid', false) == false &&
           request.resource.data.get('status', '') != 'approved'
@@ -204,7 +367,7 @@ service cloud.firestore {
         isMaster()
       );
 
-      allow update: if isMaster() || isAdmin() || (
+      allow update: if isHeadAdmin() || isSuperAdmin() || isAdmin() || (
         isSignedIn() && (
           isEventHost(resource.data.get('eventId', ''), request.auth.uid) ||
           (
@@ -214,7 +377,7 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if isMaster() || isAdmin() || (
+      allow delete: if isHeadAdmin() || isSuperAdmin() || isAdmin() || (
         isSignedIn() && (
           isEventHost(resource.data.get('eventId', ''), request.auth.uid)
         )
@@ -237,7 +400,7 @@ service cloud.firestore {
     
     match /institutes/{instId} {
       allow read: if true; 
-      allow write: if isAdmin(); 
+      allow write: if isHeadAdmin(); 
     }
 
     match /announcements/{id} {
@@ -305,19 +468,19 @@ service cloud.firestore {
 
       // Listing/streaming *all* links (used by the Hub dashboard's live feed
       // + stats) stays restricted to staff.
-      allow list: if isAdmin();
+      allow list: if isAdmin() || isSuperAdmin();
 
       // Only admins/hosts/master can mint new short links or QR codes.
-      allow create: if isAdmin();
+      allow create: if isAdmin() || isSuperAdmin();
 
       // Click tracking is fire-and-forget from an anonymous visitor
       // (HubRedirect isn't behind auth), so this can't require isAdmin() —
       // it's scoped so an anonymous update can ONLY touch the click-tracking
       // fields. Staff can still update anything else (e.g. deactivating a link).
-      allow update: if isAdmin() ||
+      allow update: if isAdmin() || isSuperAdmin() ||
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clicks', 'lastClickAt']);
 
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || isSuperAdmin();
     }
 
     // --- EVENT ASSETS ---
@@ -346,9 +509,41 @@ service cloud.firestore {
 
     // --- AUDIT LOGS ---
     match /audit_logs/{logId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin();
+      allow read: if isAdmin() || isSuperAdmin();
+      allow create: if isSignedIn();
       allow update, delete: if isMaster();
+    }
+
+    // --- ACADEMIC MANAGEMENT COLLECTIONS ---
+    match /departments/{deptId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /subjects/{subjId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /facultyAssignments/{assignId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+    }
+
+    match /timetables/{timetableId} {
+      allow read: if isSignedIn() && (!hasRole(request.auth.uid, ['student']));
+      allow create: if isSignedIn() && (isMaster() || isSuperAdmin());
+      allow update, delete: if isSignedIn() && (isMaster() || (isSuperAdmin() && request.resource.data.instituteId == resource.data.instituteId));
+
+      match /schedule/{slotId} {
+        allow read: if isSignedIn() && (!hasRole(request.auth.uid, ['student']));
+        allow create, update, delete: if isSignedIn() && (isMaster() || isSuperAdmin());
+      }
     }
   }
 }
+
+

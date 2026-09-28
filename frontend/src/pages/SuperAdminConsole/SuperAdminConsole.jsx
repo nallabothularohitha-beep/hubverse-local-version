@@ -22,6 +22,7 @@ import bellIconNone from "../../assets/nav_noti_none.svg";
 import profileIcon from "../../assets/profile-symbol.svg";
 import AcademicManagement from "./AcademicManagement";
 import IdentityService from "../../services/IdentityService";
+import AuditService from "../../services/AuditService";
 import TransactionCenter from "../TransactionCenter/TransactionCenter";
 import { QRCodeCanvas } from "qrcode.react";
 import { Eye, Pencil, ArrowUp, ArrowDown, Flag, Ban, Trash2, ShieldOff, Search, LayoutGrid, List, RotateCw, UserPlus, Plus, QrCode, Users, Receipt, CalendarClock, ChevronDown, Shield, BookOpen, Briefcase, GraduationCap, Calendar, Pause, Play, MoreHorizontal, Clock, MapPin, UserCheck, FileText, Link, Award, PlusCircle, Megaphone, Check, X, Code, Gamepad2, Coffee, Mic, CheckCircle2, XCircle, AlertCircle, Filter } from 'lucide-react';
@@ -175,7 +176,7 @@ function SuperAdminConsole() {
   const [decryptedProfiles, setDecryptedProfiles] = useState({}); // {userId: {data}}
   const [editingUserId, setEditingUserId] = useState(null);
   const [userRegistrations, setUserRegistrations] = useState({}); // {userId: [regs]}
-  const [globalGst, setGlobalGst] = useState(18); // Default to 18%
+  const [globalGst, setGlobalGst] = useState(2.7); // Default to 2.7%
   const [savingGst, setSavingGst] = useState(false);
   const [expandedRow, setExpandedRow] = useState(null);
   const [feedbackList, setFeedbackList] = useState([]);
@@ -305,13 +306,34 @@ function SuperAdminConsole() {
         });
       }).catch(() => { });
 
+      const hostUid = event?.hostUid || event?.createdBy || event?.userId || null;
+      const hostEmail = event?.hostEmail || event?.creatorEmail || event?.organizerEmail || null;
+
       await addDoc(collection(db, "audit_logs"), {
-        action: "EVENT_DELETED",
-        details: `Admin deleted event: ${title} (${eventId}). Reason: ${reason}`,
+        action: "EVENT_DELETED_BY_ADMIN",
+        details: `Event "${title}" was deleted by Super Admin (${auth.currentUser?.email || "Super Admin"}). Reason: ${reason}`,
+        eventId: eventId,
+        eventTitle: title,
+        eventOwnerUid: hostUid,
+        eventOwnerEmail: hostEmail,
         college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
-        performed_by: { uid: auth.currentUser?.uid, email: auth.currentUser?.email },
+        performedBy: { uid: auth.currentUser?.uid, email: auth.currentUser?.email, role: "superadmin" },
+        performed_by: { uid: hostUid || auth.currentUser?.uid, email: hostEmail || auth.currentUser?.email },
         timestamp: serverTimestamp()
       });
+
+      if (hostUid) {
+        await addDoc(collection(db, "notifications"), {
+          userId: hostUid,
+          title: "Event Deleted by Admin",
+          message: `Your event "${title}" was deleted by platform administration (${auth.currentUser?.email || "Super Admin"}). Reason: ${reason}`,
+          type: "event_deleted",
+          eventId: eventId,
+          createdAt: serverTimestamp(),
+          read: false
+        }).catch(() => {});
+      }
+
       setDeleteModal({ isOpen: false, eventId: null, title: '', confirmText: '', reason: '' });
       fetchAllEvents();
     } catch (err) { console.error(err); alert("Failed to delete event."); }
@@ -512,16 +534,16 @@ function SuperAdminConsole() {
 
   const createAuditLog = async (action, details) => {
     try {
-      await addDoc(collection(db, "audit_logs"), {
+      const detailsStr = typeof details === 'string' ? details : JSON.stringify(details || {});
+      const userCollege = JSON.parse(localStorage.getItem('user') || "{}")?.institute || "";
+      await AuditService.recordAuditLog({
         action,
-        details,
-        college: JSON.parse(localStorage.getItem('user') || "{}")?.institute || "",
-        performed_by: {
-          uid: currentUser?.uid,
-          email: currentUser?.email,
-          name: currentUser?.displayName || "Master Admin"
-        },
-        timestamp: serverTimestamp()
+        actor: currentUser?.displayName || currentUser?.email || "Master Admin",
+        target: detailsStr,
+        details: detailsStr,
+        college: userCollege,
+        severity: "INFO",
+        status: "VERIFIED"
       });
     } catch (err) {
       console.error("Failed to write audit log:", err);

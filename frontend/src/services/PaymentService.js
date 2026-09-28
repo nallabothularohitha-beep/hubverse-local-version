@@ -75,9 +75,9 @@ class PaymentService {
           handler: async (response) => {
             resolve({ 
               success: true, 
-              paymentId: response.razorpay_payment_id,
-              orderId: response.razorpay_order_id,
-              signature: response.razorpay_signature
+              paymentId: response.razorpay_payment_id || response.payment_id || "",
+              orderId: response.razorpay_order_id || response.order_id || order_id || "",
+              signature: response.razorpay_signature || response.signature || ""
             });
           },
           modal: {

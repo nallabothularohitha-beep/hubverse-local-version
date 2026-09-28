@@ -4,8 +4,9 @@ import { useSmartBack } from '../../utils/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { auth, db } from '../../config/firebase';
+import { auth, db, functions } from '../../config/firebase';
 import { collection, query, where, getDocs, doc, getDoc, updateDoc, deleteDoc, runTransaction, addDoc, increment, writeBatch, arrayRemove, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import AttendanceScanner from '../../components/Host/AttendanceScanner';
 import QrService from '../../services/QrService';
 import IdentityService from "../../services/IdentityService";
@@ -128,10 +129,23 @@ const HostAttendees = () => {
                     const uid = currentUser?.uid || currentUser?.id;
                     const userRole = (currentUser?.role || "USER").toUpperCase();
 
-                    const isOwner = data.hostUid === uid || data.hostId === uid || data.creatorId === uid || data.organizerId === uid;
-                    const isAdmin = userRole === 'ADMIN' || userRole === 'MASTER' || userRole === 'SUPERADMIN';
+                    const isOwner = 
+                        data.hostUid === uid || 
+                        data.hostId === uid || 
+                        data.creatorId === uid || 
+                        data.creatorUid === uid || 
+                        data.createdBy === uid || 
+                        data.user_id === uid || 
+                        data.adminId === uid || 
+                        data.authorId === uid || 
+                        data.organizerId === uid || 
+                        (Array.isArray(data.admins) && data.admins.includes(uid)) ||
+                        (Array.isArray(data.delegatedAdmins) && data.delegatedAdmins.includes(uid));
+                    const isHeadAdmin = userRole === 'HEADADMIN' || userRole === 'MASTER';
+                    const isSuperAdminForCollege = userRole === 'SUPERADMIN' && data.college && currentUser?.institute === data.college;
+                    const canAccess = isOwner || isHeadAdmin || isSuperAdminForCollege;
 
-                    if (!isOwner && !isAdmin) {
+                    if (!canAccess) {
                         let volAllowed = false;
                         if (currentUser?.email) {
                             const volSnap = await getDocs(query(
@@ -183,7 +197,21 @@ const HostAttendees = () => {
                         };
 
                         // Decrypt registration_data or formData object
-                        const rawDataObj = reg.registration_data || reg.formData || reg.responses || {};
+                        let rawDataObj = reg.registration_data || reg.formData || reg.responses || {};
+                        
+                        // Deep resolution: If registration_data is empty or missing, fetch from user's subcollection
+                        if ((!rawDataObj || Object.keys(rawDataObj).length === 0) && reg.uid && reg.id) {
+                            try {
+                                const subRegSnap = await getDoc(doc(db, "users", reg.uid, "registrations", reg.id));
+                                if (subRegSnap.exists()) {
+                                    const subData = subRegSnap.data();
+                                    rawDataObj = subData.registration_data || subData.formData || subData.responses || {};
+                                }
+                            } catch (e) {
+                                // Silent fallback
+                            }
+                        }
+
                         if (rawDataObj) {
                             const decryptedEntries = await Promise.all(
                                 Object.entries(rawDataObj).map(async ([k, v]) => {
@@ -695,8 +723,8 @@ const HostAttendees = () => {
 
         console.log("Decoded Success! ID:", result.regId, "Mode:", result.mode);
 
-        // 2. Validate Event ID
-        if (result.eventId !== eventId) {
+        // 2. Validate Event ID (Ignore fallback '0' event ID)
+        if (result.eventId && result.eventId !== "0" && String(result.eventId) !== String(eventId)) {
             console.warn("Event Mismatch: Registration is for", result.eventId, "but dashboard is for", eventId);
             alert(`Mismatched Event! This ticket is for a different hub event.`);
             return;
@@ -704,15 +732,22 @@ const HostAttendees = () => {
 
         // 3. Identification Bridge
         let targetId = result.regId;
-        const isLegacyId = targetId.startsWith('legacy_') || targetId.startsWith('cqrs_');
-        let matchedAttendee = attendees.find(a => a.id === targetId);
+        const isLegacyId = targetId?.startsWith('legacy_') || targetId?.startsWith('cqrs_');
+        let matchedAttendee = attendees.find(a => 
+            a.id === targetId || 
+            a.regId === targetId || 
+            a.uid === targetId || 
+            a.id === `${targetId}_${eventId}` ||
+            (targetId && a.id?.startsWith(targetId)) ||
+            (targetId && targetId.includes(a.uid || '___'))
+        );
 
-        if (!matchedAttendee && isLegacyId) {
-            console.log("Identity Bridge Triggered. Linking ticket to cloud profile...");
+        if (!matchedAttendee) {
+            console.log("Identity Bridge Triggered. Linking ticket to cloud profile by name/roll...");
             matchedAttendee = attendees.find(a => {
-                const nameMatch = a.name?.toLowerCase().trim() === result.userName?.toLowerCase().trim();
+                const nameMatch = result.userName && a.name?.toLowerCase().trim() === result.userName?.toLowerCase().trim();
                 const data = a.registration_data || {};
-                const rollMatch = Object.values(data).some(val => val?.toString() === result.rollNo);
+                const rollMatch = result.rollNo && Object.values(data).some(val => val?.toString() === result.rollNo);
                 return nameMatch || rollMatch;
             });
 
@@ -765,37 +800,39 @@ const HostAttendees = () => {
             return;
         }
 
-        if (!window.confirm(`Request a refund of ₹${getBaseTicketPrice(attendee)} for ${attendee.name}? This will go to Master for approval.`)) {
+        const reason = window.prompt(`Enter reason for requesting refund of ₹${getBaseTicketPrice(attendee)} for ${attendee.name}:`, "Event Admin requested refund");
+        if (reason === null) return; // User cancelled
+        if (!reason.trim()) {
+            alert("A valid refund reason is required.");
             return;
         }
 
-        const storedUser = localStorage.getItem("user");
-        const currentUser = storedUser ? JSON.parse(storedUser) : null;
-
         try {
-            await addDoc(collection(db, "refunds"), {
-                registrationId: attendee.id,
+            const requestRefundFn = httpsCallable(functions, "requestRefund");
+            const res = await requestRefundFn({
                 eventId: eventId,
-                eventTitle: eventData?.title || 'Unknown Event',
-                participantName: attendee.name,
-                participantEmail: attendee.email,
-                paymentId: attendee.paymentId || 'N/A',
-                orderId: attendee.orderId || 'N/A',
+                registrationId: attendee.id,
+                paymentId: attendee.paymentId || attendee.id,
+                reason: reason.trim(),
                 amount: attendee.finalPrice,
-                status: 'requested',
-                userUid: attendee.uid, // Track participant for notification
-                requestedBy: currentUser?.uid || currentUser?.id,
-                timestamp: serverTimestamp()
+                userId: attendee.uid,
+                userEmail: attendee.email,
+                eventTitle: eventData?.title || 'Unknown Event'
             });
 
-            const regRef = doc(db, "registrations", attendee.id);
-            await updateDoc(regRef, { status: 'refund_requested' });
+            if (res.data?.success) {
+                const regRef = doc(db, "registrations", attendee.id);
+                await updateDoc(regRef, { status: 'refund_requested' }).catch(() => {});
 
-            alert("Refund request sent to Master Authority!");
-            setSelectedAttendee(null);
+                setAttendees(prev => prev.map(a => a.id === attendee.id ? { ...a, status: 'refund_requested' } : a));
+                alert("Refund request submitted to Head Admin successfully!");
+                setSelectedAttendee(null);
+            } else {
+                throw new Error(res.data?.message || "Failed to submit request.");
+            }
         } catch (error) {
             console.error("Refund Request Error:", error);
-            alert("Failed to send refund request.");
+            alert("Failed to send refund request: " + (error.message || "Server error"));
         }
     };
 
@@ -1054,6 +1091,45 @@ const HostAttendees = () => {
         if (!selectedAttendee) return null;
         return attendees.find(a => a.id === selectedAttendee.id) || selectedAttendee;
     }, [attendees, selectedAttendee]);
+
+    // Deep-recover custom responses for selected attendee if missing from root record
+    useEffect(() => {
+        if (!liveSelectedAttendee || !liveSelectedAttendee.id || !liveSelectedAttendee.uid) return;
+        const regObj = liveSelectedAttendee.registration_data || liveSelectedAttendee.formData || {};
+        const hasResponses = Object.keys(regObj).length > 0;
+        if (!hasResponses) {
+            (async () => {
+                try {
+                    const subSnap = await getDoc(doc(db, "users", liveSelectedAttendee.uid, "registrations", liveSelectedAttendee.id));
+                    if (subSnap.exists()) {
+                        const subData = subSnap.data();
+                        const subObj = subData.registration_data || subData.formData || subData.responses || {};
+                        if (Object.keys(subObj).length > 0) {
+                            const decryptedEntries = await Promise.all(
+                                Object.entries(subObj).map(async ([k, v]) => {
+                                    if (typeof v === 'string') {
+                                        const dec = await DataCipher.decrypt(v);
+                                        return [k, dec || v];
+                                    }
+                                    return [k, v];
+                                })
+                            );
+                            const recovered = Object.fromEntries(decryptedEntries);
+                            setAttendees(prev => prev.map(a => a.id === liveSelectedAttendee.id ? { ...a, registration_data: recovered } : a));
+
+                            // Self-heal in root registrations collection
+                            await updateDoc(doc(db, "registrations", liveSelectedAttendee.id), {
+                                registration_data: recovered,
+                                formData: subData.formData || recovered
+                            }).catch(() => {});
+                        }
+                    }
+                } catch (err) {
+                    console.warn("Could not deep-recover registration responses:", err);
+                }
+            })();
+        }
+    }, [liveSelectedAttendee?.id]);
 
 
 
@@ -2091,20 +2167,33 @@ const HostAttendees = () => {
                                                 const isPendingApproval = attendee.status === 'pending_approval' || (attendee.status === 'pending' && (attendee.approvalRequired || eventData?.approvalRequired || eventData?.approval_required || eventData?.requiresApproval)) || attendee.approvalStatus === 'pending';
                                                 const isRejected = attendee.status === 'rejected' || attendee.approvalStatus === 'rejected';
 
+                                                const isRefunded =
+                                                    attendee.status === 'refunded' ||
+                                                    attendee.paymentStatus === 'Refunded' ||
+                                                    attendee.paymentStatus === 'refunded' ||
+                                                    attendee.refundStatus === 'completed' ||
+                                                    attendee.refundStatus === 'approved';
+
+                                                const isRefundPending =
+                                                    !isRefunded &&
+                                                    (attendee.status === 'refund_requested' ||
+                                                        attendee.refundStatus === 'pending' ||
+                                                        attendee.refundStatus === 'requested');
+
                                                 const paymentClass = isRejected ? 'muted' :
                                                     isPendingApproval ? 'warn' :
-                                                    attendee.status === 'refunded' ? 'muted' :
+                                                    isRefunded ? 'muted' :
                                                     attendee.status === 'refund_approved' ? 'paid' :
-                                                        attendee.status === 'refund_requested' ? 'pending' :
-                                                            (attendee.paid || attendee.finalPrice === 0) ? 'paid' : 'unpaid';
+                                                    isRefundPending ? 'pending' :
+                                                    (attendee.paid || attendee.finalPrice === 0) ? 'paid' : 'unpaid';
 
                                                 const paymentText = isRejected ? "● REJECTED" :
                                                     isPendingApproval ? "⏳ PENDING APPROVAL" :
-                                                    attendee.status === 'refunded' ? "● REFUNDED" :
+                                                    isRefunded ? "● REFUNDED" :
                                                     attendee.status === 'refund_approved' ? "● REFUND APPROVED" :
-                                                        attendee.status === 'refund_requested' ? "● REFUND PENDING" :
-                                                            attendee.status === 'waitlisted' ? "● WAITLISTED" :
-                                                                (attendee.paid || attendee.finalPrice === 0) ? (attendee.finalPrice === 0 ? "● FREE" : "● PAID") : "● PENDING";
+                                                    isRefundPending ? "● REFUND PENDING" :
+                                                    attendee.status === 'waitlisted' ? "● WAITLISTED" :
+                                                    (attendee.paid || attendee.finalPrice === 0) ? (attendee.finalPrice === 0 ? "● FREE" : "● PAID") : "● PENDING";
 
                                                 return (
                                                     <React.Fragment key={attendee.id}>
@@ -2412,20 +2501,98 @@ const HostAttendees = () => {
 
                                 <div className="ha-responses-card">
                                     <h3><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><polyline points="14 2 14 8 20 8" /></svg> Custom Responses</h3>
-                                    {eventData?.customQuestions?.map(q => {
-                                        const regObj = liveSelectedAttendee.registration_data || liveSelectedAttendee.formData || {};
-                                        let val = regObj[`custom_${q.id}`] || regObj[q.id];
-                                        if (typeof val === 'string' && (val.toLowerCase() === 'other' || val.toLowerCase() === 'others')) {
-                                             const otherVal = regObj[`custom_${q.id}_other`] || regObj[`${q.id}_other`];
-                                             if (otherVal) val = `${val} (${otherVal})`;
+                                    {eventData?.customQuestions?.map((q, qIndex) => {
+                                        const regObj = liveSelectedAttendee.registration_data || 
+                                                       liveSelectedAttendee.formData || 
+                                                       liveSelectedAttendee.responses || 
+                                                       liveSelectedAttendee.customAnswers || 
+                                                       liveSelectedAttendee.custom_responses || 
+                                                       liveSelectedAttendee.answers || 
+                                                       liveSelectedAttendee.customFields || 
+                                                       liveSelectedAttendee || {};
+
+                                        const qStrId = String(q.id || '');
+                                        const qText = (q.text || q.question || '').trim();
+                                        const qTextClean = qText.toLowerCase();
+                                        const qTextAlphaNum = qTextClean.replace(/[^a-z0-9]/g, '');
+
+                                        let rawVal = regObj[`custom_${q.id}`] ?? 
+                                                     regObj[`custom_${qStrId}`] ?? 
+                                                     regObj[`custom_${qIndex}`] ?? 
+                                                     regObj[`custom_q_${qIndex}`] ?? 
+                                                     regObj[`q_${qIndex}`] ?? 
+                                                     regObj[`q${qIndex}`] ?? 
+                                                     regObj[q.id] ?? 
+                                                     regObj[qStrId] ?? 
+                                                     regObj[qIndex] ?? 
+                                                     regObj[`custom_${qText}`] ?? 
+                                                     regObj[qText];
+
+                                        if (rawVal === undefined || rawVal === null || rawVal === '') {
+                                            const entry = Object.entries(regObj).find(([k, v]) => {
+                                                if (v === undefined || v === null || v === '') return false;
+                                                const cleanK = k.replace(/^custom_/, '').trim().toLowerCase();
+                                                const cleanAlphaNum = cleanK.replace(/[^a-z0-9]/g, '');
+                                                return cleanK === qStrId.toLowerCase() || 
+                                                       cleanK === qTextClean || 
+                                                       (qTextAlphaNum && cleanAlphaNum === qTextAlphaNum) ||
+                                                       cleanK === `q_${qIndex}` || 
+                                                       cleanK === `q${qIndex}` || 
+                                                       cleanK === String(qIndex) || 
+                                                       k.trim().toLowerCase() === qTextClean ||
+                                                       (qTextClean.length >= 3 && (cleanK.includes(qTextClean) || qTextClean.includes(cleanK)));
+                                            });
+                                            if (entry) rawVal = entry[1];
                                         }
+
+                                        if ((rawVal === undefined || rawVal === null || rawVal === '') && Array.isArray(regObj)) {
+                                            rawVal = regObj[qIndex];
+                                        }
+
+                                        if ((rawVal === undefined || rawVal === null || rawVal === '') && liveSelectedAttendee !== regObj) {
+                                            rawVal = liveSelectedAttendee[`custom_${q.id}`] ?? 
+                                                     liveSelectedAttendee[`custom_${qStrId}`] ?? 
+                                                     liveSelectedAttendee[`custom_${qIndex}`] ?? 
+                                                     liveSelectedAttendee[q.id] ?? 
+                                                     liveSelectedAttendee[qStrId] ?? 
+                                                     liveSelectedAttendee[qText];
+                                        }
+
+                                        if (typeof rawVal === 'string' && (rawVal.startsWith('v2:') || rawVal.startsWith('v1:'))) {
+                                            rawVal = DataCipher.localDecrypt(rawVal);
+                                        }
+
+                                        let val = '';
+                                        if (Array.isArray(rawVal)) {
+                                            val = rawVal.filter(item => item !== undefined && item !== null && item !== '').join(', ');
+                                        } else if (typeof rawVal === 'object' && rawVal !== null) {
+                                            val = rawVal.label || rawVal.value || rawVal.name || JSON.stringify(rawVal);
+                                        } else if (rawVal !== undefined && rawVal !== null) {
+                                            val = String(rawVal);
+                                        }
+
+                                        if (typeof val === 'string' && val.startsWith('v2:')) {
+                                            val = DataCipher.localDecrypt(val);
+                                        }
+
+                                        if (val && (val.toLowerCase() === 'other' || val.toLowerCase() === 'others')) {
+                                            const otherVal = regObj[`custom_${q.id}_other`] || 
+                                                             regObj[`custom_${qStrId}_other`] || 
+                                                             regObj[`custom_${qIndex}_other`] || 
+                                                             regObj[`${q.id}_other`] || 
+                                                             regObj[`${qStrId}_other`];
+                                            if (otherVal) val = `${val} (${otherVal})`;
+                                        }
+
+                                        const displayVal = val ? val.trim() : '';
+
                                         return (
-                                            <div key={q.id} className="ha-response-item">
+                                            <div key={q.id || qIndex} className="ha-response-item">
                                                 <p className="ha-response-q">{q.text}</p>
-                                                {typeof val === 'string' && (val.startsWith('http') || val.includes('firebasestorage.googleapis.com')) ? (
-                                                    <a href={val} target="_blank" rel="noreferrer" className="ha-response-link">View Submitted Document</a>
+                                                {displayVal.startsWith('http') || displayVal.includes('firebasestorage.googleapis.com') ? (
+                                                    <a href={displayVal} target="_blank" rel="noreferrer" className="ha-response-link">View Submitted Document</a>
                                                 ) : (
-                                                    <p className="ha-response-a">{val || '—'}</p>
+                                                    <p className="ha-response-a">{displayVal || '—'}</p>
                                                 )}
                                             </div>
                                         );

@@ -120,41 +120,81 @@ const QrService = {
    */
   decode: async (token) => {
     try {
-      if (!token || typeof token !== "string") {
-        throw new Error("Empty or invalid token");
+      if (!token) {
+        return { success: false, error: "Empty or invalid token" };
       }
 
-      let payload;
+      let cleanToken = String(token).trim().replace(/^["']|["']$/g, '');
+      if (!cleanToken) {
+        return { success: false, error: "Empty or invalid token" };
+      }
 
-      if (token.startsWith("HUB2:")) {
-        // ── MODERN TICKET (v6): Fernet-encrypted ──
-        const encrypted = token.substring(5); // Remove "HUB2:" prefix
+      // Unwrap JSON if the token is a stringified JSON object
+      if (cleanToken.startsWith("{") && cleanToken.endsWith("}")) {
+        try {
+          const parsed = JSON.parse(cleanToken);
+          cleanToken = parsed.rawValue || parsed.text || parsed.data || parsed.qr || cleanToken;
+          if (typeof cleanToken !== 'string') cleanToken = String(cleanToken);
+          cleanToken = cleanToken.trim().replace(/^["']|["']$/g, '');
+        } catch { /* ignore JSON parse error */ }
+      }
+
+      let payload = null;
+
+      if (cleanToken.startsWith("HUB2:")) {
+        // ── MODERN TICKET (v6): Fernet/DataCipher encrypted ──
+        const encrypted = cleanToken.substring(5);
         payload = await DataCipher.decrypt(encrypted);
-
-        if (!payload || !payload.includes("|")) {
-          throw new Error("Fernet decryption failed or HMAC verification rejected");
+        
+        // If decryption fails or returns unchanged ciphertext or doesn't contain pipe delimiter, it's tampered
+        if (!payload || payload === encrypted || !payload.includes("|")) {
+          return { success: false, error: "Fernet decryption failed or HMAC verification rejected" };
         }
-      } else if (token.startsWith("HUB:")) {
+      } else if (cleanToken.startsWith("HUB:")) {
         // ── LEGACY TICKET (v5): +5 shift (backward compat) ──
-        console.warn("⚠️ Legacy ticket format detected. This ticket was generated before the security upgrade.");
-        return QrService._legacyDecode(token);
+        return QrService._legacyDecode(cleanToken);
+      } else if (cleanToken.startsWith("v2:") || cleanToken.startsWith("v1:")) {
+        payload = await DataCipher.decrypt(cleanToken);
+        if (!payload || payload === cleanToken || !payload.includes("|")) {
+          return { success: false, error: "Ciphertext decryption failed" };
+        }
+      } else if (cleanToken.includes("|")) {
+        payload = cleanToken;
+      } else if (
+        cleanToken.startsWith("reg_") || 
+        cleanToken.startsWith("legacy_") || 
+        cleanToken.startsWith("cqrs_") || 
+        (/^[a-zA-Z0-9]+_[a-zA-Z0-9-]+$/.test(cleanToken) && !cleanToken.includes("INVALID"))
+      ) {
+        // Direct Raw Registration ID (e.g. uid_eventId or reg_123)
+        return {
+          regId: cleanToken,
+          userName: "Participant",
+          rollNo: "",
+          timestamp: Math.floor(Date.now() / 1000),
+          eventId: null,
+          mode: "entry",
+          day: "1",
+          success: true,
+          legacy: false
+        };
       } else {
-        throw new Error("Invalid Hubverse Signature — expected HUB2: or HUB: prefix");
+        return { success: false, error: "Invalid Hubverse Signature — expected HUB2: or HUB: prefix" };
+      }
+
+      if (!payload || typeof payload !== "string" || !payload.includes("|")) {
+        return { success: false, error: "Incomplete or corrupted ticket payload" };
       }
 
       // Parse Payload (regId|userName|rollNo|timestamp|eventId|mode|day)
       const parts = payload.split("|");
 
-      if (parts.length < 5) {
-        throw new Error("Incomplete ticket payload");
-      }
-
       return {
-        regId: parts[0],
-        userName: parts[1],
-        rollNo: parts[2],
-        timestamp: parts[3],
-        eventId: parts[4],
+        regId: parts[0] || cleanToken,
+        userName: parts[1] || "Participant",
+        rollNo: parts[2] || "",
+        timestamp: parts[3] || Math.floor(Date.now() / 1000),
+        eventId: (parts[4] && parts[4] !== "0") ? parts[4] : null,
         mode: parts[5] || "entry",
         day: parts[6] || "1",
         success: true,

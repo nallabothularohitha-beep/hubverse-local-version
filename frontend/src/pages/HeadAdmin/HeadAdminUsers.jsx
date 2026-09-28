@@ -32,6 +32,7 @@ import {
   updateDoc,
   deleteDoc,
   setDoc,
+  addDoc,
   serverTimestamp,
   query,
   limit
@@ -224,6 +225,24 @@ export default function HeadAdminUsers() {
         role: newRole,
         updated_at: serverTimestamp()
       });
+
+      // Audit Log for Role Promotion / Demotion
+      const actorEmail = auth.currentUser?.email || "HeadAdmin";
+      const isPromotion = ["admin", "superadmin", "headadmin", "master", "host"].includes(newRole);
+      await addDoc(collection(db, "security_audit"), {
+        action: isPromotion ? "ROLE_PROMOTED" : "ROLE_DEMOTED",
+        actor: actorEmail,
+        target: user.email || user.name || user.id,
+        targetUserId: user.id,
+        targetName: user.name || "",
+        previousRole: currentRole,
+        newRole: newRole,
+        status: isPromotion ? "PROMOTED" : "DEMOTED",
+        severity: isPromotion ? "HIGH" : "INFO",
+        timestamp: serverTimestamp(),
+        time: new Date().toLocaleString(),
+        ip: window.location.hostname || "127.0.0.1"
+      }).catch((e) => console.warn("Audit log write warning:", e));
     } catch (err) {
       console.warn("Role update failed:", err);
     }
@@ -272,6 +291,22 @@ export default function HeadAdminUsers() {
       };
 
       await setDoc(newDocRef, userPayload);
+
+      // Audit Log for Role Assignment
+      await addDoc(collection(db, "security_audit"), {
+        action: "ROLE_ASSIGNED",
+        actor: auth.currentUser?.email || "HeadAdmin",
+        target: newUser.email.trim().toLowerCase(),
+        targetName: newUser.name.trim(),
+        assignedRole: newUser.role,
+        newRole: newUser.role,
+        status: "ASSIGNED",
+        severity: ["admin", "superadmin", "headadmin"].includes(newUser.role) ? "HIGH" : "INFO",
+        timestamp: serverTimestamp(),
+        time: new Date().toLocaleString(),
+        ip: window.location.hostname || "127.0.0.1"
+      }).catch((e) => console.warn("Audit log write warning:", e));
+
       setShowAddModal(false);
       setNewUser({ name: "", email: "", role: "student", institute: "", roll_no: "", phone: "", branch: "", year: "" });
       await fetchUsers();
@@ -301,6 +336,29 @@ export default function HeadAdminUsers() {
         year: selectedUserForEdit.year || "",
         updated_at: serverTimestamp()
       });
+
+      // Audit Log if role was changed
+      const oldUser = users.find(u => u.id === selectedUserForEdit.id);
+      const oldRole = (oldUser?.role || "student").toLowerCase();
+      const newRole = (selectedUserForEdit.role || "student").toLowerCase();
+
+      if (oldRole !== newRole) {
+        const isPromotion = ["admin", "superadmin", "headadmin", "master", "host"].includes(newRole) && !["admin", "superadmin", "headadmin", "master"].includes(oldRole);
+        await addDoc(collection(db, "security_audit"), {
+          action: isPromotion ? "ROLE_PROMOTED" : "ROLE_UPDATED",
+          actor: auth.currentUser?.email || "HeadAdmin",
+          target: selectedUserForEdit.email || selectedUserForEdit.name || selectedUserForEdit.id,
+          targetUserId: selectedUserForEdit.id,
+          targetName: selectedUserForEdit.name || "",
+          previousRole: oldRole,
+          newRole: newRole,
+          status: isPromotion ? "PROMOTED" : "ASSIGNED",
+          severity: isPromotion ? "HIGH" : "INFO",
+          timestamp: serverTimestamp(),
+          time: new Date().toLocaleString(),
+          ip: window.location.hostname || "127.0.0.1"
+        }).catch((e) => console.warn("Audit log write warning:", e));
+      }
 
       setUsers(prev => prev.map(u => u.id === selectedUserForEdit.id ? { ...u, ...selectedUserForEdit } : u));
       setSelectedUserForEdit(null);

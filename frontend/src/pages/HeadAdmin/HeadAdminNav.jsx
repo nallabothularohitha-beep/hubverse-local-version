@@ -63,6 +63,12 @@ export default function HeadAdminNav() {
           Registry
         </NavLink>
         <NavLink
+          to="/headadmin/events"
+          className={({ isActive }) => `ha-nav-link ${isActive ? "ha-nav-link--active" : ""}`}
+        >
+          Events
+        </NavLink>
+        <NavLink
           to="/headadmin/users"
           className={({ isActive }) => `ha-nav-link ${isActive ? "ha-nav-link--active" : ""}`}
         >
@@ -73,6 +79,12 @@ export default function HeadAdminNav() {
           className={({ isActive }) => `ha-nav-link ${isActive ? "ha-nav-link--active" : ""}`}
         >
           Broadcast
+        </NavLink>
+        <NavLink
+          to="/headadmin/approvals"
+          className={({ isActive }) => `ha-nav-link ${isActive ? "ha-nav-link--active" : ""}`}
+        >
+          Approvals
         </NavLink>
         <NavLink
           to="/headadmin/audit"

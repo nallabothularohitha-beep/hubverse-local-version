@@ -8,6 +8,9 @@ export default defineConfig({
     react(),
     nodePolyfills(),
   ],
+  esbuild: {
+    drop: ['console', 'debugger']
+  },
   optimizeDeps: {
     exclude: ['framer-motion']
   },
@@ -15,6 +18,9 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 3224,
     allowedHosts: ["dev.hubverse.in"],
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+    },
     hmr: {
     },
     proxy: {

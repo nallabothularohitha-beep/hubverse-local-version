@@ -98,7 +98,6 @@ function Networking() {
 
       // Check Cache for Initial Load
       if (!debouncedSearch && activeFilter === 'all') {
-        console.log("📡 DISCOVERY: Initializing Fresh Pulse (Cache v5)...");
         const cache = localStorage.getItem(cacheKey);
         const cacheTime = localStorage.getItem(cacheTimeKey);
         if (cache && cacheTime && (Date.now() - parseInt(cacheTime) < 30 * 60 * 1000)) {
@@ -181,7 +180,6 @@ function Networking() {
 
       // Only enrich the final matched candidates (max 20 to keep it fast)
       const enrichedUsers = await IdentityService.getDetailsBatch(usersToEnrich.slice(0, 20));
-      console.log(`📡 RAW FETCH: Found ${enrichedUsers.length} matches.`);
       
       const finalUsers = enrichedUsers
         .map(u => {
@@ -234,7 +232,6 @@ function Networking() {
       } else {
         setNetworkUsers(processedUsers);
         if (!debouncedSearch && activeFilter === 'all') {
-          console.log("📡 DISCOVERY: Anchoring Fresh Data (Cache v5)...");
           localStorage.setItem(cacheKey, JSON.stringify(processedUsers));
           localStorage.setItem(cacheTimeKey, Date.now().toString());
         }
@@ -288,8 +285,6 @@ function Networking() {
       setRequests({ incoming: [], outgoing: [] });
       return;
     }
-
-    console.log("📡 NETWORKING PULSE: Initializing deep-resolve social stream...");
 
     const socialQuery = query(
       collection(db, "connections"), 

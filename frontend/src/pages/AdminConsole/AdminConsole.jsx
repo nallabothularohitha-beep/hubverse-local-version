@@ -69,6 +69,7 @@ const timeAgo = (timestamp) => {
 
 const ACTIVITY_META = {
   EVENT_CREATED : { icon: ICON_ACT1, title: 'New Event Created'        },
+  EVENT_DELETED : { icon: ICON_ACT1, title: 'Event Deleted'            },
   REGISTRATION  : { icon: ICON_ACT2, title: 'New Registrations'        },
   REVENUE       : { icon: ICON_ACT3, title: 'Revenue Recorded'         },
   REPORT        : { icon: ICON_ACT1, title: 'Monthly Report Generated' },
@@ -80,13 +81,13 @@ const getActivityMeta = (action = '') => {
 };
 
 function AdminConsole() {
-  const { user: authContextUser } = useAuth() || {};
+  const { user: authContextUser, userData } = useAuth() || {};
   const navigate = useNavigate();
   const currentUser = auth.currentUser;
 
   // ── State ──
   const [recentActivity, setRecentActivity] = useState([]);
-  const [dashStats, setDashStats]           = useState({ activeEvents: 0, registrations: 0, revenue: 'N/A', checkinsToday: 0 });
+  const [dashStats, setDashStats]           = useState({ activeEvents: 0, registrations: 0, revenue: '₹0', checkinsToday: 0 });
   const [txOverview, setTxOverview]         = useState({ revenue: '₹0.00', expenses: '₹0.00', profit: '₹0.00' });
   const [dashLoading, setDashLoading]       = useState(true);
 
@@ -160,13 +161,27 @@ function AdminConsole() {
 
   const isMyAdminActivity = useCallback((item) => {
     const user = auth.currentUser || currentUser;
-    if (user?.uid && item.performed_by?.uid === user.uid) return true;
-    if (user?.email && item.performed_by?.email?.toLowerCase() === user.email?.toLowerCase()) return true;
-    if (item.performed_by?.name?.toLowerCase().includes("admin") || item.performed_by?.email?.toLowerCase().includes("admin")) {
-      return true;
-    }
+    if (!user) return false;
+    const userRole = (userData?.role || '').toLowerCase();
+    const isHead = userRole === 'headadmin' || userRole === 'master';
+    if (isHead) return true;
+
+    if (user.uid && (
+      item.performed_by?.uid === user.uid ||
+      item.performedBy?.uid === user.uid ||
+      item.eventOwnerUid === user.uid ||
+      item.targetUid === user.uid
+    )) return true;
+
+    if (user.email && (
+      item.performed_by?.email?.toLowerCase() === user.email?.toLowerCase() ||
+      item.performedBy?.email?.toLowerCase() === user.email?.toLowerCase() ||
+      item.eventOwnerEmail?.toLowerCase() === user.email?.toLowerCase() ||
+      item.targetEmail?.toLowerCase() === user.email?.toLowerCase()
+    )) return true;
+
     return false;
-  }, [currentUser]);
+  }, [currentUser, userData]);
 
   // Close nav dropdowns on outside click
   useEffect(() => {
@@ -184,42 +199,102 @@ function AdminConsole() {
     navigate('/login');
   };
 
-  // Fetch Dashboard Stats & Activity
+  // Fetch Dashboard Stats & Activity (Scoped to Admin's own events)
   const fetchDashboardData = async () => {
     setDashLoading(true);
     try {
-      const [regCount, statsSnap, eventCount, festCount] = await Promise.all([
-        getCountFromServer(query(collection(db, "registrations"), where("status", "in", ["approved", "pending"]), where("email", ">=", " "))),
-        getDoc(doc(db, "metadata", "stats")),
-        getCountFromServer(collection(db, "events")),
-        getCountFromServer(collection(db, "fests"))
-      ]);
+      const user = auth.currentUser || currentUser;
+      const uid = user?.uid;
+      const userRole = (userData?.role || '').toLowerCase();
+      const isHead = userRole === 'headadmin' || userRole === 'master';
 
-      const eventsTotal = (eventCount.data?.()?.count || 0) + (festCount.data?.()?.count || 0);
-      const regsTotal   = regCount.data?.()?.count || 0;
+      let eventsTotal = 0;
+      let regsTotal = 0;
+      let totalRevenueVal = 0;
+      let checkinsTodayCount = 0;
+      let totalExpensesVal = 0;
 
-      const rawRevenue = statsSnap.exists() ? statsSnap.data().revenue : undefined;
-      const formattedRevenue = (rawRevenue !== undefined && rawRevenue !== null)
-        ? `₹${Number(rawRevenue).toLocaleString('en-IN')}`
-        : '₹0';
+      if (isHead) {
+        // Platform leadership sees global platform stats
+        const [regCount, statsSnap, eventCount, festCount] = await Promise.all([
+          getCountFromServer(query(collection(db, "registrations"), where("status", "in", ["approved", "pending"]), where("email", ">=", " "))),
+          getDoc(doc(db, "metadata", "stats")),
+          getCountFromServer(collection(db, "events")),
+          getCountFromServer(collection(db, "fests"))
+        ]);
+        eventsTotal = (eventCount.data?.()?.count || 0) + (festCount.data?.()?.count || 0);
+        regsTotal = regCount.data?.()?.count || 0;
+        totalRevenueVal = statsSnap.exists() ? (statsSnap.data().revenue || 0) : 0;
+        checkinsTodayCount = statsSnap.exists() ? (statsSnap.data().checkinsToday || 0) : 0;
+      } else if (uid) {
+        // Regular Admin / Host: fetch ONLY stats for events/fests owned or co-managed by THIS admin
+        const [qEventsOwnedSnap, qEventsDelSnap, qFestsOwnedSnap] = await Promise.all([
+          getDocs(query(collection(db, "events"), where("hostUid", "==", uid))),
+          getDocs(query(collection(db, "events"), where("admins", "array-contains", uid))),
+          getDocs(query(collection(db, "fests"), where("hostUid", "==", uid)))
+        ]);
+
+        const myEventMap = new Map();
+        qEventsOwnedSnap.docs.forEach(d => myEventMap.set(d.id, { id: d.id, ...d.data() }));
+        qEventsDelSnap.docs.forEach(d => myEventMap.set(d.id, { id: d.id, ...d.data() }));
+        qFestsOwnedSnap.docs.forEach(d => myEventMap.set(d.id, { id: d.id, ...d.data() }));
+
+        const myEventIds = Array.from(myEventMap.keys());
+        eventsTotal = myEventIds.length;
+
+        if (myEventIds.length > 0) {
+          // Chunk event IDs into batches of 30 for Firestore `in` queries
+          const chunks = [];
+          for (let i = 0; i < myEventIds.length; i += 30) {
+            chunks.push(myEventIds.slice(i, i + 30));
+          }
+
+          for (const chunk of chunks) {
+            // Registrations for this admin's events
+            const regSnap = await getDocs(query(collection(db, "registrations"), where("eventId", "in", chunk))).catch(() => ({ docs: [] }));
+            regSnap.docs?.forEach(docSnap => {
+              const reg = docSnap.data();
+              if (reg.status !== 'payment_pending' && reg.status !== 'cancelled' && reg.status !== 'rejected') {
+                regsTotal++;
+                const amt = Number(reg.finalPrice || reg.amount || reg.amountPaid || reg.ticketPrice || 0);
+                totalRevenueVal += amt;
+              }
+              if (reg.checkedIn || reg.status === 'checked_in') {
+                checkinsTodayCount++;
+              }
+            });
+
+            // Ledger expenses for this admin's events
+            const ledgerSnap = await getDocs(query(collection(db, "event_ledger"), where("eventId", "in", chunk))).catch(() => ({ docs: [] }));
+            ledgerSnap.docs?.forEach(docSnap => {
+              const item = docSnap.data();
+              totalExpensesVal += Number(item.amount || 0);
+            });
+          }
+        }
+      }
+
+      const formattedRevenue = `₹${totalRevenueVal.toLocaleString('en-IN')}`;
+      const formattedExpenses = `₹${totalExpensesVal.toLocaleString('en-IN')}`;
+      const formattedProfit = `₹${Math.max(0, totalRevenueVal - totalExpensesVal).toLocaleString('en-IN')}`;
 
       setDashStats({
         activeEvents  : eventsTotal,
         registrations : regsTotal,
         revenue       : formattedRevenue,
-        checkinsToday : statsSnap.exists() ? (statsSnap.data().checkinsToday || 0) : 0,
+        checkinsToday : checkinsTodayCount,
       });
 
       setTxOverview({
         revenue : formattedRevenue,
-        expenses: '₹0.00',
-        profit  : formattedRevenue
+        expenses: formattedExpenses,
+        profit  : formattedProfit
       });
 
       // Capped Activity for Admin
       const actQ = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"), limit(100));
-      const actSnap = await getDocs(actQ);
-      setRecentActivity(actSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const actSnap = await getDocs(actQ).catch(() => ({ docs: [] }));
+      setRecentActivity(actSnap.docs?.map(d => ({ id: d.id, ...d.data() })) || []);
     } catch (err) {
       console.error("Admin Dashboard Fetch Error:", err);
     } finally {
@@ -229,7 +304,7 @@ function AdminConsole() {
 
   useEffect(() => {
     fetchDashboardData();
-  }, []);
+  }, [currentUser, userData]);
 
   // ── Action cards for the Admin Dashboard ──
   const actionCards = [

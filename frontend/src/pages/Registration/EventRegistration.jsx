@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useThrottle } from '../../hooks/usePerformance';
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,10 +25,11 @@ import NotificationService from '../../services/NotificationService';
 import { normalizeInstitute } from '../../utils/DataNormalizer';
 import { validateAudienceEligibility } from '../../utils/audienceValidation';
 import ScheduleModal from './ScheduleModal';
+import QrModal from '../../components/MyEvents/QrModal';
 
 import { useCinematicScroll } from '../../utils/useCinematicScroll';
 
-import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle, Loader2, Upload } from 'lucide-react';
+import { Clock, Users, MapPin, Calendar, Ticket as LucideTicket, Share2 as LucideShare2, Check, Lock, Tag, ChevronDown, AlertCircle as LucideAlertCircle, Loader2, Upload, Phone, Mail, PhoneCall } from 'lucide-react';
 
 import certificateIcon from "../../assets/certificate.png";
 import foodCouponIcon from "../../assets/food-coupon.png";
@@ -113,7 +115,7 @@ const EventRegistration = () => {
   });
   const [registering, setRegistering] = useState(false);
   const [isFull, setIsFull] = useState(false);
-  const [platformGst, setPlatformGst] = useState(18); // Default to 18% if not found
+  const [platformGst, setPlatformGst] = useState(2.7); // Default to 2.7% if not found
   const [shareFeedback, setShareFeedback] = useState("");
   const [saved, setSaved] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -133,6 +135,7 @@ const EventRegistration = () => {
   const [selectedMembership, setSelectedMembership] = useState(null);
   const [selectedServices, setSelectedServices] = useState([]);
   const [showCouponField, setShowCouponField] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
 
   const currentTeamSizeMin = selectedMembership?.minTeamSize || event?.teamSizeMin || 1;
   const currentTeamSizeMax = selectedMembership?.maxTeamSize || event?.teamSizeMax || 4;
@@ -618,8 +621,15 @@ const EventRegistration = () => {
 
         // FETCH GLOBAL GST CONFIG
         const configSnap = await getDoc(doc(db, "metadata", "global_config"));
-        if (configSnap.exists()) {
-          setPlatformGst(configSnap.data().platform_gst || 0);
+        if (configSnap.exists() && configSnap.data().platform_gst !== undefined) {
+          let liveGst = configSnap.data().platform_gst;
+          if (liveGst === 3.5 || liveGst === 18) {
+            liveGst = 2.7;
+            setDoc(doc(db, "metadata", "global_config"), { platform_gst: 2.7 }, { merge: true }).catch(() => {});
+          }
+          setPlatformGst(liveGst);
+        } else {
+          setPlatformGst(2.7);
         }
 
         // SMART AUTO-SELECT
@@ -678,17 +688,37 @@ const EventRegistration = () => {
             }
 
             if (liveUserData && liveUserData.role?.toLowerCase() !== 'master') {
+              let decryptedRollNo = liveUserData.roll_no || "";
+              let decryptedBranch = liveUserData.branch || "";
+              let decryptedPhone = liveUserData.phone || "";
+              let decryptedJobTitle = liveUserData.job_title || liveUserData.title || liveUserData.designation || "";
+              let decryptedCompany = liveUserData.company || "";
+              let decryptedInstitute = liveUserData.institute || liveUserData.institute_name || liveUserData.university || "";
+
+              try {
+                if (DataCipher) {
+                  decryptedRollNo = await DataCipher.decrypt(decryptedRollNo);
+                  decryptedBranch = await DataCipher.decrypt(decryptedBranch);
+                  decryptedPhone = await DataCipher.decrypt(decryptedPhone);
+                  decryptedJobTitle = await DataCipher.decrypt(decryptedJobTitle);
+                  decryptedCompany = await DataCipher.decrypt(decryptedCompany);
+                  decryptedInstitute = await DataCipher.decrypt(decryptedInstitute);
+                }
+              } catch (decErr) {
+                console.warn("Field decryption notice in EventRegistration:", decErr);
+              }
+
               const role = (liveUserData.role || 'student').toLowerCase();
               const isStudent = role === 'student';
               
-              const hasJobTitle = (liveUserData.job_title?.trim() || liveUserData.title?.trim() || liveUserData.designation?.trim());
-              const hasInstitute = (liveUserData.institute?.trim() || liveUserData.institute_name?.trim() || liveUserData.university?.trim());
+              const hasJobTitle = Boolean(decryptedJobTitle?.trim());
+              const hasInstitute = Boolean(decryptedInstitute?.trim());
 
-              const missingRollNo = (isStudent && !liveUserData.roll_no?.trim());
-              const missingBranch = (isStudent && !liveUserData.branch?.trim());
+              const missingRollNo = (isStudent && !decryptedRollNo?.trim());
+              const missingBranch = (isStudent && !decryptedBranch?.trim());
               const missingJobTitle = (!isStudent && !hasJobTitle);
-              const missingCompany = (role === 'industry' && !liveUserData.company?.trim());
-              const missingPhone = (!liveUserData.phone?.trim());
+              const missingCompany = (role === 'industry' && !decryptedCompany?.trim());
+              const missingPhone = (!decryptedPhone?.trim());
               const missingInstitute = (role !== 'industry' && !hasInstitute);
 
               const isMissingDetails = missingRollNo || missingBranch || missingJobTitle || missingCompany || missingPhone || missingInstitute;
@@ -703,13 +733,6 @@ const EventRegistration = () => {
                     : "missing Phone, Organization, or Designation details";
                 alert(`Wait! Your profile is incomplete (${missingText}). Please complete your profile details first.`);
                 
-                // Force setup_completed: false to prompt the stepper on redirect
-                await updateDoc(doc(db, "users", uid), { setup_completed: false });
-                
-                // Update local storage to keep state in sync
-                userData.setup_completed = false;
-                localStorage.setItem('user', JSON.stringify(userData));
-
                 exitNavigate('/'); // Redirect to home where the stepper will trigger
                 return;
               }
@@ -1365,14 +1388,47 @@ const EventRegistration = () => {
             formData: formData,
             last_updated: serverTimestamp()
           };
+          const hostUids = new Set();
+          if (event.hostUid) hostUids.add(event.hostUid);
+          if (event.hostId) hostUids.add(event.hostId);
+          if (event.organizerId) hostUids.add(event.organizerId);
+          if (event.uid) hostUids.add(event.uid);
+          if (event.createdBy) hostUids.add(event.createdBy);
+          if (event.creatorId) hostUids.add(event.creatorId);
+          if (event.creatorUid) hostUids.add(event.creatorUid);
+          if (event.user_id) hostUids.add(event.user_id);
+          if (event.adminId) hostUids.add(event.adminId);
+          if (event.authorId) hostUids.add(event.authorId);
+          if (Array.isArray(event.admins)) {
+            event.admins.forEach(id => { if (id) hostUids.add(id); });
+          }
+          if (Array.isArray(event.delegatedAdmins)) {
+            event.delegatedAdmins.forEach(id => { if (id) hostUids.add(id); });
+          }
+
+          const requesterName = currentUser?.displayName || currentUser?.email || formData.fullName || formData.name || 'An attendee';
+          const hostNotificationPromises = (isPendingApproval && hostUids.size > 0)
+            ? Array.from(hostUids).map(hUid => 
+                NotificationService.sendHostApprovalRequestNotification(hUid, requesterName, event.title || event.name, eventId, uid)
+              )
+            : [];
+          
+          const safeRegistrationDataPayload = {
+            registration_data: regData.registration_data || formData,
+            formData: formData,
+            foodChoice: regData.foodChoice || null,
+            vehicleEntry: regData.vehicleEntry || null,
+            last_updated: serverTimestamp()
+          };
           
           await Promise.allSettled([
-            setDoc(regRef, hardeningPayload, { merge: true }),
+            setDoc(regRef, safeRegistrationDataPayload, { merge: true }),
             setDoc(userSubRegRef, hardeningPayload, { merge: true }),
             paymentInfo ? NotificationService.sendPaymentNotification(uid, totalPayable, event.title || event.name) : Promise.resolve(),
             isPendingApproval 
               ? NotificationService.sendApprovalRequestSubmittedNotification(uid, event.title || event.name)
               : NotificationService.sendRegistrationNotification(uid, event.title || event.name, regData.status),
+            ...hostNotificationPromises,
             ...verifiedMembers.map(m => 
               isPendingApproval 
                 ? NotificationService.sendApprovalRequestSubmittedNotification(m.uid, event.title || event.name)
@@ -1765,6 +1821,8 @@ const EventRegistration = () => {
                 >
                   <div style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'center' }}>
                     <input
+                      id="coupon-input"
+                      name="couponCode"
                       type="text"
                       className="coupon-input"
                       placeholder="ENTER COUPON"
@@ -1961,7 +2019,13 @@ const EventRegistration = () => {
           ) : (
             <button
               className="get-ticket-btn success"
-              onClick={() => exitNavigate('/my-events')}
+              onClick={() => {
+                if (userRegistration) {
+                  setIsQrModalOpen(true);
+                } else {
+                  exitNavigate('/my-events');
+                }
+              }}
               style={{ width: '100%', margin: 0 }}
             >
               <span>OPEN PASS</span>
@@ -2076,7 +2140,7 @@ const EventRegistration = () => {
       </AnimatePresence>
 
       {/* Custom Alert Modal */}
-      {alertModalMessage && (
+      {alertModalMessage && createPortal(
         <div className="custom-error-modal-overlay">
           <div className="custom-error-modal">
             <div className="error-icon"></div>
@@ -2084,7 +2148,8 @@ const EventRegistration = () => {
             <p>{alertModalMessage}</p>
             <button onClick={() => setAlertModalMessage("")}>Acknowledge</button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Status Banner */}
@@ -2172,8 +2237,8 @@ const EventRegistration = () => {
                 className="scroll-to-content-btn"
                 onClick={() =>
                   isRegistered
-                    ? exitNavigate('/my-events')
-                    : document.querySelector(event.enableDirectRegistration === false ? '.sub-events-section, .content-left' : '.main-content-wrapper')?.scrollIntoView({ behavior: 'smooth' })
+                    ? (userRegistration ? setIsQrModalOpen(true) : exitNavigate('/my-events'))
+                    : document.querySelector('.mobile-only-ticket-container, .sub-events-section, .content-left, .main-content-wrapper')?.scrollIntoView({ behavior: 'smooth' })
                 }
               >
                 <span>
@@ -2367,9 +2432,77 @@ const EventRegistration = () => {
         {/* ── LEFT COLUMN ── */}
         <div className="content-left">
 
+          {/* ─ Mobile Ticket Card (Visible only on mobile) ─ */}
+          <div className="mobile-only-ticket-container">
+            {event.enableDirectRegistration !== false || isRegistered ? (
+              renderTicketCard()
+            ) : (
+              <div className="fest-hub-side-card" style={{
+                background: '#3D2D26',
+                borderRadius: '24px',
+                padding: '24px',
+                color: '#FDF9F4',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                boxShadow: '0 12px 32px rgba(44, 24, 16, 0.15)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                marginBottom: '24px'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(232, 213, 189, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#E8D5BD' }}>
+                    <LucideTicket size={20} />
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '1px', opacity: 0.6, fontWeight: '700' }}>FEST HUB</span>
+                    <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: '#FDF9F4' }}>Multi-Event Festival</h4>
+                  </div>
+                </div>
+                <p style={{ margin: 0, fontSize: '13px', lineHeight: '1.5', color: 'rgba(253, 249, 244, 0.75)' }}>
+                  Direct ticket purchasing for this fest container is disabled. Explore and register for individual sub-events below.
+                </p>
+                {subEvents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => document.querySelector('.sub-events-section')?.scrollIntoView({ behavior: 'smooth' })}
+                    style={{
+                      background: '#E8D5BD',
+                      color: '#2C1810',
+                      border: 'none',
+                      borderRadius: '12px',
+                      padding: '12px 18px',
+                      fontWeight: '800',
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                      letterSpacing: '0.5px',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    View {subEvents.length} Sub-Event{subEvents.length > 1 ? 's' : ''}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* ─ Already registered ─ */}
               {event.enableDirectRegistration !== false && !isRegistered && (
                 <>
+                {isRegistrationClosed ? (
+                  <div style={{
+                    background: '#FBF4EA', padding: '20px 26px', borderRadius: '16px',
+                    border: '1.5px solid rgba(139,90,43,0.3)', color: '#3D2C24', fontWeight: '700',
+                    display: 'flex', alignItems: 'center', gap: '12px', maxWidth: '440px',
+                    boxShadow: '0 10px 30px rgba(44,24,16,0.12)', marginBottom: '32px'
+                  }}>
+                    <Lock size={22} style={{ flexShrink: 0, color: '#8B5A2B' }} />
+                    <span>
+                      {event.registrationClosed
+                        ? 'Registration is currently closed by the host. No inputs are being accepted.'
+                        : 'Registration for this event has ended.'}
+                    </span>
+                  </div>
+                ) : (
                 <motion.section 
               className="section registration-form-section active-step" 
               data-step="1" 
@@ -2412,29 +2545,7 @@ const EventRegistration = () => {
                   </div>
                 </div>
               )}
-              {isRegistrationClosed && !isRegistered && (
-                <div style={{
-                  position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-                  background: 'rgba(61,45,38,0.35)',
-                  backdropFilter: 'blur(3px)', zIndex: 10,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '24px',
-                  padding: '20px'
-                }}>
-                  <div style={{
-                    background: '#FBF4EA', padding: '20px 26px', borderRadius: '16px',
-                    border: '1.5px solid rgba(139,90,43,0.3)', color: '#3D2C24', fontWeight: '700',
-                    display: 'flex', alignItems: 'center', gap: '12px', maxWidth: '440px',
-                    boxShadow: '0 20px 45px rgba(44,24,16,0.25)'
-                  }}>
-                    <Lock size={22} style={{ flexShrink: 0, color: '#8B5A2B' }} />
-                    <span>
-                      {event.registrationClosed
-                        ? 'Registration is currently closed by the host. No inputs are being accepted.'
-                        : 'Registration for this event has ended.'}
-                    </span>
-                  </div>
-                </div>
-              )}
+
               {/* ─ Smart Membership & Registration Details ─ */}
               {/* 1. Membership / Pricing */}
                 {event.isPaidEvent && event.membershipPricing?.length > 0 && (
@@ -2487,6 +2598,8 @@ const EventRegistration = () => {
                           {selectedMembership.verificationQuestion} <span className="required">*</span>
                         </label>
                         <input
+                          id={`membership_verify_${selectedMembership.id}`}
+                          name={`membership_verify_${selectedMembership.id}`}
                           type="text"
                           className={`form-input ${validationErrors?.[`membership_verify_${selectedMembership.id}`] ? 'error' : ''}`}
                           placeholder="Enter details here..."
@@ -2547,19 +2660,21 @@ const EventRegistration = () => {
                   {(teamSize !== null) && (
                   <div className="form-grid" style={{ marginTop: currentTeamSizeMax > currentTeamSizeMin ? '28px' : '0' }}>
                     <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                      <label className="form-label">Team Name <span className="required">*</span></label>
-                      <input type="text" className={`form-input ${validationErrors?.teamName ? 'error' : ''}`} placeholder="e.g. The Innovators"
+                      <label className="form-label" htmlFor="teamName">Team Name <span className="required">*</span></label>
+                      <input id="teamName" name="teamName" type="text" className={`form-input ${validationErrors?.teamName ? 'error' : ''}`} placeholder="e.g. The Innovators"
                         value={teamName} onChange={e => setTeamName(e.target.value)} />
                       {validationErrors?.teamName && <span className="field-error">{validationErrors.teamName}</span>}
                     </div>
                     {Array.from({ length: Math.max((teamSize || currentTeamSizeMin) - 1, 0) }).map((_, i) => (
                       <div className="form-group" key={`m-${i}`}>
-                        <label className="form-label">
+                        <label className="form-label" htmlFor={`teamEmail_${i}`}>
                           Member {i + 2} Email
                           <span className="required"> *</span>
                         </label>
                         <div className="verify-member-container" style={{ display: 'flex', gap: '10px', width: '100%', alignItems: 'center' }}>
                           <input
+                            id={`teamEmail_${i}`}
+                            name={`teamEmail_${i}`}
                             type="email"
                             className="form-input"
                             placeholder="member@college.edu"
@@ -2710,7 +2825,7 @@ const EventRegistration = () => {
                               <option value="Other">Other</option>
                             </select>
                           ) : field.type === 'select' ? (
-                            <select className={`form-input ${validationErrors?.[field.id] ? 'error' : ''}`}
+                            <select id={field.id} name={field.id} className={`form-input ${validationErrors?.[field.id] ? 'error' : ''}`}
                               value={formData[field.id] || ''}
                               onChange={e => handleInputChange(field.id, e.target.value)}
                               required={field.required}>
@@ -2718,7 +2833,7 @@ const EventRegistration = () => {
                               {field.options.map(o => <option key={o} value={o}>{o}</option>)}
                             </select>
                           ) : (
-                            <input type={field.type || 'text'} className={`form-input ${validationErrors?.[field.id] ? 'error' : ''}`}
+                            <input id={field.id} name={field.id} type={field.type || 'text'} className={`form-input ${validationErrors?.[field.id] ? 'error' : ''}`}
                               placeholder={`Enter ${field.label}`}
                               required={field.required}
                               value={formData[field.id] || ''}
@@ -2847,6 +2962,7 @@ const EventRegistration = () => {
                                   </div>
                                   <input
                                     id={`file_input_${q.id}`}
+                                    name={`file_input_${q.id}`}
                                     type="file"
                                     accept="image/jpeg,image/png"
                                     style={{ display: 'none' }}
@@ -2902,7 +3018,7 @@ const EventRegistration = () => {
                                       <input
                                         type="text"
                                         className={`form-input ${validationErrors?.[`custom_${q.id}_other`] ? 'error' : ''}`}
-                                        placeholder="Please specify"
+                                        id={`custom_${q.id}_other`} name={`custom_${q.id}_other`} placeholder="Please specify"
                                         style={{ marginTop: '10px' }}
                                         value={formData[`custom_${q.id}_other`] || ''}
                                         onChange={e => handleInputChange(`custom_${q.id}_other`, e.target.value)}
@@ -2913,7 +3029,7 @@ const EventRegistration = () => {
                                 </>
                                 )
                               ) : (
-                                <input type="text" className={`form-input ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`} placeholder="Your answer"
+                                <input type="text" className={`form-input ${validationErrors?.[`custom_${q.id}`] ? 'error' : ''}`} id={`custom_${q.id}`} name={`custom_${q.id}`} placeholder="Your answer"
                                   value={formData[`custom_${q.id}`] || ''}
                                   onChange={e => handleInputChange(`custom_${q.id}`, e.target.value)} />
                               )}
@@ -2924,9 +3040,10 @@ const EventRegistration = () => {
                   </div>
                 )}
             </motion.section>
+            )}
 
-          {/* ─ Service add-ons — only rendered when the host has enabled at least one ─ */}
-          {enabledServiceKeys.length > 0 && (
+          {/* ─ Service add-ons — only rendered when open & the host has enabled at least one ─ */}
+          {!isRegistrationClosed && enabledServiceKeys.length > 0 && (
           <motion.section
             className="section service-addons-section"
             data-step="4"
@@ -2964,13 +3081,6 @@ const EventRegistration = () => {
           </motion.section>
           )}
           </>
-        )}
-
-        {/* ─ Mobile Ticket Card (Visible only on mobile) ─ */}
-        {event.enableDirectRegistration !== false && (
-          <div className="mobile-only-ticket-container">
-            {renderTicketCard()}
-          </div>
         )}
 
         {/* ─ Registration Status (Pending Approval, Rejected, or Confirmed) ─ */}
@@ -3145,6 +3255,128 @@ const EventRegistration = () => {
                     <div className="prize-info">
                       <span className="prize-amount">{p.amount || p.amt}</span>
                       <span className="prize-label">{p.label || p.lbl || `Prize ${i + 1}`}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.section>
+          );
+        })()}
+
+        {/* ─ Event Contacts / Point of Contact (POC) ─ */}
+        {(() => {
+          const contacts = (Array.isArray(event.contactPersons) ? event.contactPersons : [])
+            .filter(c => c && (c.name?.trim() || c.phone?.trim() || c.email?.trim()));
+          
+          const fallbackPOC = (!contacts.length && (event.pocName || event.contactName || event.organizerName || event.coordinatorName))
+            ? [{
+                name: event.pocName || event.contactName || event.organizerName || event.coordinatorName,
+                phone: event.pocPhone || event.contactPhone || event.organizerPhone || event.phone || '',
+                email: event.pocEmail || event.contactEmail || event.organizerEmail || event.email || ''
+              }]
+            : [];
+
+          const displayContacts = contacts.length > 0 ? contacts : fallbackPOC;
+          if (!displayContacts.length) return null;
+
+          return (
+            <motion.section 
+              className="section poc-contact-section" 
+              data-step="9"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              style={{
+                marginTop: '32px',
+                padding: '24px 28px',
+                background: '#FDF9F4',
+                borderRadius: '24px',
+                border: '1.5px solid rgba(139, 90, 43, 0.15)',
+                boxShadow: '0 8px 24px rgba(44, 24, 16, 0.05)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '36px', height: '36px', borderRadius: '10px',
+                  background: 'rgba(139, 90, 43, 0.12)', color: '#8B5A2B',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center'
+                }}>
+                  <PhoneCall size={18} />
+                </div>
+                <div>
+                  <h2 className="section-title" style={{ margin: 0, fontSize: '18px', fontWeight: '800', color: '#2C1810' }}>
+                    Event Contacts & POC
+                  </h2>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#665147' }}>
+                    Reach out directly to the event organizers for queries
+                  </p>
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                gap: '16px'
+              }}>
+                {displayContacts.map((poc, idx) => (
+                  <div key={idx} style={{
+                    background: '#FFFFFF',
+                    padding: '16px 20px',
+                    borderRadius: '16px',
+                    border: '1px solid rgba(139, 90, 43, 0.12)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{
+                        width: '34px', height: '34px', borderRadius: '50%',
+                        background: '#F3E8DC', color: '#8B5A2B',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontWeight: '700', fontSize: '14px', flexShrink: 0
+                      }}>
+                        {(poc.name || 'P')[0].toUpperCase()}
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '15px', fontWeight: '700', color: '#2C1810' }}>
+                          {poc.name || `Point of Contact ${idx + 1}`}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#8B5A2B', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                          Organizing Team
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {poc.phone && (
+                        <a 
+                          href={`tel:${poc.phone}`}
+                          style={{
+                            display: 'flex', alignItems: 'center', gap: '8px',
+                            fontSize: '13px', color: '#3D2D26', textDecoration: 'none',
+                            fontWeight: '600', background: 'rgba(139, 90, 43, 0.05)',
+                            padding: '8px 12px', borderRadius: '10px'
+                          }}
+                        >
+                          <Phone size={14} color="#8B5A2B" />
+                          <span>{poc.phone}</span>
+                        </a>
+                      )}
+                      {poc.email && (
+                        <a 
+                          href={`mailto:${poc.email}`}
+                          style={{
+                            display: 'flex', alignItems: 'center', gap: '8px',
+                            fontSize: '13px', color: '#3D2D26', textDecoration: 'none',
+                            fontWeight: '600', background: 'rgba(139, 90, 43, 0.05)',
+                            padding: '8px 12px', borderRadius: '10px',
+                            wordBreak: 'break-all'
+                          }}
+                        >
+                          <Mail size={14} color="#8B5A2B" />
+                          <span>{poc.email}</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -3511,6 +3743,17 @@ const EventRegistration = () => {
         onClose={() => setIsScheduleModalOpen(false)} 
         eventId={eventId} 
       />
+      {isQrModalOpen && (
+        <QrModal
+          event={{
+            ...event,
+            ...(userRegistration || {}),
+            ticketId: userRegistration?.ticketId || userRegistration?.regId || userRegistration?.id,
+            title: event?.title || event?.name
+          }}
+          onClose={() => setIsQrModalOpen(false)}
+        />
+      )}
     </div >
   );
 };

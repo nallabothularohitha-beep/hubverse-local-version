@@ -45,19 +45,6 @@ export default function ElevateSection() {
               doc(db, "events", reg.eventId)
             );
 
-            console.log(
-              "EVENT LOOKUP:",
-              reg.eventId,
-              eventSnap.exists()
-            );
-
-            if (eventSnap.exists()) {
-              console.log(
-                "EVENT DATA:",
-                eventSnap.data()
-              );
-            }
-
             const eventData = eventSnap.exists()
               ? eventSnap.data()
               : {};
@@ -71,8 +58,6 @@ export default function ElevateSection() {
               eventData.banner ||
               "";
             
-            console.log("EVENT DATA", eventData);
-            console.log("RAW IMAGE", rawImage);
             // FIX: was a 600x400 (landscape) placeholder getting force-cropped
             // by background-size:cover inside the portrait schedule card,
             // chopping the "Hubverse" text mid-word. Match the card's aspect.
@@ -86,7 +71,7 @@ export default function ElevateSection() {
             };
           })
         );
-        console.log("SCHEDULE EVENTS", mapped);if (mapped.length > 0) {  setScheduleEvents(mapped);}
+        if (mapped.length > 0) {  setScheduleEvents(mapped);}
       } catch (e) {
         console.error("DEBUG: Failed to fetch Your Schedule", e);
       }

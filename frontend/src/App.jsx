@@ -48,6 +48,7 @@ import DiscoveryTour from "./components/Onboarding/DiscoveryTour";
 import ErrorBoundary from "./components/Security/ErrorBoundary";
 const HeadAdminDashboard = lazy(() => import("./pages/HeadAdmin/HeadAdminDashboard"));
 const HeadAdminRegistry = lazy(() => import("./pages/HeadAdmin/HeadAdminRegistry"));
+const HeadAdminEvents = lazy(() => import("./pages/HeadAdmin/HeadAdminEvents"));
 const HeadAdminUsers = lazy(() => import("./pages/HeadAdmin/HeadAdminUsers"));
 const HeadAdminBroadcast = lazy(() => import("./pages/HeadAdmin/HeadAdminBroadcast"));
 const HeadAdminApprovals = lazy(() => import("./pages/HeadAdmin/HeadAdminApprovals"));
@@ -349,7 +350,7 @@ function Layout() {
                   {/* ROLE 1: HEAD ADMIN — Platform-level leadership & analytics   */}
                   {/* ───────────────────────────────────────────────────────────── */}
                   <Route path="/headadmin"                              element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminDashboard /></PageTransition></RoleGuard>} />
-                  <Route path="/headadmin/events"                       element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminRegistry /></PageTransition></RoleGuard>} />
+                  <Route path="/headadmin/events"                       element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminEvents /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/registry"                     element={<RoleGuard allowedRoles={['headadmin', 'master']}><PageTransition><HeadAdminRegistry /></PageTransition></RoleGuard>} />
                   <Route path="/headadmin/colleges"                     element={<Navigate to="/headadmin/registry" replace />} />
                   <Route path="/headadmin/institutes"                   element={<Navigate to="/headadmin/registry" replace />} />

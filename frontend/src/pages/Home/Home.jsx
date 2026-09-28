@@ -39,7 +39,6 @@ function Home() {
               last_seen: new Date()
             });
             sessionStorage.setItem(LAST_HEARTBEAT_KEY, now.toString());
-            console.log("💓 Heartbeat Synced to Cloud.");
           }
         } catch (e) {
           console.warn("Heartbeat failed:", e);
@@ -66,7 +65,6 @@ function Home() {
           } catch (_) {}
         }
 
-        console.log("DEBUG: Fetching Home Data from network...");
         const eventsRef = collection(db, "events");
 
         // 2. Fetch User Profile for Vibe Matching & Audience Filtering

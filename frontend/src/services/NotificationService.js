@@ -56,21 +56,30 @@ class NotificationService {
    * Internal: Server-side deduplication check.
    * Returns true if a matching notification already exists (within 5 min).
    */
-  async _isDuplicate(uid, title) {
+  async _isDuplicate(uid, title, requesterKey = null) {
     try {
       const q = query(
         collection(db, "announcements"),
         where("targetUid", "==", uid),
         where("title", "==", title),
-        limit(1)
+        limit(5)
       );
       const snap = await getDocs(q);
       if (snap.empty) return false;
 
-      // Check if the existing one is recent (within 5 minutes)
-      const existingTime = snap.docs[0].data().timestamp?.toDate();
-      if (existingTime && (Date.now() - existingTime.getTime() < 5 * 60 * 1000)) {
-        return true;
+      const now = Date.now();
+      for (const docSnap of snap.docs) {
+        const data = docSnap.data();
+        const existingTime = data.timestamp?.toDate()?.getTime() || 0;
+        if (now - existingTime < 5 * 60 * 1000) {
+          if (requesterKey) {
+            if (data.requesterKey === requesterKey) {
+              return true;
+            }
+          } else {
+            return true;
+          }
+        }
       }
       return false;
     } catch {
@@ -247,6 +256,66 @@ class NotificationService {
       this._markSent(key);
     } catch (error) {
       console.error("❌ Failed to send payment notification:", error);
+    }
+  }
+
+  /**
+   * Sends a notification to the event host when a user submits an approval request for an event.
+   */
+  async sendHostApprovalRequestNotification(hostUid, requesterName, eventTitle, eventId, requesterId = null) {
+    if (!hostUid) return;
+    const title = "New Approval Request ⏳";
+    const reqKey = `${eventId}_${requesterId || requesterName}`;
+    const key = `host_approval_req_${hostUid}_${reqKey}`;
+    if (this._isThrottled(key)) return;
+
+    try {
+      if (await this._isDuplicate(hostUid, title, reqKey)) return;
+
+      const announcementsRef = collection(db, "announcements");
+      await addDoc(announcementsRef, {
+        type: "targeted",
+        targetUid: hostUid,
+        title,
+        body: `${requesterName || 'A user'} has submitted a registration request for "${eventTitle}". Please review their request in Host Manage > Attendees.`,
+        visualType: "reminder",
+        eventId: eventId || null,
+        requesterKey: reqKey,
+        timestamp: serverTimestamp(),
+        sender: "Hubverse Event System"
+      });
+      this._markSent(key);
+    } catch (error) {
+      console.error("❌ Failed to send host approval notification:", error);
+    }
+  }
+
+  /**
+   * Sends a notification to the fest host when a sub-event is submitted for fest approval.
+   */
+  async sendFestHostSubEventApprovalRequestNotification(festHostUid, creatorName, subEventTitle, festTitle, eventId) {
+    if (!festHostUid) return;
+    const title = "New Sub-Event Pending Approval ⏳";
+    const key = `fest_sub_event_req_${festHostUid}_${eventId}`;
+    if (this._isThrottled(key)) return;
+
+    try {
+      if (await this._isDuplicate(festHostUid, title)) return;
+
+      const announcementsRef = collection(db, "announcements");
+      await addDoc(announcementsRef, {
+        type: "targeted",
+        targetUid: festHostUid,
+        title,
+        body: `${creatorName || 'A host'} created a sub-event "${subEventTitle}" under your fest "${festTitle}" which requires approval.`,
+        visualType: "reminder",
+        eventId: eventId || null,
+        timestamp: serverTimestamp(),
+        sender: "Hubverse Fest System"
+      });
+      this._markSent(key);
+    } catch (error) {
+      console.error("❌ Failed to send fest host sub-event approval notification:", error);
     }
   }
 }
