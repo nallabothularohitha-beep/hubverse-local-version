@@ -161,21 +161,52 @@ export const isEventVisibleToUser = (event, userProfile) => {
   return isVnr;
 };
 
-export const getUserProfileForFiltering = async () => {
-  let userProfile = null;
+let _cachedProfile = null;
+let _cachedRawUser = null;
+
+export const clearProfileFilterCache = () => {
+  _cachedProfile = null;
+  _cachedRawUser = null;
+};
+
+export const getCachedUserProfileSync = () => {
   try {
     const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      userProfile = JSON.parse(storedUser);
+    if (!storedUser) {
+      _cachedProfile = null;
+      _cachedRawUser = null;
+      return null;
     }
+    if (_cachedProfile && _cachedRawUser === storedUser) {
+      return _cachedProfile;
+    }
+    _cachedProfile = JSON.parse(storedUser);
+    _cachedRawUser = storedUser;
+    return _cachedProfile;
+  } catch {
+    return null;
+  }
+};
+
+export const getUserProfileForFiltering = async () => {
+  // ⚡ FAST-PATH FOR USERS: Return memory/localStorage profile instantly without blocking on network getDoc
+  const localProfile = getCachedUserProfileSync();
+  if (localProfile) {
+    return localProfile;
+  }
+
+  let userProfile = null;
+  try {
     const currentUser = auth?.currentUser;
     if (currentUser) {
-      const uid = currentUser.uid || (userProfile && (userProfile.uid || userProfile.id));
+      const uid = currentUser.uid;
       if (uid) {
         try {
           const userDoc = await getDoc(doc(db, "users", uid));
           if (userDoc.exists()) {
-            userProfile = { ...(userProfile || {}), ...userDoc.data(), uid };
+            userProfile = { ...userDoc.data(), uid };
+            _cachedProfile = userProfile;
+            _cachedProfileTime = Date.now();
           }
         } catch (innerErr) {
           // Fallback to storedUser if offline/network error

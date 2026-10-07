@@ -56,9 +56,9 @@ const escapeHtml = (unsafe) => {
 
 const getBaseTicketPrice = (attendee) => {
     const rawBase = Number(attendee?.basePrice || 0);
-    const rawFinal = Number(attendee?.finalPrice || 0);
-    if (rawBase > 0 && rawBase < rawFinal) return Math.round(rawBase);
-    if (rawFinal > 0) return Math.round(rawFinal / 1.035);
+    const rawFinal = Number(attendee?.finalPrice || attendee?.amount || 0);
+    if (rawBase > 0 && rawBase <= rawFinal) return Math.round(rawBase);
+    if (rawFinal > 0) return Math.round(rawFinal / 1.027);
     return Math.round(rawBase || rawFinal || 0);
 };
 
@@ -1180,7 +1180,7 @@ const HostAttendees = () => {
         const customHeaders = eventData?.customQuestions?.map(q => q.text) || [];
 
         const headers = [
-            "Name", "Email", "Phone", "State", "Organization/Institute", "Roll No / ID", "Branch/Designation", "Year/Batch",
+            "Name", "Email", "Phone", "Role / Type", "Organization / Institute / Company", "Roll No / ID", "Branch / Designation", "Year / Batch",
             "Payment Status", "Payment ID", "Order ID", "Coupon Code", "Coupon Discount (INR)", "Amount Paid", "Registration Time",
             ...customHeaders, // Insert custom questions
             "Food Requested", "Food Redeemed",
@@ -1205,15 +1205,26 @@ const HostAttendees = () => {
                 }) || [];
 
                 const isPaid = a.paid || a.status === 'approved' || a.paymentStatus === 'Success' || a.paymentStatus === 'cash';
+                const roleLabel = a.role === 'industry' ? 'Working Professional' : (a.role === 'faculty' ? 'Faculty' : 'Student');
+                const orgName = a.role === 'industry' 
+                    ? (a.company || a.registration_data?.company || a.institute || 'Company') 
+                    : (a.institute || a.registration_data?.college || a.registration_data?.organization || a.company || '');
+                const branchOrDesignation = (a.role === 'industry' || a.role === 'faculty')
+                    ? (a.job_title || a.designation || a.title || a.registration_data?.job_title || a.registration_data?.designation || a.branch || a.registration_data?.branch || '')
+                    : (a.branch || a.registration_data?.branch || a.registration_data?.department || '');
+                const yearOrRole = (a.role === 'industry' || a.role === 'faculty')
+                    ? (a.role === 'industry' ? 'N/A (Professional)' : 'N/A (Faculty)')
+                    : (a.year || a.registration_data?.year || '');
+
                 const row = [
                     `"${a.name || ''}"`,
                     `"${a.email || ''}"`,
                     `"${a.phone || a.mobile || a.registration_data?.phone || a.registration_data?.mobile || ''}"`,
-                    `"${a.state || a.registration_data?.state || ''}"`,
-                    `"${a.institute || a.registration_data?.college || a.registration_data?.organization || ''}"`,
+                    `"${roleLabel}"`,
+                    `"${orgName}"`,
                     `"${a.roll_no || a.registration_data?.roll_no || a.registration_data?.employee_id || ''}"`,
-                    `"${a.branch || a.registration_data?.branch || a.registration_data?.department || ''}"`,
-                    `"${a.year || a.registration_data?.year || ''}"`,
+                    `"${branchOrDesignation}"`,
+                    `"${yearOrRole}"`,
                     `"${isPaid ? 'PAID' : (a.finalPrice > 0 ? 'PENDING' : 'FREE')}"`,
                     `"${a.paymentId || 'N/A'}"`,
                     `"${a.orderId || 'N/A'}"`,
@@ -1577,11 +1588,20 @@ const HostAttendees = () => {
 
             const tableRows = [];
             filteredAttendees.forEach(a => {
-                const inst = normalizeInstitute(a.institute || a.registration_data?.college || a.registration_data?.organization || '-');
-                const branch = a.branch || a.registration_data?.branch || a.registration_data?.department || '-';
-                const year = normalizeYear(a.year || a.registration_data?.year || '-');
-                const roll = a.roll_no || a.registration_data?.roll_no || a.registration_data?.employee_id || '-';
-                const identityStr = `${inst}\n${branch} • ${year}\nID: ${roll}`;
+                const isInd = a.role === 'industry';
+                const isFac = a.role === 'faculty';
+                const org = isInd 
+                    ? (a.company || a.registration_data?.company || a.institute || 'Company')
+                    : (a.institute || a.registration_data?.college || a.registration_data?.organization || '-');
+                const inst = normalizeInstitute(org);
+                const branchOrDesig = (isInd || isFac)
+                    ? (a.job_title || a.designation || a.title || a.registration_data?.job_title || '-')
+                    : (a.branch || a.registration_data?.branch || a.registration_data?.department || '-');
+                const year = (isInd || isFac)
+                    ? (isInd ? 'Working Professional' : 'Faculty')
+                    : normalizeYear(a.year || a.registration_data?.year || '-');
+                const roll = a.roll_no || a.registration_data?.roll_no || a.registration_data?.employee_id || (isInd ? 'N/A' : '-');
+                const identityStr = `${inst}\n${branchOrDesig} • ${year}\nID: ${roll}`;
 
                 const isPaid = a.paid || a.status === 'approved' || a.paymentStatus === 'Success' || a.paymentStatus === 'cash';
                 const couponStr = a.couponCode ? `\nCoupon: ${a.couponCode} (-INR ${a.couponDiscount || 0})` : '';

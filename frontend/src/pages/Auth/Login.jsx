@@ -226,7 +226,10 @@ const Login = () => {
       dest = redirectTo;
     }
     
-    if (targetBtnRef?.current) {
+    // ⚡ FAST RESPONSE FOR USERS: Navigate instantly without 480ms animation delay
+    if (role === 'user') {
+      navigate(dest);
+    } else if (targetBtnRef?.current) {
       fireRipple(targetBtnRef, () => navigate(dest));
     } else {
       navigate(dest);
@@ -260,9 +263,12 @@ const Login = () => {
     try {
       const user = await AuthService.login(cleanEmail, password);
       
-      const { doc, getDoc } = await import("firebase/firestore");
-      const userSnap = await getDoc(doc(db, "users", user.uid));
-      const userData = userSnap.data() || {};
+      // ⚡ FAST-PATH: Use attached firestore data from AuthService if present to eliminate redundant network getDoc
+      let userData = user._firestoreData;
+      if (!userData) {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        userData = userSnap.data() || {};
+      }
       const isDemoAccount = ["admin@hubverse.com", "user@hubverse.com"].includes(cleanEmail);
       const finalRole = isDemoAccount ? (cleanEmail.includes("admin") ? "ADMIN" : "USER") : (userData.role || "USER");
       const isAlreadyVerified = userData.otp_verified === true || isDemoAccount;
@@ -316,14 +322,21 @@ const Login = () => {
           });
         }
         
-        await updateDoc(userRef, updatePayload);
+        const role = finalRole.toLowerCase();
+        const isRegularUser = role === "user";
+
+        // ⚡ FAST RESPONSE FOR USERS: Non-blocking background sync for regular users
+        if (isRegularUser && !isDemoAccount) {
+          updateDoc(userRef, updatePayload).catch(e => console.warn("Background user sync:", e));
+        } else {
+          await updateDoc(userRef, updatePayload);
+        }
 
         localStorage.setItem("token", idToken);
         localStorage.setItem("user", JSON.stringify(sessionData));
         if (remember) localStorage.setItem("rememberEmail", cleanEmail);
 
         // 🚀 ROLE-BASED REDIRECTION (4 Canonical Roles)
-        const role = finalRole.toLowerCase();
         let dest = '/';
         if (role === 'headadmin' || role === 'master') {
           dest = '/headadmin';
@@ -335,7 +348,12 @@ const Login = () => {
           dest = redirectTo;
         }
 
-        fireRipple(btnRef, () => navigate(dest));
+        // ⚡ FAST RESPONSE FOR USERS: Navigate immediately with 0ms artificial delay
+        if (isRegularUser) {
+          navigate(dest);
+        } else {
+          fireRipple(btnRef, () => navigate(dest));
+        }
         return;
       }
 

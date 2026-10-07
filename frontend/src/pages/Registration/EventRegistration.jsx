@@ -173,6 +173,7 @@ const EventRegistration = () => {
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [isDailyActive, setIsDailyActive] = useState(false);
   const [todayKey, setTodayKey] = useState("");
+  const [openSelectId, setOpenSelectId] = useState(null);
 
   // Check for daily feedback activity
   useEffect(() => {
@@ -467,6 +468,19 @@ const EventRegistration = () => {
       }
 
       (event.customQuestions || []).forEach(q => {
+        // Skip questions that are hidden by membership tier
+        if (q.visibleFor && q.visibleFor !== 'all') {
+          const allowed = Array.isArray(q.visibleFor) ? q.visibleFor : [q.visibleFor];
+          const currentId = selectedMembership ? selectedMembership.id : 'standard';
+          if (!allowed.includes(currentId)) return;
+        }
+
+        // Skip questions that are hidden by conditional smart logic
+        if (q.dependsOn) {
+          const parentAnswer = formData[`custom_${q.dependsOn}`] || formData[q.dependsOn];
+          if (parentAnswer !== q.triggerValue) return;
+        }
+
         const answer = formData[`custom_${q.id}`];
         if (!answer || !q.optionsWithPricing) return;
 
@@ -675,6 +689,7 @@ const EventRegistration = () => {
           try {
             const userData = JSON.parse(storedUser);
             const uid = firebaseUser.uid || userData.uid || userData.id;
+            const currentUserEmail = firebaseUser?.email || userData?.email || "";
 
             // ADVERSARIAL FIX: Prevent registration if profile is incomplete or missing academic details in Firestore
             const { doc, getDoc, updateDoc } = await import("firebase/firestore");
@@ -740,25 +755,57 @@ const EventRegistration = () => {
 
             if (uid) {
               const regId = `${uid}_${eventId}`;
-              const unsubReg = onSnapshot(doc(db, "registrations", regId), (regDoc) => {
+              const unsubReg = onSnapshot(doc(db, "registrations", regId), async (regDoc) => {
                 if (regDoc.exists()) {
                   const data = regDoc.data();
-                  if (data.status !== 'payment_pending') {
+                  const isPaidTx = Boolean(
+                    data.paid === true ||
+                    data.paymentStatus === 'Success' ||
+                    data.paymentStatus === 'PAID' ||
+                    data.paymentStatus === 'captured' ||
+                    data.paymentStatus === 'authorized' ||
+                    (data.paymentId && data.paymentId !== 'FREE_EVENT' && data.paymentId !== 'free')
+                  );
+                  if (data.status !== 'payment_pending' || isPaidTx) {
                     setIsRegistered(true);
-                    setUserRegistration({ id: regDoc.id, ...data });
-                  } else {
-                    setIsRegistered(false);
-                    setUserRegistration(null);
+                    setUserRegistration({ id: regDoc.id, ...data, paid: isPaidTx || data.paid });
+                    return;
                   }
-                } else {
-                  // Instant Cache Invalidation: Admin deleted registration
-                  setIsRegistered(false);
-                  setUserRegistration(null);
                 }
+                
+                // Fallback 1: Check users/{uid}/registrations subcollection
+                try {
+                  const subSnap = await getDocs(query(collection(db, "users", uid, "registrations"), where("eventId", "==", eventId)));
+                  if (!subSnap.empty) {
+                    const subData = subSnap.docs[0].data();
+                    if (subData.status !== 'payment_pending' || subData.paid) {
+                      setIsRegistered(true);
+                      setUserRegistration({ id: subSnap.docs[0].id, ...subData });
+                      return;
+                    }
+                  }
+                } catch(e) {}
+
+                // Fallback 2: Check global registrations by email or userId
+                if (currentUserEmail) {
+                  try {
+                    const emailSnap = await getDocs(query(collection(db, "registrations"), where("eventId", "==", eventId), where("email", "==", currentUserEmail.toLowerCase())));
+                    if (!emailSnap.empty) {
+                      const emailData = emailSnap.docs[0].data();
+                      if (emailData.status !== 'payment_pending' || emailData.paid) {
+                        setIsRegistered(true);
+                        setUserRegistration({ id: emailSnap.docs[0].id, ...emailData });
+                        return;
+                      }
+                    }
+                  } catch(e) {}
+                }
+
+                setIsRegistered(false);
+                setUserRegistration(null);
               }, (err) => {
                 console.error("Registration Snapshot Error:", err);
                 if (err.code === 'permission-denied') {
-                  // Re-evaluate session if permission lost
                   console.warn("Permission denied for registration check. User may be between sessions.");
                 }
               });
@@ -952,14 +999,57 @@ const EventRegistration = () => {
   }, [event, baseUrl]);
 
   /* ── Handlers ── */
+  // Recursively finds all dependent custom question IDs that should be reset/cleared
+  // when a question's value changes
+  const getDependentQuestionIdsToClear = (parentQId, newParentValue, questions) => {
+    const idsToClear = [];
+    const checkTree = (pId, pVal) => {
+      (questions || []).forEach(q => {
+        if (String(q.dependsOn) === String(pId)) {
+          if (pVal !== q.triggerValue) {
+            idsToClear.push(q.id);
+            // Recursively clear any questions that depended on this newly hidden question
+            checkTree(q.id, undefined);
+          }
+        }
+      });
+    };
+    checkTree(parentQId, newParentValue);
+    return idsToClear;
+  };
+
   const handleInputChange = (id, value) => {
-    setFormData(prev => ({ ...prev, [id]: value }));
-    // Clear this field's error the moment the person edits it, so the red state
-    // doesn't linger after they've already fixed the problem.
+    // If a custom question answer changed, clear values and errors for any questions
+    // that depended on this question and whose trigger condition is now false.
+    let dependentIdsToClear = [];
+    if (id.startsWith('custom_') && event?.customQuestions?.length > 0) {
+      const parentQId = id.replace(/^custom_/, '').replace(/_other$/, '');
+      dependentIdsToClear = getDependentQuestionIdsToClear(parentQId, value, event.customQuestions);
+    }
+
+    setFormData(prev => {
+      const next = { ...prev, [id]: value };
+      if (dependentIdsToClear.length > 0) {
+        dependentIdsToClear.forEach(childId => {
+          delete next[`custom_${childId}`];
+          delete next[`custom_${childId}_other`];
+          delete next[`${childId}`];
+          delete next[`${childId}_other`];
+        });
+      }
+      return next;
+    });
+
+    // Clear this field's error the moment the person edits it, and clear errors of newly hidden dependents
     setValidationErrors(prev => {
-      if (!prev[id]) return prev;
       const next = { ...prev };
       delete next[id];
+      if (dependentIdsToClear.length > 0) {
+        dependentIdsToClear.forEach(childId => {
+          delete next[`custom_${childId}`];
+          delete next[`custom_${childId}_other`];
+        });
+      }
       return next;
     });
   };
@@ -1096,7 +1186,16 @@ const EventRegistration = () => {
           : (q.visibleFor === 'standard' && !selectedMembership) || (selectedMembership && q.visibleFor === selectedMembership.id)
         );
 
-      if (isVisible && q.required) {
+      // Only validate custom questions if conditional smart logic is satisfied
+      let isVisibleByCondition = true;
+      if (q.dependsOn) {
+        const parentAnswer = formData[`custom_${q.dependsOn}`] || formData[q.dependsOn];
+        if (parentAnswer !== q.triggerValue) {
+          isVisibleByCondition = false;
+        }
+      }
+
+      if (isVisible && isVisibleByCondition && q.required) {
         if (!formData[`custom_${q.id}`] || (Array.isArray(formData[`custom_${q.id}`]) && formData[`custom_${q.id}`].length === 0)) {
           newErrors[`custom_${q.id}`] = `Please fill out: ${q.text || q.question}`;
           hasErrors = true;
@@ -2616,6 +2715,21 @@ const EventRegistration = () => {
                   </div>
                 )}
 
+              {/* ─ Special Note (Placed right after Pricing Category in web view, before Additional Questions in mobile view) ─ */}
+              {Boolean((event.specialNote || event.special_note)?.trim()) && (
+                <div className="special-note-block form-section-divider">
+                  <h2 className="section-title">Special Note</h2>
+                  <div className="special-note-card">
+                    <div className="special-note-badge">
+                      <LucideAlertCircle size={14} />
+                      <span>Important</span>
+                    </div>
+                    <p className="special-note-text">
+                      {event.specialNote || event.special_note}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               {/* ─ Team form ─ */}
               {event.registrationType === 'team' && (
@@ -2870,7 +2984,11 @@ const EventRegistration = () => {
                           return true;
                         })
                         .map(q => (
-                          <div className="form-group conditional-question" key={q.id}>
+                          <div 
+                            className={`form-group conditional-question ${openSelectId === q.id ? 'has-open-dropdown' : ''}`} 
+                            key={q.id}
+                            style={{ zIndex: openSelectId === q.id ? 95 : 1 }}
+                          >
                             <label className="form-label">
                               {q.text} {q.required && <span className="required">*</span>}
                             </label>
@@ -3001,16 +3119,14 @@ const EventRegistration = () => {
                                             { value: 'Yes', label: 'Yes' },
                                             { value: 'No', label: 'No' },
                                           ]
-                                        : [
-                                            ...(q.options || '')
-                                              .split(',')
-                                              .map(o => o.trim())
-                                              .filter(Boolean)
-                                              .map(o => ({ value: o, label: o })),
-                                            ...(!(q.options || '').toLowerCase().includes('other') ? [{ value: 'Other', label: 'Other' }] : [])
-                                          ]
+                                        : (q.options || '')
+                                            .split(',')
+                                            .map(o => o.trim())
+                                            .filter(Boolean)
+                                            .map(o => ({ value: o, label: o }))
                                     }
                                     onChange={(val) => handleInputChange(`custom_${q.id}`, val)}
+                                    onOpenChange={(isOpen) => setOpenSelectId(isOpen ? q.id : null)}
                                   />
                                   {validationErrors?.[`custom_${q.id}`] && <span className="field-error">{validationErrors[`custom_${q.id}`]}</span>}
                                   {(formData[`custom_${q.id}`] === 'Other' || formData[`custom_${q.id}`] === 'Others') && (

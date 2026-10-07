@@ -55,6 +55,8 @@ const fmtDateTime = (ts) => {
 // ── Status helpers ────────────────────────────────────────────────────────────
 const STATUS_META = {
   Success: { label: "Completed", color: "#1C6F00", bg: "rgba(28,111,0,0.09)", dot: "#1C6F00" },
+  captured: { label: "Completed", color: "#1C6F00", bg: "rgba(28,111,0,0.09)", dot: "#1C6F00" },
+  completed: { label: "Completed", color: "#1C6F00", bg: "rgba(28,111,0,0.09)", dot: "#1C6F00" },
   Pending: { label: "Pending", color: "#C97A00", bg: "rgba(201,122,0,0.09)", dot: "#C97A00" },
   Failed: { label: "Failed", color: "#C93030", bg: "rgba(201,48,48,0.09)", dot: "#C93030" },
   Refunded: { label: "Refunded", color: "#6B7280", bg: "rgba(107,114,128,0.09)", dot: "#6B7280" },
@@ -77,6 +79,9 @@ const getMethodLabel = (r) => {
 const getStatus = (r) => {
   if (r.fromLedger || r.txType === "expense") return "Expense";
   if (!r.finalPrice || Number(r.finalPrice) === 0) return "Free";
+  if (r.refundStatus === "approved" || r.refundStatus === "processed" || r.paymentStatus === "Refunded" || r.paymentStatus === "refunded") return "Refunded";
+  if (r.paid === true || r.paymentStatus === "Success" || r.paymentStatus === "captured" || r.status === "approved" || r.status === "confirmed") return "Success";
+  if (r.paymentStatus === "Failed" || r.status === "failed") return "Failed";
   return r.paymentStatus || "Pending";
 };
 

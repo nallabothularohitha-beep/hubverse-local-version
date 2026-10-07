@@ -98,6 +98,9 @@ class AuthService {
         await NotificationService.sendWelcomeNotification(user.uid, user.displayName || email.split('@')[0]);
       }
 
+      // ⚡ FAST-PATH CACHE: Attach user profile data so Login flow does not need a second getDoc network call
+      user._firestoreData = userSnap.exists() ? userSnap.data() : { role: "USER", uid: user.uid, email: user.email };
+
       return user;
     } catch (error) {
       // Auto-provision demo accounts in emulator / local dev if not yet created

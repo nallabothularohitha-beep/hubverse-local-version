@@ -7,6 +7,7 @@
     "rules": "storage.rules"
   },
   "hosting": {
+    "site": "hubverse-8d4e2",
     "public": "dist",
     "ignore": [
       "firebase.json",

@@ -2340,7 +2340,43 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     box-sizing: border-box;
   }
 
+  /* ── Mobile Sections Reordering (Additional Questions -> Pricing Category -> Total Price) ── */
+  .content-left {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .content-left > * {
+    order: 10;
+  }
+
+  .registration-form-section {
+    display: contents !important;
+  }
+
+  .registration-form-section > * {
+    order: 10;
+  }
+
+  .special-note-block {
+    order: 0 !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: none !important;
+    margin-bottom: 24px !important;
+  }
+
+  .questions-block {
+    order: 1 !important;
+  }
+
+  .membership-block {
+    order: 2 !important;
+  }
+
   .mobile-only-ticket-container {
+    order: 3 !important;
+    position: relative !important;
     display: block !important;
     width: 100% !important;
     margin: 24px 0 !important;
@@ -2349,6 +2385,8 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   }
 
   .mobile-only-ticket-container .ticket-card {
+    position: relative !important;
+    top: auto !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 auto !important;
@@ -2942,6 +2980,16 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
   flex-direction: column !important;
   gap: 12px !important;
   overflow: visible !important;
+  position: relative;
+  z-index: 1;
+}
+
+.form-group:has(.smooth-select.is-open),
+.form-group.has-open-dropdown,
+.conditional-question:has(.smooth-select.is-open),
+.conditional-question.has-open-dropdown {
+  position: relative !important;
+  z-index: 95 !important;
 }
 
 @keyframes slideDownFade {
@@ -2956,6 +3004,73 @@ section:not(.campus-pulse-section, .browse-content, .schedule-section, .registra
     transform: translateY(0);
     max-height: 500px;
   }
+}
+
+/* ── SPECIAL NOTE BLOCK ── */
+.special-note-block {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.registration-form-section > .special-note-block:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.special-note-block .section-title {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em !important;
+  color: #2C1608;
+  margin-bottom: 12px;
+}
+
+.special-note-card {
+  background: linear-gradient(135deg, #FBF6EE 0%, #F5EDE0 100%);
+  border: 1.5px solid rgba(139, 90, 43, 0.22);
+  border-left: 5px solid #8B5A2B;
+  border-radius: 18px;
+  padding: 20px 24px;
+  box-shadow: 0 4px 16px rgba(44, 24, 16, 0.04);
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.special-note-card:hover {
+  box-shadow: 0 6px 20px rgba(44, 24, 16, 0.07);
+}
+
+.special-note-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(139, 90, 43, 0.12);
+  color: #8B5A2B;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.special-note-badge svg {
+  color: #8B5A2B;
+  flex-shrink: 0;
+}
+
+.special-note-text {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #3D2D26;
+  font-weight: 500;
+  margin: 0;
+  white-space: pre-line;
+  word-break: break-word;
 }
 
 /* ── CUSTOM RAZORPAY BUTTON STYLES ── */

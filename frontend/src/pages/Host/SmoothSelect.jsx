@@ -1,11 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import './SmoothSelect.css';
 
 /*
  * SmoothSelect — a themed, animated drop-in replacement for native <select>.
  * Native selects can't be styled or animated (the popup is OS-rendered), so
- * this renders a real button + an absolutely-positioned animated list instead,
+ * this renders a real button + an absolutely-positioned list instead,
  * matching the same rounded/brown-cream language used across Hubverse modals.
  *
  * Usage:
@@ -31,29 +30,52 @@ const SmoothSelect = ({
   className = '',
   style,
   disabled = false,
+  onOpenChange,
 }) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
 
+  const updateOpen = (nextOpen) => {
+    setOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
+
   useEffect(() => {
     if (!open) return;
     const handleClickOutside = (e) => {
-      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        updateOpen(false);
+      }
     };
-    const handleEsc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const handleEsc = (e) => { 
+      if (e.key === 'Escape') updateOpen(false); 
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside, { passive: true });
     document.addEventListener('keydown', handleEsc);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
       document.removeEventListener('keydown', handleEsc);
     };
   }, [open]);
 
   const selected = options.find(o => String(o.value) === String(value));
 
-  const handleSelect = (opt) => {
+  const handleSelect = (e, opt) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    updateOpen(false);
     onChange?.(opt.value);
-    setOpen(false);
+  };
+
+  const handleToggle = (e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    if (!disabled) {
+      updateOpen(!open);
+    }
   };
 
   return (
@@ -61,8 +83,10 @@ const SmoothSelect = ({
       <button
         type="button"
         className={`smooth-select-trigger ${open ? 'open' : ''}`}
-        onClick={() => !disabled && setOpen(o => !o)}
+        onClick={handleToggle}
         disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
       >
         <span className={`smooth-select-value ${!selected ? 'placeholder' : ''}`}>
           {selected ? selected.label : placeholder}
@@ -74,32 +98,26 @@ const SmoothSelect = ({
         }} />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.ul
-            className="smooth-select-menu"
-            role="listbox"
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.18, ease: [0.165, 0.84, 0.44, 1] }}
-          >
-            {options.length === 0 ? (
-              <li className="smooth-select-empty">No options</li>
-            ) : options.map((opt) => (
-              <li
-                key={opt.value}
-                role="option"
-                aria-selected={String(opt.value) === String(value)}
-                className={`smooth-select-option ${String(opt.value) === String(value) ? 'active' : ''}`}
-                onClick={() => handleSelect(opt)}
-              >
-                {opt.label}
-              </li>
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
+      {open && (
+        <ul
+          className="smooth-select-menu"
+          role="listbox"
+        >
+          {options.length === 0 ? (
+            <li className="smooth-select-empty">No options</li>
+          ) : options.map((opt) => (
+            <li
+              key={opt.value}
+              role="option"
+              aria-selected={String(opt.value) === String(value)}
+              className={`smooth-select-option ${String(opt.value) === String(value) ? 'active' : ''}`}
+              onClick={(e) => handleSelect(e, opt)}
+            >
+              {opt.label}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

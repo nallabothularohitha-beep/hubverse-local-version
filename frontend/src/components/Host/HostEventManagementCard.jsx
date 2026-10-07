@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import { getEventImageUrl, getEventVenue } from "../../utils/eventMotion";
 import { getRoleEventSubRoute } from "../../utils/navigation";
@@ -147,11 +147,50 @@ const HostEventManagementCard = ({
     alert("🔗 Event registration link copied to clipboard!");
   };
 
+  const [realtimeStats, setRealtimeStats] = useState({
+    count: event.registrationsCount || event.registeredCount || 0,
+    revenue: event.revenue !== undefined ? event.revenue : null
+  });
+
+  useEffect(() => {
+    if (!event.id) return;
+    const q = query(
+      collection(db, "registrations"),
+      where("eventId", "==", event.id)
+    );
+    const unsub = onSnapshot(q, (snapshot) => {
+      let count = 0;
+      let totalRev = 0;
+      snapshot.docs.forEach(d => {
+        const data = d.data();
+        if (data.status !== 'payment_pending' && data.status !== 'rejected' && data.status !== 'cancelled') {
+          count++;
+          if (data.paid || data.status === 'approved' || data.paymentStatus === 'Success' || data.paymentStatus === 'cash') {
+            const rawBase = Number(data.basePrice || 0);
+            const rawFinal = Number(data.finalPrice || data.amount || 0);
+            let ticketPrice = 0;
+            if (rawBase > 0 && rawBase <= rawFinal) ticketPrice = Math.round(rawBase);
+            else if (rawFinal > 0) ticketPrice = Math.round(rawFinal / 1.027);
+            else ticketPrice = Math.round(rawBase || rawFinal || 0);
+            totalRev += ticketPrice;
+          }
+        }
+      });
+      setRealtimeStats({
+        count,
+        revenue: totalRev
+      });
+    }, (err) => {
+      console.warn("Realtime card stats fetch error:", err);
+    });
+    return () => unsub();
+  }, [event.id]);
+
   const imageUrl = getEventImageUrl(event, baseUrl);
   const venue = getEventVenue(event);
   const dateBadge = getDateBadgeInfo(event);
 
-  const regCount = event.registrationsCount || event.registeredCount || 0;
+  const regCount = realtimeStats.count !== undefined ? realtimeStats.count : (event.registrationsCount || event.registeredCount || 0);
   const capacity = event.capacity || event.maxParticipants || "∞";
   
   const priceDisplay =
@@ -162,10 +201,12 @@ const HostEventManagementCard = ({
       : "Free";
 
   const revenueDisplay =
-    event.revenue !== undefined
-      ? `₹${event.revenue}`
+    realtimeStats.revenue !== null && realtimeStats.revenue !== undefined
+      ? `₹${realtimeStats.revenue.toLocaleString('en-IN')}`
+      : event.revenue !== undefined
+      ? `₹${Number(event.revenue).toLocaleString('en-IN')}`
       : event.isPaidEvent && event.eventFee
-      ? `₹${regCount * Number(event.eventFee)}`
+      ? `₹${(regCount * Number(event.eventFee)).toLocaleString('en-IN')}`
       : "₹0";
 
   return (

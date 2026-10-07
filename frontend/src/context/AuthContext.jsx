@@ -9,9 +9,41 @@ const AuthContext = createContext();
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [userData, setUserData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState(() => {
+    if (auth.currentUser) return auth.currentUser;
+    try {
+      const cached = localStorage.getItem("user");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && (parsed.uid || parsed.id)) {
+          return {
+            uid: parsed.uid || parsed.id,
+            id: parsed.id || parsed.uid,
+            email: parsed.email || "",
+            displayName: parsed.name || "",
+            photoURL: parsed.picture || "",
+            isSynthetic: true
+          };
+        }
+      }
+    } catch {}
+    return null;
+  });
+  const [userData, setUserData] = useState(() => {
+    try {
+      const cached = localStorage.getItem("user");
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    try {
+      return !localStorage.getItem("user");
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     let unsubscribeDoc = () => {};

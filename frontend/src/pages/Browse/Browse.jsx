@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import SEO from "../../components/Security/SEO";
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useDebounce } from "../../hooks/usePerformance";
 import "./Browse.css";
 import FeaturedCard from "../../components/FeaturedCard/FeaturedCard";
@@ -11,8 +11,11 @@ import { db, auth } from "../../config/firebase";
 import { collection, query, where, getDocs, limit, startAfter } from "firebase/firestore";
 import CacheStore from "../../utils/CacheStore";
 import { motion, AnimatePresence } from "framer-motion";
-import { isEventVisibleToUser, getUserProfileForFiltering } from "../../utils/audienceValidation";
+import { isEventVisibleToUser, getCachedUserProfileSync } from "../../utils/audienceValidation";
 import { useAuth } from "../../context/AuthContext";
+
+// In-memory module cache for instant zero-latency browsing
+let _browseMemoryCache = null;
 
 const categories = [
   "All Events",
@@ -63,12 +66,13 @@ const Browse = () => {
 
   const [activeCategory, setActiveCategory] = useState("All Events");
   const [searchQuery, setSearchQuery] = useState("");
-  const debouncedSearch = useDebounce(searchQuery, 400);
-  const [events, setEvents] = useState([]);
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
+  // ⚡ SWR MEMORY/PERSISTENT CACHE: Start with cached pool for 0ms initial latency
+  const [rawEvents, setRawEvents] = useState(() => _browseMemoryCache || []);
   const [featuredFests, setFeaturedFests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(_browseMemoryCache && _browseMemoryCache.length > 0));
   const [loadingMore, setLoadingMore] = useState(false);
-  const [totalCount, setTotalCount] = useState(0);
   const [lastVisible, setLastVisible] = useState(null);
   const [hasMore, setHasMore] = useState(true);
   const [visibleCount, setVisibleCount] = useState(6);
@@ -77,25 +81,58 @@ const Browse = () => {
   const gridRef = useRef(null);
   const featuredCarouselRef = useRef(null);
 
+  // ⚡ INSTANT IN-MEMORY FILTERING: 0ms response when switching categories or typing in search
+  const events = useMemo(() => {
+    if (!rawEvents || rawEvents.length === 0) return [];
+    const profile = userData || getCachedUserProfileSync();
+    let result = rawEvents.filter(e => isEventVisibleToUser(e, profile));
+
+    if (activeCategory !== "All Events") {
+      const catLower = activeCategory.toLowerCase();
+      result = result.filter(e => (e.category || e.tag || "").toLowerCase() === catLower);
+    }
+
+    if (debouncedSearch) {
+      const lowerQuery = debouncedSearch.toLowerCase();
+      result = result.filter(e =>
+        e.title?.toLowerCase().includes(lowerQuery) ||
+        e.name?.toLowerCase().includes(lowerQuery) ||
+        e.description?.toLowerCase().includes(lowerQuery) ||
+        e.category?.toLowerCase().includes(lowerQuery)
+      );
+    }
+
+    return result;
+  }, [rawEvents, activeCategory, debouncedSearch, userData]);
+
+  const totalCount = events.length;
+
+  // Reset pagination on category or search change instantly
+  useEffect(() => {
+    setVisibleCount(6);
+  }, [activeCategory, debouncedSearch]);
+
+  // Load from IndexedDB on initial mount if not in memory
+  useEffect(() => {
+    if (!_browseMemoryCache) {
+      CacheStore.get("browse_events_v12").then((cached) => {
+        if (cached && Array.isArray(cached) && cached.length > 0) {
+          _browseMemoryCache = cached;
+          setRawEvents(cached);
+          setLoading(false);
+        }
+      }).catch(() => {});
+    }
+  }, []);
+
   const fetchEvents = useCallback(async (isNextPage = false) => {
-    if (isNextPage) setLoadingMore(true);
-    else {
+    if (isNextPage) {
+      setLoadingMore(true);
+    } else if (!rawEvents || rawEvents.length === 0) {
       setLoading(true);
-      setHasMore(true);
     }
 
     try {
-      if (!isNextPage && !searchQuery && activeCategory === "All Events") {
-        const cached = await CacheStore.get("browse_events_v12");
-        if (cached) {
-          const currentUserProfile = await getUserProfileForFiltering();
-          const filteredCache = cached.filter(e => isEventVisibleToUser(e, currentUserProfile));
-          setEvents(filteredCache);
-          setTotalCount(filteredCache.length);
-          setLoading(false);
-        }
-      }
-
       let constraints = [
         where("is_active", "==", true),
         limit(36)
@@ -122,55 +159,54 @@ const Browse = () => {
 
       const allSubEventIds = new Set(processedDocs.flatMap(e => e.subEventIds || []));
       processedDocs = processedDocs.filter(e => !allSubEventIds.has(e.id) && !e.is_sub_event);
-
-      const currentUserProfile = await getUserProfileForFiltering();
-      processedDocs = processedDocs.filter(e => isEventVisibleToUser(e, currentUserProfile));
-
-      if (activeCategory !== "All Events") {
-        processedDocs = processedDocs.filter(e => (e.category || e.tag || "").toLowerCase() === activeCategory.toLowerCase());
-      }
-      
-      if (debouncedSearch) {
-        const lowerQuery = debouncedSearch.toLowerCase();
-        processedDocs = processedDocs.filter(e =>
-          e.title?.toLowerCase().includes(lowerQuery) ||
-          e.name?.toLowerCase().includes(lowerQuery) ||
-          e.description?.toLowerCase().includes(lowerQuery) ||
-          e.category?.toLowerCase().includes(lowerQuery)
-        );
-      }
-
       processedDocs.sort((a, b) => new Date(b.createdAt?.seconds * 1000 || 0) - new Date(a.createdAt?.seconds * 1000 || 0));
 
       setLastVisible(combinedDocs[combinedDocs.length - 1]);
       setHasMore(combinedDocs.length >= 36);
 
-      setEvents(prev => {
-        const final = isNextPage ? [...prev, ...processedDocs] : processedDocs;
-        setTotalCount(final.length);
-        
-        if (!isNextPage && !debouncedSearch && activeCategory === "All Events") {
-          CacheStore.set("browse_events_v12", final, 60 * 60 * 1000).catch(() => {});
-        }
-        return final;
+      setRawEvents(prev => {
+        const merged = isNextPage ? [...prev, ...processedDocs] : processedDocs;
+        _browseMemoryCache = merged;
+        CacheStore.set("browse_events_v12", merged, 60 * 60 * 1000).catch(() => {});
+        return merged;
       });
-
     } catch (err) {
-      console.error("Fetch error:", err);
+      console.error("Browse fetch error:", err);
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [activeCategory, debouncedSearch, lastVisible]);
+  }, [lastVisible, rawEvents]);
 
-  const [userRegistrations, setUserRegistrations] = useState([]);
+  // Initial fetch on mount
+  useEffect(() => {
+    fetchEvents(false);
+  }, []);
+
+  const [userRegistrations, setUserRegistrations] = useState(() => {
+    try {
+      const stored = sessionStorage.getItem("user_cached_regs");
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
   
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(async (user) => {
-      if (user) {
-        const userRegSnap = await getDocs(collection(db, "users", user.uid, "registrations"));
-        setUserRegistrations(userRegSnap.docs.map(doc => doc.data().eventId));
-      } else setUserRegistrations([]);
+    const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
+      if (currentUser) {
+        try {
+          const userRegSnap = await getDocs(collection(db, "users", currentUser.uid, "registrations"));
+          const regIds = userRegSnap.docs.map(doc => doc.data().eventId);
+          setUserRegistrations(regIds);
+          sessionStorage.setItem("user_cached_regs", JSON.stringify(regIds));
+        } catch (e) {
+          console.warn("Could not fetch user registrations:", e);
+        }
+      } else {
+        setUserRegistrations([]);
+        sessionStorage.removeItem("user_cached_regs");
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -208,13 +244,6 @@ const Browse = () => {
     el.addEventListener("scroll", handleScroll, { passive: true });
     return () => el.removeEventListener("scroll", handleScroll);
   }, [featuredFests]);
-
-  useEffect(() => {
-    setLastVisible(null);
-    setHasMore(true);
-    setVisibleCount(6);
-    fetchEvents();
-  }, [activeCategory, debouncedSearch]);
 
   const handleSearchChange = (e) => setSearchQuery(e.target.value);
 

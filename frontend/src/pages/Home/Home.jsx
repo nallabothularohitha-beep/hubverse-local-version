@@ -19,7 +19,14 @@ import SEO from "../../components/Security/SEO";
 import { isEventVisibleToUser } from "../../utils/audienceValidation";
 
 function Home() {
-  const [homeData, setHomeData] = useState(null);
+  const [homeData, setHomeData] = useState(() => {
+    try {
+      const cache = localStorage.getItem("home_data_cache_v8");
+      return cache ? JSON.parse(cache) : null;
+    } catch {
+      return null;
+    }
+  });
   const { user, userData } = useAuth();
   const [showIdentity, setShowIdentity] = useState(false);
   
@@ -52,14 +59,10 @@ function Home() {
     const fetchHomeData = async (force = false) => {
       try {
         // 1. Check Cache (Economy Mode)
-        // FIX: was reading "home_data_cache_v9" (never written anywhere) while
-        // the write below saved to "home_data_cache_v8" — the cache-hit branch
-        // could never fire, so Home refetched from Firestore on every mount.
         const cache = localStorage.getItem("home_data_cache_v8");
-        const cacheTime = localStorage.getItem("home_data_cache_time_v8");
         
         // Stale-While-Revalidate: display cache immediately for zero latency, then refresh in background
-        if (!force && cache) {
+        if (!force && cache && !homeData) {
           try {
             setHomeData(JSON.parse(cache));
           } catch (_) {}
@@ -67,26 +70,17 @@ function Home() {
 
         const eventsRef = collection(db, "events");
 
-        // 2. Fetch User Profile for Vibe Matching & Audience Filtering
+        // 2. Fetch User Profile for Vibe Matching & Audience Filtering (Synchronous fast-path)
         let userVibe = "";
-        let userProfileForCheck = null;
-        const storedUser = localStorage.getItem("user");
-        if (storedUser) {
+        let userProfileForCheck = userData;
+        if (!userProfileForCheck) {
           try {
-            const user = JSON.parse(storedUser);
-            userProfileForCheck = user;
-            const uid = user.uid || user.id;
-            if (uid) {
-              const userDoc = await getDoc(doc(db, "users", uid));
-              if (userDoc.exists()) {
-                const data = userDoc.data();
-                userProfileForCheck = { ...userProfileForCheck, ...data };
-                userVibe = `${data.designation || ""} ${data.bio || ""} ${data.interests?.join(" ") || ""}`.toLowerCase();
-              }
-            }
-          } catch (e) {
-            console.warn("User vibe fetch failed:", e);
-          }
+            const storedUser = localStorage.getItem("user");
+            if (storedUser) userProfileForCheck = JSON.parse(storedUser);
+          } catch {}
+        }
+        if (userProfileForCheck) {
+          userVibe = `${userProfileForCheck.designation || ""} ${userProfileForCheck.bio || ""} ${userProfileForCheck.interests?.join(" ") || ""}`.toLowerCase();
         }
 
         // 3. Fetch Events & Fests (Inclusive discovery)

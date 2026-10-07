@@ -2,10 +2,12 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const ProtectedRoute = ({ children }) => {
-  const { user } = useAuth();
+  const { user, userData } = useAuth();
   const location = useLocation();
 
-  if (!user) {
+  const hasSession = user || userData || Boolean(localStorage.getItem("user") || localStorage.getItem("token"));
+
+  if (!hasSession) {
     return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />;
   }
 

@@ -401,11 +401,6 @@ const QuestionSettingsCard = ({ q, idx, updateQuestion, removeQuestion, allQuest
                         {(q.optionsWithPricing?.length === 0 || !q.optionsWithPricing) && (
                             <p style={{fontSize: '12px', color: 'var(--host-text-muted)', textAlign: 'center', margin: '10px 0'}}>Click "Add Option" to create your {q.type === 'multi-select' ? 'sub-events' : 'options'}.</p>
                         )}
-                        {q.type === 'dropdown' && (
-                            <p style={{fontSize: '12px', color: 'var(--host-brown-primary)', opacity: 0.8, marginTop: '8px', textAlign: 'center'}}>
-                                Note: An "Other" option is automatically appended for participants.
-                            </p>
-                        )}
                     </div>
                 </div>
             )}
@@ -462,6 +457,7 @@ const HostCreate = () => {
         isFeatured: false,
         title: '',
         description: '',
+        specialNote: '',
         subEventIds: [],
         subEventLimit: 'multiple',
         enableDirectRegistration: true,
@@ -677,6 +673,7 @@ const HostCreate = () => {
                         setFormData({ 
                             ...initialFormState, 
                             ...data, 
+                            specialNote: data.specialNote || data.special_note || '',
                             isFeatured: normalizedIsFeatured, 
                             prizes: normalizedPrizes, 
                             approvalRequired: normalizedApprovalRequired,
@@ -1433,6 +1430,8 @@ const HostCreate = () => {
             const unifiedImage = formData.posterUrl || formData.imageUrl || formData.image || formData.poster || formData.banner_url || "";
             const finalPayload = {
                 ...formData,
+                specialNote: formData.specialNote || '',
+                special_note: formData.specialNote || '',
                 isPaidEvent: isPaid,
                 customQuestions: sanitizedCustomQuestions,
                 feedbackQuestions: sanitizedFeedbackQuestions,
@@ -1939,7 +1938,7 @@ const HostCreate = () => {
                                 {formErrors.title && <InlineError message={formErrors.title} />}
                             </div>
                             <div className="precision-section">
-                                <label className="input-label">Description <span className="required-indicator">*</span></label>
+                                <label className="input-label">About Event <span className="required-indicator">*</span></label>
                                 <textarea 
                                     id="input-description"
                                     name="description" 
@@ -1949,6 +1948,21 @@ const HostCreate = () => {
                                     onChange={handleInputChange} 
                                 />
                                 {formErrors.description && <InlineError message={formErrors.description} />}
+                            </div>
+                            <div className="precision-section">
+                                <label className="input-label">Special Note <span style={{fontSize: '12px', fontWeight: '400', color: 'rgba(0,0,0,0.4)'}}>(Optional)</span></label>
+                                <textarea 
+                                    id="input-specialNote"
+                                    name="specialNote" 
+                                    className="input-field textarea-field" 
+                                    placeholder="Add any special instructions, eligibility notes, or important guidelines for attendees..." 
+                                    value={formData.specialNote || ''} 
+                                    onChange={handleInputChange} 
+                                    rows={3}
+                                />
+                                <p style={{ fontSize: '12px', opacity: 0.6, margin: '4px 0 0 0' }}>
+                                    This note will be prominently highlighted to attendees on the event registration page.
+                                </p>
                             </div>
                             <div className="precision-section">
                                 <div className="form-section-title">Registration Type</div>

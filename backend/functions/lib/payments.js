@@ -253,19 +253,25 @@ exports.createRazorpayOrder = onCall({ cors: true }, async (request) => {
       }
     });
 
-    // Save pending order for idempotency
-    await db.collection('orders').doc(order.id).set({
+    // Save pending order for idempotency and fallback retrieval
+    const orderPayload = {
       orderId: order.id,
+      order_id: order.id,
       amount: orderAmount,
       currency: currency || "INR",
       uid: clientUid,
       eventId: eventId,
       status: 'created',
       createdAt: FieldValue.serverTimestamp()
-    });
+    };
+    await Promise.all([
+      db.collection('orders').doc(order.id).set(orderPayload),
+      db.collection('pending_orders').doc(idempotencyKey).set(orderPayload)
+    ]);
 
     return {
       orderId: order.id,
+      order_id: order.id,
       amount: orderAmount,
       currency: currency || "INR",
       keyId: process.env.HUB_RZP_KEY_ID || "rzp_live_SnKtVKMptFKVlN"
@@ -326,7 +332,35 @@ const handleCapacityFullRefund = async (payment, uid, eventId) => {
 };
 
 const autoRecoverRegistration = async (payment, source = 'webhook') => {
-  const { uid, eventId } = payment.notes || {};
+  let { uid, eventId } = payment.notes || {};
+
+  // 🛡️ FALLBACK: If notes are missing on payment entity, lookup from Firestore order or Razorpay API
+  if ((!uid || !eventId) && payment.order_id) {
+    try {
+      const orderDoc = await db.collection('orders').doc(payment.order_id).get();
+      if (orderDoc.exists) {
+        const oData = orderDoc.data();
+        uid = uid || oData.uid;
+        eventId = eventId || oData.eventId;
+      }
+    } catch (e) {
+      console.warn("Could not fetch order from Firestore:", e.message);
+    }
+
+    if (!uid || !eventId) {
+      try {
+        const rzp = await getRazorpay();
+        const rzpOrder = await rzp.orders.fetch(payment.order_id);
+        if (rzpOrder && rzpOrder.notes) {
+          uid = uid || rzpOrder.notes.uid;
+          eventId = eventId || rzpOrder.notes.eventId;
+        }
+      } catch (e) {
+        console.warn("Could not fetch Razorpay order notes:", e.message);
+      }
+    }
+  }
+
   if (!uid || !eventId) {
     console.warn(`[${source}] Payment ${payment.id} has no uid/eventId notes. Skipping.`);
     throw new Error("No metadata");
@@ -372,14 +406,17 @@ const autoRecoverRegistration = async (payment, source = 'webhook') => {
       }
 
       const newCount = currentCount + requestedSeats;
+      const paidAmount = Number(payment.amount || 0) / 100;
       
       const payload = {
         paid: true,
-        status: 'confirmed',
+        status: 'approved',
+        approvalStatus: 'approved',
         paymentId: payment.id,
         orderId: payment.order_id,
-        paymentStatus: 'captured',
-        amount: payment.amount / 100,
+        paymentStatus: 'Success',
+        amount: paidAmount,
+        finalPrice: paidAmount,
         recoveredVia: source,
         updatedAt: FieldValue.serverTimestamp()
       };
@@ -405,7 +442,9 @@ const autoRecoverRegistration = async (payment, source = 'webhook') => {
         year: rDoc.exists ? (rDoc.data().year || "") : "",
         institute: rDoc.exists ? (rDoc.data().institute || "") : "",
         paid: true,
-        status: 'confirmed',
+        status: 'approved',
+        approvalStatus: 'approved',
+        paymentStatus: 'Success',
         teamName: null,
         teamRole: null,
         foodChoice: null,

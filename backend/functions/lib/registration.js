@@ -357,12 +357,15 @@ exports.confirmRegistration = onCall({ cors: true }, async (request) => {
           if (paymentId && paymentId !== 'FREE_EVENT') {
             safeRegData.paymentId = paymentId;
             safeRegData.orderId = orderId;
+            safeRegData.paymentStatus = 'Success';
           } else {
             safeRegData.paymentId = 'FREE_EVENT';
             safeRegData.orderId = 'FREE_EVENT';
+            safeRegData.paymentStatus = 'Free';
           }
           safeRegData.amount = finalPayable; 
           safeRegData.finalPrice = finalPayable;
+          safeRegData.basePrice = subtotal;
         }
       }
 

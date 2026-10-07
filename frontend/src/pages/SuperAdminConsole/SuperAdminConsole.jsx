@@ -580,7 +580,7 @@ function SuperAdminConsole() {
       // Process Revenue Trend
       const revMap = {};
       regs.forEach(r => {
-        if (!r.date || r.paymentStatus !== 'Success') return;
+        if (!r.date || (r.paymentStatus !== 'Success' && r.paymentStatus !== 'captured' && !r.paid)) return;
         revMap[r.date] = (revMap[r.date] || 0) + (Number(r.finalPrice) || 0);
       });
       const revenueTrend = Object.keys(revMap).map(date => ({ date, revenue: revMap[date] })).reverse();

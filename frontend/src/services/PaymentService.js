@@ -57,17 +57,20 @@ class PaymentService {
         selectedMembershipId
       });
 
-      const { order_id, amount: confirmedAmount } = orderResponse.data;
-      console.log(`✅ Order Created: ${order_id} for amount ₹${confirmedAmount / 100}`);
+      const rawOrder = orderResponse.data || {};
+      const orderId = rawOrder.orderId || rawOrder.order_id;
+      const confirmedAmount = rawOrder.amount;
+      const activeKeyId = rawOrder.keyId || this.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+      console.log(`✅ Order Created: ${orderId} for amount ₹${confirmedAmount / 100}`);
 
       return new Promise((resolve, reject) => {
         const options = {
-          key: this.keyId,
+          key: activeKeyId,
           amount: confirmedAmount,
           currency: "INR",
           name: "Hubverse",
           description: platformGst ? `${eventTitle} (Includes ${platformGst}% Platform GST)` : eventTitle,
-          order_id: order_id,
+          order_id: orderId,
           prefill: {},
           theme: {
             color: "#8B5A2B"
@@ -76,14 +79,14 @@ class PaymentService {
             resolve({ 
               success: true, 
               paymentId: response.razorpay_payment_id || response.payment_id || "",
-              orderId: response.razorpay_order_id || response.order_id || order_id || "",
+              orderId: response.razorpay_order_id || response.order_id || orderId || "",
               signature: response.razorpay_signature || response.signature || ""
             });
           },
           modal: {
             ondismiss: () => {
               const err = new Error("Payment cancelled.");
-              err.orderId = order_id;
+              err.orderId = orderId;
               err.isCancelled = true;
               reject(err);
             }

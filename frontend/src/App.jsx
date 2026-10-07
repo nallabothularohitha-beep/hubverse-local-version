@@ -153,9 +153,10 @@ function RoleAwareProfileRedirect() {
 // ─────────────────────────────────────────────────────────────────────────────
 function RoleBasedHome() {
   const { user, userData } = useAuth();
+  const hasSession = user || userData || Boolean(localStorage.getItem("user") || localStorage.getItem("token"));
 
-  // If user is not authenticated, redirect directly to /login
-  if (!user) {
+  // If user is not authenticated and has no active session, redirect directly to /login
+  if (!hasSession) {
     return <Navigate to="/login" replace />;
   }
 

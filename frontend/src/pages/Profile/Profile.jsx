@@ -270,36 +270,73 @@ function Profile() {
               if (shortMatch) branch = shortMatch[1];
             }
 
-            let allRegs = data.registered_events || [];
+            const userEmail = (data.email || auth.currentUser?.email || "").trim().toLowerCase();
+            const regMap = new Map();
+
+            // 1. Embedded registrations
+            (data.registered_events || []).forEach(r => {
+              if (r.eventId) regMap.set(r.eventId, {
+                eventId: r.eventId,
+                title: r.title || "Hubverse Event",
+                date: r.date || r.timestamp || new Date(),
+                image: r.posterUrl || r.imageUrl || r.image || r.poster || r.event_poster || r.banner || ""
+              });
+            });
             
-            // 🔧 FIX: Fetch from scalable subcollection
+            // 2. Subcollection registrations
             try {
               const subcolSnap = await getDocs(query(collection(db, "users", uid, "registrations")));
-              const subcolRegs = subcolSnap.docs.map(d => ({
-                eventId: d.data().eventId,
-                title: d.data().title || d.data().event_title || "Hubverse Event",
-                date: d.data().timestamp || d.data().date || new Date(),
-                image: d.data().posterUrl || d.data().imageUrl || d.data().image || d.data().poster || d.data().event_poster || d.data().banner || ""
-              }));
-              allRegs = [...allRegs, ...subcolRegs];
+              subcolSnap.docs.forEach(d => {
+                const item = d.data();
+                const eid = item.eventId || item.event_id || (d.id.includes('_') ? d.id.split('_')[1] : null);
+                if (eid) {
+                  regMap.set(eid, {
+                    eventId: eid,
+                    title: item.title || item.event_title || "Hubverse Event",
+                    date: item.timestamp || item.date || item.event_date || new Date(),
+                    image: item.posterUrl || item.imageUrl || item.image || item.poster || item.event_poster || item.banner || ""
+                  });
+                }
+              });
             } catch (e) {
               console.error("Failed to fetch subcollection registrations", e);
             }
 
-            if (allRegs.length === 0) {
-              try {
-                const qRegs = query(collection(db, "registrations"), where("uid", "==", uid));
-                const snap = await getDocs(qRegs);
-                allRegs = snap.docs.map(d => ({
-                  eventId: d.data().eventId,
-                  title: d.data().event_title || "Hubverse Event",
-                  date: d.data().timestamp || d.data().event_date || new Date(),
-                  image: d.data().posterUrl || d.data().imageUrl || d.data().image || d.data().poster || d.data().event_poster || d.data().banner || ""
-                }));
-              } catch (e) {
-                console.error("Failed to fetch legacy registrations", e);
+            // 3. Global registrations
+            try {
+              const globalQueries = [
+                getDocs(query(collection(db, "registrations"), where("uid", "==", uid))).catch(() => ({ docs: [] })),
+                getDocs(query(collection(db, "registrations"), where("userId", "==", uid))).catch(() => ({ docs: [] })),
+                getDocs(query(collection(db, "registrations"), where("user_id", "==", uid))).catch(() => ({ docs: [] }))
+              ];
+              if (userEmail) {
+                globalQueries.push(
+                  getDocs(query(collection(db, "registrations"), where("email", "==", userEmail))).catch(() => ({ docs: [] })),
+                  getDocs(query(collection(db, "registrations"), where("userEmail", "==", userEmail))).catch(() => ({ docs: [] }))
+                );
               }
+              const globalSnaps = await Promise.all(globalQueries);
+              globalSnaps.forEach(snap => {
+                snap.docs.forEach(d => {
+                  const item = d.data();
+                  const eid = item.eventId || item.event_id || (d.id.includes('_') ? d.id.split('_')[1] : null);
+                  if (eid && item.status !== 'payment_pending') {
+                    if (!regMap.has(eid)) {
+                      regMap.set(eid, {
+                        eventId: eid,
+                        title: item.event_title || item.title || "Hubverse Event",
+                        date: item.timestamp || item.event_date || item.date || new Date(),
+                        image: item.posterUrl || item.imageUrl || item.image || item.poster || item.event_poster || item.banner || ""
+                      });
+                    }
+                  }
+                });
+              });
+            } catch (e) {
+              console.error("Failed to fetch global registrations for profile", e);
             }
+
+            let allRegs = Array.from(regMap.values());
 
             const baseUrl = import.meta.env.VITE_API_URL || "";
             const enrichedRegs = await Promise.all(

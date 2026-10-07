@@ -102,6 +102,8 @@ function MyEvents() {
           }
         }
 
+        const userEmail = (auth.currentUser?.email || (localStorage.getItem("user") ? JSON.parse(localStorage.getItem("user"))?.email : "") || "").trim().toLowerCase();
+
         let data = [];
         let legacyData = [];
         const userDocRef = doc(db, 'users', uid);
@@ -119,23 +121,59 @@ function MyEvents() {
             vehicleEntry: reg.vehicleEntry || reg.registration_data?.vehicleEntry || null,
             dailyAttendance: reg.dailyAttendance || reg.registration_data?.dailyAttendance || null,
             timestamp: reg.timestamp, 
-            status: 'approved'
+            status: 'approved',
+            reg_id: reg.regId || `legacy_${reg.eventId}_${index}`
           }));
         }
 
-        const qGlobal = query(collection(db, "registrations"), where("uid", "==", uid));
-        const [subcolSnap, globalSnap] = await Promise.all([
+        const queryPromises = [
           getDocs(query(collection(db, "users", uid, "registrations"))).catch(e => { console.warn("Subcol fetch error", e); return { docs: [] }; }),
-          getDocs(qGlobal).catch(e => { console.warn("Global fetch error", e); return { docs: [] }; })
-        ]);
+          getDocs(query(collection(db, "registrations"), where("uid", "==", uid))).catch(e => { console.warn("Global uid fetch error", e); return { docs: [] }; }),
+          getDocs(query(collection(db, "registrations"), where("userId", "==", uid))).catch(e => { console.warn("Global userId fetch error", e); return { docs: [] }; }),
+          getDocs(query(collection(db, "registrations"), where("user_id", "==", uid))).catch(e => { console.warn("Global user_id fetch error", e); return { docs: [] }; })
+        ];
+
+        if (userEmail) {
+          queryPromises.push(
+            getDocs(query(collection(db, "registrations"), where("email", "==", userEmail))).catch(e => { console.warn("Global email fetch error", e); return { docs: [] }; }),
+            getDocs(query(collection(db, "registrations"), where("userEmail", "==", userEmail))).catch(e => { console.warn("Global userEmail fetch error", e); return { docs: [] }; })
+          );
+        }
+
+        const queryResults = await Promise.all(queryPromises);
+        const subcolDocs = queryResults[0]?.docs || [];
+        const globalDocsMap = new Map();
+        for (let i = 1; i < queryResults.length; i++) {
+          (queryResults[i]?.docs || []).forEach(d => {
+            globalDocsMap.set(d.id, d);
+          });
+        }
+        const globalDocs = Array.from(globalDocsMap.values());
 
         const processDoc = async (docObj) => {
           const d = docObj.data();
           const decryptedTitle = await DataCipher.decrypt(d.title || d.event_title || "");
           const regId = docObj.id;
+          const resolvedEventId = d.eventId || d.event_id || d.event || (regId.includes('_') ? regId.split('_')[1] : null);
+
+          // Payment Success Detection (handles recovered / admin fixed payments)
+          const isPaidTransaction = Boolean(
+            d.paid === true ||
+            d.paymentStatus === 'Success' ||
+            d.paymentStatus === 'PAID' ||
+            d.paymentStatus === 'captured' ||
+            d.paymentStatus === 'authorized' ||
+            (d.paymentId && d.paymentId !== 'FREE_EVENT' && d.paymentId !== 'free')
+          );
+
+          let resolvedStatus = d.status || (isPaidTransaction ? 'approved' : 'pending');
+          if (resolvedStatus === 'payment_pending' && isPaidTransaction) {
+            resolvedStatus = d.approvalRequired ? 'pending_approval' : 'approved';
+          }
+
           return {
-            id: `${uid}_${d.eventId}`,
-            eventId: d.eventId,
+            id: `${uid}_${resolvedEventId}`,
+            eventId: resolvedEventId,
             event_title: decryptedTitle || d.title || d.event_title || "Unnamed Event",
             event_date: d.date || d.event_date,
             event_end_time: d.end_time || d.event_end_time || null,
@@ -144,10 +182,10 @@ function MyEvents() {
             vehicleEntry: d.vehicleEntry || d.registration_data?.vehicleEntry || d.registration_data?.vehicleNo || null,
             dailyAttendance: d.dailyAttendance || d.registration_data?.dailyAttendance || null,
             timestamp: d.timestamp,
-            status: d.status || 'approved',
+            status: resolvedStatus,
             registration_data: d.registration_data || d.formData || null,
-            paid: d.paid || !!d.paymentId,
-            finalPrice: d.finalPrice || 0,
+            paid: isPaidTransaction,
+            finalPrice: d.finalPrice || d.amount || 0,
             paymentId: d.paymentId || null,
             orderId: d.orderId || null,
             location: d.venue || d.event_location || d.location || null,
@@ -158,19 +196,20 @@ function MyEvents() {
         };
 
         const [subcolData, globalData] = await Promise.all([
-          Promise.all((subcolSnap?.docs || []).map(doc => processDoc(doc))),
-          Promise.all((globalSnap?.docs || []).map(doc => processDoc(doc)))
+          Promise.all(subcolDocs.map(doc => processDoc(doc))),
+          Promise.all(globalDocs.map(doc => processDoc(doc)))
         ]);
 
         // Self-Heal: If any registration exists in global registrations but was missed in users/uid/registrations, sync it over
-        (globalSnap?.docs || []).forEach(async (gDoc) => {
+        globalDocs.forEach(async (gDoc) => {
           const gData = gDoc.data();
-          if (gData && gData.eventId) {
+          const targetEventId = gData?.eventId || gData?.event_id || (gDoc.id.includes('_') ? gDoc.id.split('_')[1] : null);
+          if (targetEventId) {
             const regId = gDoc.id;
-            const subDoc = (subcolSnap?.docs || []).find(d => d.id === regId || d.data().eventId === gData.eventId);
+            const subDoc = subcolDocs.find(d => d.id === regId || d.data().eventId === targetEventId);
             if (!subDoc) {
               try {
-                await setDoc(doc(db, "users", uid, "registrations", regId), { ...gData, regId }, { merge: true });
+                await setDoc(doc(db, "users", uid, "registrations", regId), { ...gData, eventId: targetEventId, regId }, { merge: true });
               } catch (err) { console.warn("Self-heal sync to subcol failed", err); }
             }
           }
@@ -182,7 +221,7 @@ function MyEvents() {
           if (reg && reg.eventId && reg.eventId !== "undefined") {
             const key = `${uid}_${reg.eventId}`;
             if (uniqueRegs.has(key)) {
-              uniqueRegs.set(key, { ...uniqueRegs.get(key), ...reg });
+              uniqueRegs.set(key, { ...uniqueRegs.get(key), ...reg, reg_id: reg.reg_id || uniqueRegs.get(key).reg_id });
             } else {
               uniqueRegs.set(key, reg);
             }
@@ -226,7 +265,9 @@ function MyEvents() {
         const live = [];
         const past = [];
         verifiedData.forEach((reg) => {
-          if (reg.status === 'payment_pending') return;
+          // If status is strictly abandoned payment_pending without paid confirmation, skip
+          if (reg.status === 'payment_pending' && !reg.paid && !reg.paymentId) return;
+
           // Resolve image: prioritize live eventConfig fields first, then stored registration fields
           const rawImage =
             reg.eventConfig?.posterUrl ||
@@ -253,15 +294,18 @@ function MyEvents() {
             (reg.paymentId && reg.paymentId !== 'FREE_EVENT' && reg.paymentId !== 'free')
           );
 
+          const eventDateVal = reg.event_date || reg.eventConfig?.date || reg.eventConfig?.startDate || reg.eventConfig?.start_time || reg.eventConfig?.event_date || null;
+          const eventEndTimeVal = reg.event_end_time || reg.eventConfig?.end_time || reg.eventConfig?.endDate || reg.eventConfig?.endTime || null;
+
           const formatted = {
             id: reg.eventId,
-            name: reg.event_title || "Unnamed Event",
-            date: reg.event_date,
+            name: reg.event_title || reg.eventConfig?.title || reg.eventConfig?.name || "Unnamed Event",
+            date: eventDateVal,
             image: finalImage,
             foodChoice: reg.foodChoice || null,
             vehicleEntry: reg.vehicleEntry || null,
             registration_data: reg.registration_data,
-            reg_id: reg.id,
+            reg_id: reg.reg_id || reg.id || `${uid}_${reg.eventId}`,
             status: reg.status,
             paid: Boolean((reg.paid && reg.paymentId !== 'FREE_EVENT') || (reg.finalPrice && Number(reg.finalPrice) > 0) || (reg.paymentId && reg.paymentId !== 'FREE_EVENT' && reg.paymentId !== 'free')),
             is_paid: isPaidEvent,
@@ -269,7 +313,7 @@ function MyEvents() {
             finalPrice: reg.finalPrice || 0,
             paymentId: reg.paymentId || null,
             orderId: reg.orderId || null,
-            feedback_config: reg.eventConfig?.feedback_config || null, // 👈 ADDED THIS
+            feedback_config: reg.eventConfig?.feedback_config || null,
             customQuestions: reg.eventConfig?.customQuestions || [],
             dailyAttendance: reg.dailyAttendance || null,
             isOnline: reg.eventConfig?.isOnline || reg.eventConfig?.eventMode === 'online' || false,
@@ -281,12 +325,12 @@ function MyEvents() {
             qrScanning: reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : (reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : true),
             qrScanningEnabled: reg.eventConfig?.qrScanningEnabled !== undefined ? reg.eventConfig.qrScanningEnabled : (reg.eventConfig?.qrScanning !== undefined ? reg.eventConfig.qrScanning : true)
           };
-          const start = reg.event_date ? new Date(reg.event_date) : null;
-          let end = reg.event_end_time ? new Date(reg.event_end_time) : start;
+          const start = eventDateVal ? new Date(eventDateVal) : null;
+          let end = eventEndTimeVal ? new Date(eventEndTimeVal) : start;
           
           // 🛡️ GENEROUS END-OF-DAY LOGIC: 
           // Keep it live until the end of the day (11:59 PM) of the end date
-          if (end) {
+          if (end && !isNaN(end.getTime())) {
             const endOfDay = new Date(end);
             endOfDay.setHours(23, 59, 59, 999);
             
@@ -310,19 +354,39 @@ function MyEvents() {
       }
     }
 
-    function setupRealtimeSync(uid) {
+    function setupRealtimeSync(uid, userEmail) {
       if (!uid) return;
-      let initialCount = null;
-      import("firebase/firestore").then(({ onSnapshot, collection }) => {
-        unsubListener = onSnapshot(collection(db, "users", uid, "registrations"), (snap) => {
-          if (initialCount === null) initialCount = snap.size;
-          else if (initialCount !== snap.size) {
-            sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
-            initialCount = snap.size;
-            fetchMyEvents(true, uid);
-          }
+      const unsubs = [];
+      import("firebase/firestore").then(({ onSnapshot, collection, query, where }) => {
+        // 1. Subcollection listener
+        const u1 = onSnapshot(collection(db, "users", uid, "registrations"), () => {
+          sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
+          fetchMyEvents(true, uid);
         });
+        unsubs.push(u1);
+
+        // 2. Global registrations listener for this UID
+        const u2 = onSnapshot(query(collection(db, "registrations"), where("uid", "==", uid)), () => {
+          sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
+          fetchMyEvents(true, uid);
+        });
+        unsubs.push(u2);
+
+        // 3. Global registrations listener for user email if available
+        if (userEmail) {
+          const u3 = onSnapshot(query(collection(db, "registrations"), where("email", "==", userEmail)), () => {
+            sessionStorage.removeItem(`my_events_cache_v5_${uid}`);
+            fetchMyEvents(true, uid);
+          });
+          unsubs.push(u3);
+        }
       });
+
+      unsubListener = () => {
+        unsubs.forEach(u => {
+          try { if (typeof u === 'function') u(); } catch(e) {}
+        });
+      };
     }
 
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
@@ -341,7 +405,7 @@ function MyEvents() {
       }
       if (firebaseUser) {
         fetchMyEvents(false, firebaseUser.uid);
-        setupRealtimeSync(firebaseUser.uid);
+        setupRealtimeSync(firebaseUser.uid, firebaseUser.email?.toLowerCase());
       }
     });
 
