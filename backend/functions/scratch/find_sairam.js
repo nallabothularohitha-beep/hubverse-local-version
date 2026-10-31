@@ -16,8 +16,8 @@ function decrypt(token) {
       const scrambled = tokenStr.substring(3);
       const decoded = Buffer.from(scrambled, 'base64').toString('binary');
       const decrypted = Array.from(decoded)
-          .map(char => String.fromCharCode(char.charCodeAt(0) ^ 0x42))
-          .join('');
+        .map(char => String.fromCharCode(char.charCodeAt(0) ^ 0x42))
+        .join('');
       return decrypted;
     } catch (e) {
       return token;
@@ -78,7 +78,7 @@ async function run() {
     const rawEmail = (raw.email || raw.userEmail || "");
     const rawName = (raw.name || raw.userName || raw.fullName || "");
     const decName = decrypt(rawName);
-    
+
     if (
       rawEmail.toLowerCase().includes("sairam") ||
       rawEmail.toLowerCase().includes("polsani") ||

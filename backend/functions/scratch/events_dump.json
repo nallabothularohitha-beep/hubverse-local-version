@@ -1,0 +1,1670 @@
+[
+  {
+    "_id": "7chMtcsexOeuhAqUj01J",
+    "_createTime": "2026-05-26T08:49:36.752868Z",
+    "_updateTime": "2026-08-18T02:50:30.420982Z",
+    "enableDirectRegistration": true,
+    "admins": [
+      "R3GT20XAa8guF7DmE8Obh7wd4pq2"
+    ],
+    "parkingInstructions": "",
+    "paymentDetails": "",
+    "registrationDeadline": "",
+    "startDate": "2026-08-17",
+    "category": "General",
+    "registrationType": "team",
+    "capacity": "500",
+    "vehicleEnabled": false,
+    "googleMapsLink": "",
+    "qrScanning": true,
+    "coupons": [
+      {
+        "id": "1780244125834",
+        "discountValue": 100,
+        "active": true,
+        "maxUses": 50,
+        "code": "VNRVJIET",
+        "usesCount": 0,
+        "discountType": "percentage"
+      }
+    ],
+    "prizePool": "",
+    "is_sub_event": false,
+    "subEventLimit": "multiple",
+    "teamSizeMin": 1,
+    "createdAt": "2026-05-26T08:49:36.700Z",
+    "logoUrl": "",
+    "status": "Active",
+    "eventFee": "",
+    "startTime": "10:00",
+    "master_override": true,
+    "whatsappGroup": "",
+    "meetingLink": "",
+    "seatPicker": false,
+    "schedule": [],
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "lowercase_title": "project expo registration ",
+    "enableStandardTicket": false,
+    "venue": "vnrvjiet ",
+    "updated_at": "2026-07-20T13:36:18.151Z",
+    "isOnline": false,
+    "foodEnabled": false,
+    "lastUpdated": "2026-08-07T07:13:47.396Z",
+    "restrictedToCollege": false,
+    "subEventIds": [],
+    "registrationClosed": true,
+    "is_active": true,
+    "customQuestions": [
+      {
+        "id": "1780248045467",
+        "text": "Enter your IEEE Membership id ",
+        "type": "text",
+        "triggerValue": "",
+        "dependsOn": "",
+        "optionsWithPricing": [],
+        "visibleFor": [
+          "1779787353843",
+          "1779787371042"
+        ],
+        "required": false,
+        "options": ""
+      }
+    ],
+    "start_time": "2026-08-17T04:30:00.000Z",
+    "standardTicketLabel": "Standard Public",
+    "approvalRequired": false,
+    "title": "Project Expo Registration ",
+    "endDate": "2026-05-17",
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "end_time": "2026-05-17T11:10:00.000Z",
+    "contactPersons": [
+      {
+        "name": "",
+        "phone": ""
+      },
+      {
+        "phone": "",
+        "name": ""
+      }
+    ],
+    "registrationsCount": 15,
+    "teamSizeMax": "3",
+    "parentEventId": null,
+    "isPaidEvent": true,
+    "endTime": "16:40",
+    "foodOptions": "Veg, Non-Veg",
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1779789739070_b351f74c-f1f7-4a93-a094-4f5584f9e0b2.webp?alt=media&token=001431d6-b298-430d-b3b5-e8ae4a6d01fc",
+    "description": "Showcase your innovative ideas, working models, and research-oriented projects in front of industry experts, faculty, and fellow participants. This event encourages creativity, problem-solving, and technical excellence through collaborative project demonstrations.\n(Team Size: Maximum 3 Members)",
+    "visibility": "public",
+    "membershipPricing": [
+      {
+        "price": "0",
+        "label": "IEEE SPS Student Members",
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1779787353843",
+        "maxTeamSize": 3
+      },
+      {
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1779787371042",
+        "price": "200",
+        "maxTeamSize": 3,
+        "label": "IEEE Student Members "
+      },
+      {
+        "id": "1779787384475",
+        "price": "400",
+        "label": "Non-IEEE Student Members",
+        "verificationQuestion": "",
+        "maxTeamSize": 3,
+        "minTeamSize": 1
+      }
+    ],
+    "feedbackForm": false
+  },
+  {
+    "_id": "AQkCxvvKNMZZ6C1diUZ4",
+    "_createTime": "2026-05-11T04:22:30.921718Z",
+    "_updateTime": "2026-05-25T12:33:02.278929Z",
+    "isPaidEvent": true,
+    "paymentDetails": "",
+    "teamSizeMax": 4,
+    "seatPicker": false,
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "status": "Active",
+    "standardTicketLabel": "Standard Public",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1778656240933_3b496cc8-0955-4caa-816e-5c356724e8db.webp?alt=media&token=deebacad-b00c-4029-8276-abb3fbe1463d",
+    "updated_at": "2026-05-11T05:16:07.319Z",
+    "master_override": true,
+    "feedback_config": {
+      "slots": {
+        "2026-06-05": {
+          "label": "Day 12",
+          "enabled": false,
+          "secretKey": "RJ4HQB"
+        },
+        "2026-06-15": {
+          "label": "Day 22",
+          "enabled": false,
+          "secretKey": "H3XJHE"
+        },
+        "2026-06-04": {
+          "enabled": false,
+          "label": "Day 11",
+          "secretKey": "Y2ZF98"
+        },
+        "2026-06-12": {
+          "secretKey": "8GMJ6Q",
+          "enabled": false,
+          "label": "Day 19"
+        },
+        "2026-06-09": {
+          "secretKey": "XDJYT6",
+          "label": "Day 16",
+          "enabled": false
+        },
+        "2026-05-31": {
+          "label": "Day 7",
+          "enabled": false,
+          "secretKey": "B6P4FK"
+        },
+        "2026-05-28": {
+          "secretKey": "STWJVK",
+          "enabled": false,
+          "label": "Day 4"
+        },
+        "2026-06-11": {
+          "label": "Day 18",
+          "enabled": false,
+          "secretKey": "7TS3JJ"
+        },
+        "2026-06-23": {
+          "secretKey": "MYR4XG",
+          "label": "Day 30",
+          "enabled": false
+        },
+        "2026-06-19": {
+          "secretKey": "VEP8T3",
+          "label": "Day 26",
+          "enabled": false
+        },
+        "2026-06-21": {
+          "enabled": false,
+          "label": "Day 28",
+          "secretKey": "UG6296"
+        },
+        "2026-06-18": {
+          "enabled": false,
+          "label": "Day 25",
+          "secretKey": "CPR3GA"
+        },
+        "2026-06-28": {
+          "label": "Day 36",
+          "enabled": true,
+          "secretKey": "S986PA"
+        },
+        "2026-05-30": {
+          "secretKey": "8G5MAV",
+          "label": "Day 6",
+          "enabled": false
+        },
+        "2026-06-13": {
+          "secretKey": "PC6J5T",
+          "enabled": false,
+          "label": "Day 20"
+        },
+        "2026-05-29": {
+          "enabled": false,
+          "label": "Day 5",
+          "secretKey": "RDUHKR"
+        },
+        "2026-05-25": {
+          "label": "Day 1",
+          "secretKey": "RY4EDJ",
+          "enabled": false
+        },
+        "2026-06-30": {
+          "enabled": true,
+          "label": "Day 38",
+          "secretKey": "M9RB75"
+        },
+        "2026-06-14": {
+          "label": "Day 21",
+          "enabled": false,
+          "secretKey": "4SWKEB"
+        },
+        "2026-06-29": {
+          "secretKey": "DQN63T",
+          "label": "Day 37",
+          "enabled": true
+        },
+        "2026-06-27": {
+          "label": "Day 35",
+          "secretKey": "XCDYNC",
+          "enabled": true
+        },
+        "2026-06-06": {
+          "secretKey": "WE895G",
+          "enabled": false,
+          "label": "Day 13"
+        },
+        "2026-06-08": {
+          "enabled": false,
+          "label": "Day 15",
+          "secretKey": "3CCYC8"
+        },
+        "2026-06-17": {
+          "enabled": false,
+          "secretKey": "WMS74K",
+          "label": "Day 24"
+        },
+        "2026-06-16": {
+          "secretKey": "C7PWGQ",
+          "enabled": false,
+          "label": "Day 23"
+        },
+        "2026-05-27": {
+          "enabled": false,
+          "secretKey": "ZXAHM4",
+          "label": "Day 3"
+        },
+        "2026-06-03": {
+          "enabled": false,
+          "secretKey": "UXDWAR",
+          "label": "Day 10"
+        },
+        "2026-06-25": {
+          "label": "Day 32",
+          "secretKey": "MG8R3E",
+          "enabled": false
+        },
+        "2026-06-01": {
+          "secretKey": "E9MEYC",
+          "enabled": false,
+          "label": "Day 8"
+        },
+        "2026-06-22": {
+          "enabled": false,
+          "secretKey": "W78R75",
+          "label": "Day 29"
+        },
+        "2026-06-07": {
+          "label": "Day 14",
+          "secretKey": "8G3MTU",
+          "enabled": false
+        },
+        "2026-06-24": {
+          "label": "Day 31",
+          "secretKey": "8GEPVE",
+          "enabled": false
+        },
+        "2026-07-02": {
+          "label": "Day 40",
+          "enabled": true,
+          "secretKey": "3RA6DY"
+        },
+        "2026-06-20": {
+          "enabled": false,
+          "secretKey": "25WPJJ",
+          "label": "Day 27"
+        },
+        "2026-05-24": {
+          "enabled": false,
+          "secretKey": "CNDAY1",
+          "label": "Day 1"
+        },
+        "2026-05-26": {
+          "label": "Day 2",
+          "enabled": false,
+          "secretKey": "R6KPMR"
+        },
+        "2026-06-02": {
+          "label": "Day 9",
+          "enabled": false,
+          "secretKey": "UEYHWM"
+        },
+        "2026-07-01": {
+          "secretKey": "92M7DA",
+          "enabled": true,
+          "label": "Day 39"
+        },
+        "2026-06-26": {
+          "enabled": false,
+          "secretKey": "TJ4BCN",
+          "label": "Day 33"
+        },
+        "2026-06-10": {
+          "enabled": false,
+          "label": "Day 17",
+          "secretKey": "5D5RAT"
+        }
+      },
+      "questions": [
+        {
+          "subtitle": "Ask about a specific aspect...tes",
+          "type": "rating",
+          "id": "q_1778474821482",
+          "title": "test "
+        }
+      ]
+    },
+    "vehicleEnabled": false,
+    "enableStandardTicket": false,
+    "capacity": "1000",
+    "googleMapsLink": "",
+    "description": "A 6-week online hands-on internship focused on networking, switching, and routing using Cisco Packet Tracer. It provides practical exposure to real-world networking concepts and configurations.",
+    "category": "General",
+    "title": "IEEE Fundamentals of Switching & Routing",
+    "whatsappGroup": "https://chat.whatsapp.com/H83yiE0z2750t0ZESVrjQO",
+    "foodOptions": "Veg, Non-Veg",
+    "is_active": true,
+    "start_time": "2026-05-25T04:30:00.000Z",
+    "logoUrl": "",
+    "visibility": "public",
+    "restrictedToCollege": false,
+    "registrationType": "individual",
+    "venue": "Online ",
+    "admins": [
+      "sesyvf8uaRMx8rouLgCvOxsfxU12"
+    ],
+    "eventFee": "",
+    "lastUpdated": "2026-05-23T18:21:22.472Z",
+    "coupons": [
+      {
+        "discountType": "percentage",
+        "maxUses": 30,
+        "id": "1779269311797",
+        "code": "VOL30",
+        "active": true,
+        "discountValue": 100,
+        "usesCount": 18
+      }
+    ],
+    "foodEnabled": false,
+    "teamSizeMin": 1,
+    "isOnline": true,
+    "registrationsCount": 495,
+    "approvalRequired": false,
+    "startTime": "10:00",
+    "feedbackForm": false,
+    "createdAt": "2026-05-11T04:22:30.874Z",
+    "schedule": [
+      {
+        "label": "Start ",
+        "time": "7:00 PM"
+      },
+      {
+        "time": "8:30 PM",
+        "label": "End "
+      }
+    ],
+    "meetingLink": "",
+    "registrationDeadline": "",
+    "customQuestions": [
+      {
+        "id": "1778473113753",
+        "optionsWithPricing": [],
+        "required": true,
+        "dependsOn": "",
+        "visibleFor": "all",
+        "options": "",
+        "triggerValue": "",
+        "text": "Upload your College Id card ",
+        "type": "file"
+      },
+      {
+        "required": true,
+        "options": "",
+        "id": "1778473145729",
+        "optionsWithPricing": [],
+        "text": "Upload your IEEE membership card (Non ComSoc Members)",
+        "dependsOn": "",
+        "type": "file",
+        "triggerValue": "",
+        "visibleFor": "1778473051309"
+      },
+      {
+        "optionsWithPricing": [],
+        "dependsOn": "",
+        "id": "1778473180860",
+        "triggerValue": "",
+        "type": "text",
+        "options": "",
+        "required": true,
+        "visibleFor": "1778473051309",
+        "text": "Enter your IEEE membership card no (Non ComSoc Members)"
+      },
+      {
+        "id": "1778473220117",
+        "visibleFor": [
+          "1778473051309",
+          "1778473064397"
+        ],
+        "required": true,
+        "text": "Which section you belong to?",
+        "dependsOn": "",
+        "type": "dropdown",
+        "optionsWithPricing": [
+          {
+            "price": 0,
+            "label": "IEEE BANGALORE SECTION "
+          },
+          {
+            "label": "IEEE HYDERABAD SECTION ",
+            "price": 0
+          },
+          {
+            "label": "IEEE MADRAS SECTION ",
+            "price": 0
+          },
+          {
+            "label": "IEEE VIZAG SECTION ",
+            "price": 0
+          }
+        ],
+        "triggerValue": "",
+        "options": "IEEE BANGALORE SECTION , IEEE HYDERABAD SECTION , IEEE MADRAS SECTION , IEEE VIZAG SECTION "
+      },
+      {
+        "visibleFor": "1778473064397",
+        "dependsOn": "",
+        "triggerValue": "",
+        "type": "text",
+        "options": "",
+        "text": "ENTER YOUR IEEE MEMBERSHIP ID CARD (ComSoc Members)",
+        "id": "1778475168034",
+        "required": true,
+        "optionsWithPricing": []
+      },
+      {
+        "dependsOn": "",
+        "required": true,
+        "optionsWithPricing": [],
+        "id": "1778475215866",
+        "triggerValue": "",
+        "visibleFor": "1778473064397",
+        "type": "file",
+        "options": "",
+        "text": "UPLOAD YOUR IEEE MEMBERSHIP CARD (ComSoc Members)"
+      }
+    ],
+    "prizePool": "",
+    "membershipPricing": [
+      {
+        "verificationQuestion": "",
+        "price": "450",
+        "id": "1778473051309",
+        "label": "IEEE STUDENT MEMBER "
+      },
+      {
+        "verificationQuestion": "",
+        "id": "1778473064397",
+        "label": "IEEE ComSoc Student Member ",
+        "price": "300"
+      },
+      {
+        "price": "600",
+        "verificationQuestion": "",
+        "label": "NON IEEE STUDENT STUDENT MEMBER ",
+        "id": "1778473082055"
+      }
+    ],
+    "contactPersons": [
+      {
+        "phone": "8072652330",
+        "name": "Dr S Vijayakumar"
+      },
+      {
+        "phone": "9842645707",
+        "name": "Dr V Jayaprakasan"
+      }
+    ],
+    "parkingInstructions": "",
+    "qrScanning": true,
+    "end_time": "2026-07-03T10:30:00.000Z",
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "startDate": "2026-05-25",
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "endTime": "16:00",
+    "registrationClosed": true,
+    "endDate": "2026-07-03",
+    "lowercase_title": "ieee fundamentals of switching & routing"
+  },
+  {
+    "_id": "L99m8noLZPmlEZjat6pc",
+    "_createTime": "2026-05-26T09:00:09.391655Z",
+    "_updateTime": "2026-07-17T05:35:18.820Z",
+    "lowercase_title": "ieee sps seasonal school",
+    "subEventIds": [
+      "7chMtcsexOeuhAqUj01J",
+      "MrzxAyJH8X4Qj45xP5mA",
+      "R0n4MM1sLMmFApoglgbd"
+    ],
+    "startTime": "09:00",
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "createdAt": "2026-05-29T14:37:00.748Z",
+    "vehicleEnabled": false,
+    "lastUpdated": "2026-05-29T14:54:05.702Z",
+    "googleMapsLink": "",
+    "foodEnabled": false,
+    "end_time": "2026-08-20T11:30:00.000Z",
+    "feedbackForm": false,
+    "prizePool": "Certificates & Networking",
+    "paymentDetails": "",
+    "seatPicker": false,
+    "parkingInstructions": "",
+    "registration_fields": [
+      {
+        "required": true,
+        "type": "text",
+        "id": "name",
+        "label": "Full Name"
+      },
+      {
+        "id": "email",
+        "required": true,
+        "type": "email",
+        "label": "Email Address"
+      },
+      {
+        "required": true,
+        "id": "phone",
+        "type": "tel",
+        "label": "Phone Number"
+      },
+      {
+        "required": true,
+        "type": "text",
+        "label": "College/Organization",
+        "id": "institute"
+      }
+    ],
+    "enableStandardTicket": false,
+    "coupons": [],
+    "visibility": "public",
+    "foodOptions": "Veg, Non-Veg",
+    "customQuestions": [],
+    "startDate": "2026-08-17",
+    "description": "Join us for the IEEE SPS Seasonal School on \"AI-Driven Signal Processing and Robotics for Next-Generation Healthcare Solutions\".",
+    "teamSizeMax": 4,
+    "isPaidEvent": false,
+    "logoUrl": "",
+    "isOnline": false,
+    "schedule": [
+      {
+        "label": "Opening Ceremony",
+        "time": "09:00 AM"
+      }
+    ],
+    "start_time": "2026-08-17T03:30:00.000Z",
+    "registrationType": "individual",
+    "status": "Active",
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "registrationsCount": 0,
+    "standardTicketLabel": "Standard Public",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1780066438122_0c92d4b2-b95d-4139-8bfa-3e8920dcb93b.webp?alt=media&token=b815bf4c-1b75-4640-9a68-3978a2dcb398",
+    "approvalRequired": false,
+    "eventFee": "",
+    "enableDirectRegistration": false,
+    "venue": "Main Auditorium",
+    "membershipPricing": [
+      {
+        "price": "0",
+        "label": "IEEE RAS STUDENTS",
+        "id": "ras_student"
+      },
+      {
+        "label": "IEEE STUDENTS",
+        "price": "200",
+        "id": "ieee_student"
+      },
+      {
+        "price": "400",
+        "label": "NON IEEE STUDENTS",
+        "id": "non_ieee_student"
+      },
+      {
+        "id": "ras_prof",
+        "label": "IEEE RAS PROFESSIONALS",
+        "price": "250"
+      },
+      {
+        "label": "IEEE PROFESSIONALS",
+        "price": "500",
+        "id": "ieee_prof"
+      },
+      {
+        "id": "non_ieee_member",
+        "price": "1500",
+        "label": "NON IEEE MEMBERS"
+      }
+    ],
+    "is_active": true,
+    "registrationDeadline": "",
+    "capacity": "500",
+    "subEventLimit": "multiple",
+    "endDate": "2026-08-20",
+    "meetingLink": "",
+    "category": "Conference",
+    "title": "IEEE SPS Seasonal School",
+    "endTime": "17:00",
+    "restrictedToCollege": false,
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "whatsappGroup": "",
+    "registrationClosed": true,
+    "teamSizeMin": 1,
+    "contactPersons": [
+      {
+        "phone": "",
+        "email": "",
+        "name": ""
+      },
+      {
+        "phone": "",
+        "email": "",
+        "name": ""
+      }
+    ],
+    "qrScanning": true
+  },
+  {
+    "_id": "MIMIc67ESs5xYxIoamqM",
+    "_createTime": "2026-10-04T07:58:56.256143Z",
+    "_updateTime": "2026-10-08T16:28:04.694447Z",
+    "teamSizeMax": 4,
+    "registrationType": "individual",
+    "logoUrl": "",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1791133351992_40c3aaf8-e1cd-4052-9b32-fecdda57bb4a.webp?alt=media&token=93e028e6-0832-4fa9-8c40-fcd1110336b4",
+    "college": "VNR VIGNANA JYOTHI INSTITUTE OF ENGINEERING & TECHNOLOGY",
+    "feedbackForm": false,
+    "qrScanningEnabled": true,
+    "special_note": "\n📅 Date: October 13th, 2026\n⏰ Time: 1:40 - 3:40\n📍 Venue: VJIM Auditorium",
+    "isPaidEvent": false,
+    "prizes": [],
+    "poster": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1791133351992_40c3aaf8-e1cd-4052-9b32-fecdda57bb4a.webp?alt=media&token=93e028e6-0832-4fa9-8c40-fcd1110336b4",
+    "end_time": "2026-10-13T10:10:00.000Z",
+    "registrationsCount": 51,
+    "selectedYears": [],
+    "registrationEnabled": true,
+    "is_active": true,
+    "isFeatured": false,
+    "coupons": [],
+    "restrictedToCollege": false,
+    "foodOptions": "",
+    "qrScanning": true,
+    "lowercase_title": "monthly connect - vj startups",
+    "venue": "VJIM Auditorium",
+    "isFest": false,
+    "description": "Monthly Connect – VJ Startups Club is an interactive session designed to give students a real and practical understanding of the startup journey beyond the usual success stories.\n\nThe session brings together startup founders to share their experiences of building a startup, including the challenges they faced, failures they encountered, milestones they achieved, and the lessons they learned along the way.\n\nParticipants will get an opportunity to interact directly with founders, ask questions, gain insights into the realities of entrepreneurship, and understand what it takes to turn an idea into a successful venture.\n\nThe event is open to students who are already working on a startup, have a business idea, are interested in entrepreneurship, or simply want to explore the startup ecosystem.\n\nJoin us to learn from real experiences, connect with entrepreneurs, and gain a deeper understanding of the startup journey.",
+    "banner_url": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1791133351992_40c3aaf8-e1cd-4052-9b32-fecdda57bb4a.webp?alt=media&token=93e028e6-0832-4fa9-8c40-fcd1110336b4",
+    "festType": "institution",
+    "schedule": [],
+    "selectedDepartments": [],
+    "status": "approved",
+    "membershipPricing": [],
+    "paymentDetails": "",
+    "enableDirectRegistration": true,
+    "specialNote": "\n📅 Date: October 13th, 2026\n⏰ Time: 1:40 - 3:40\n📍 Venue: VJIM Auditorium",
+    "featured": false,
+    "enableStandardTicket": true,
+    "standardTicketLabel": "Standard Public",
+    "isOnline": false,
+    "price": 0,
+    "parentEventId": null,
+    "title": "MONTHLY CONNECT - VJ STARTUPS",
+    "location": "VJIM Auditorium",
+    "image": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1791133351992_40c3aaf8-e1cd-4052-9b32-fecdda57bb4a.webp?alt=media&token=93e028e6-0832-4fa9-8c40-fcd1110336b4",
+    "event_location": "VJIM Auditorium",
+    "customQuestions": [
+      {
+        "optionsWithPricing": [
+          {
+            "label": "Yes",
+            "price": 0
+          },
+          {
+            "label": "No",
+            "price": 0
+          },
+          {
+            "label": "Maybe",
+            "price": 0
+          }
+        ],
+        "dependsOn": "",
+        "options": "Yes, No, Maybe",
+        "visibleFor": "all",
+        "type": "dropdown",
+        "text": "Are you willing to attend the event?",
+        "id": "1791100413396",
+        "required": true,
+        "triggerValue": ""
+      }
+    ],
+    "subEventIds": [],
+    "vehicleEnabled": false,
+    "feedbackEnabled": false,
+    "foodEnabled": false,
+    "festPricingModel": "none",
+    "lastUpdated": "2026-10-05T16:46:20.075Z",
+    "requiresApprovalForSubEvents": true,
+    "googleMapsLink": "",
+    "parkingInstructions": "",
+    "endTime": "15:40",
+    "hostUid": "JEtTxpdQDbQPU2rrKl158FIYAgY2",
+    "createdAt": "2026-10-04T07:58:56.197Z",
+    "requiresApproval": false,
+    "seatPickerEnabled": false,
+    "teamSizeMin": 1,
+    "feedbackOpen": false,
+    "startTime": "13:40",
+    "feedbackQuestions": [],
+    "contactPersons": [
+      {
+        "name": "Aditya",
+        "email": "vjstartups25@gmail.com",
+        "phone": "7013822061"
+      },
+      {
+        "phone": "",
+        "email": "",
+        "name": ""
+      }
+    ],
+    "visibility": "public",
+    "is_sub_event": false,
+    "meetingLink": "",
+    "endDate": "2026-10-13",
+    "eventFee": 0,
+    "is_featured": false,
+    "parkingEnabled": false,
+    "prizePool": "",
+    "start_time": "2026-10-13T08:10:00.000Z",
+    "startDate": "2026-10-13",
+    "registrationDeadline": "",
+    "subEventLimit": "multiple",
+    "category": "General",
+    "foodCoupons": false,
+    "start_timestamp": "2026-10-13T08:10:00Z",
+    "approvalRequired": false,
+    "seatPicker": false,
+    "whatsappGroup": "",
+    "capacity": "500",
+    "approval_required": false,
+    "schedulePdfUrl": "",
+    "isFestPass": false
+  },
+  {
+    "_id": "MrzxAyJH8X4Qj45xP5mA",
+    "_createTime": "2026-05-26T08:51:08.309167Z",
+    "_updateTime": "2026-08-18T02:50:28.720559Z",
+    "paymentDetails": "",
+    "is_active": true,
+    "parkingInstructions": "",
+    "googleMapsLink": "",
+    "eventFee": "",
+    "enableDirectRegistration": true,
+    "vehicleEnabled": false,
+    "subEventIds": [],
+    "approvalRequired": false,
+    "foodEnabled": false,
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1779789710274_1a6a0cd5-fa5b-48ba-bea5-8c9be1219468.webp?alt=media&token=0f1e0215-8d66-4f59-b40b-484dbde12df0",
+    "parentEventId": null,
+    "lastUpdated": "2026-05-31T17:20:38.063Z",
+    "registrationClosed": true,
+    "endDate": "2026-08-18",
+    "teamSizeMax": "2",
+    "isPaidEvent": true,
+    "is_sub_event": false,
+    "registrationsCount": 16,
+    "qrScanning": true,
+    "category": "General",
+    "registrationDeadline": "",
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "endTime": "16:40",
+    "master_override": true,
+    "foodOptions": "Veg, Non-Veg",
+    "capacity": "500",
+    "description": "Present your research, concepts, and technical findings through informative and visually engaging posters. This event provides participants an opportunity to enhance their presentation and communication skills while discussing innovative ideas with peers and experts.\n(Team Size: Maximum 2 Members)",
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "updated_at": "2026-07-20T13:36:31.696Z",
+    "lowercase_title": "poster presentation  registration",
+    "prizePool": "",
+    "restrictedToCollege": false,
+    "venue": "vnrvjiet ",
+    "status": "Active",
+    "end_time": "2026-08-18T11:10:00.000Z",
+    "whatsappGroup": "",
+    "seatPicker": false,
+    "startTime": "10:00",
+    "subEventLimit": "multiple",
+    "createdAt": "2026-05-26T08:51:08.241Z",
+    "schedule": [],
+    "coupons": [
+      {
+        "maxUses": 50,
+        "discountValue": 100,
+        "code": "VNRVJIET",
+        "usesCount": 0,
+        "discountType": "percentage",
+        "active": true,
+        "id": "1780244097076"
+      }
+    ],
+    "contactPersons": [
+      {
+        "name": "",
+        "phone": ""
+      },
+      {
+        "name": "",
+        "phone": ""
+      }
+    ],
+    "teamSizeMin": 1,
+    "membershipPricing": [
+      {
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1779787265228",
+        "label": "IEEE SPS Student Members",
+        "maxTeamSize": 2,
+        "price": "0"
+      },
+      {
+        "verificationQuestion": "",
+        "maxTeamSize": 2,
+        "price": "200",
+        "label": "IEEE Student Members ",
+        "id": "1779787302910",
+        "minTeamSize": 1
+      },
+      {
+        "id": "1779787323292",
+        "verificationQuestion": "",
+        "maxTeamSize": 2,
+        "label": "Non-IEEE Student Members",
+        "price": "400",
+        "minTeamSize": 1
+      }
+    ],
+    "registrationType": "team",
+    "start_time": "2026-08-18T04:30:00.000Z",
+    "title": "Poster Presentation  Registration",
+    "isOnline": false,
+    "customQuestions": [
+      {
+        "triggerValue": "",
+        "dependsOn": "",
+        "options": "",
+        "type": "text",
+        "id": "1780247998584",
+        "visibleFor": [
+          "1779787265228",
+          "1779787302910"
+        ],
+        "text": "Enter your IEEE membership id ",
+        "required": false,
+        "optionsWithPricing": []
+      }
+    ],
+    "enableStandardTicket": false,
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "logoUrl": "",
+    "meetingLink": "",
+    "admins": [
+      "R3GT20XAa8guF7DmE8Obh7wd4pq2"
+    ],
+    "feedbackForm": false,
+    "visibility": "public",
+    "startDate": "2026-08-18",
+    "standardTicketLabel": "Standard Public"
+  },
+  {
+    "_id": "NpegJBoQsFeecdIZINN5",
+    "_createTime": "2026-05-26T12:03:35.558577Z",
+    "_updateTime": "2026-06-06T09:42:50.763732Z",
+    "lowercase_title": "ieee international conference on robotics & automation (icra 2026) – satellite conference centre at vnrvjiet",
+    "paymentDetails": "",
+    "prizePool": "",
+    "logoUrl": "",
+    "restrictedToCollege": false,
+    "qrScanning": true,
+    "teamSizeMin": 1,
+    "vehicleEnabled": false,
+    "isOnline": false,
+    "googleMapsLink": "",
+    "title": "IEEE International Conference on Robotics & Automation (ICRA 2026) – Satellite Conference Centre at VNRVJIET",
+    "startTime": "10:00",
+    "coupons": [
+      {
+        "discountType": "percentage",
+        "id": "1780030672650",
+        "active": true,
+        "code": "ICRA2026",
+        "maxUses": 50,
+        "usesCount": 23,
+        "discountValue": 100
+      }
+    ],
+    "createdAt": "2026-05-26T12:03:35.517Z",
+    "schedule": [],
+    "meetingLink": "",
+    "enableStandardTicket": false,
+    "customQuestions": [
+      {
+        "triggerValue": "",
+        "id": "1779796978512",
+        "optionsWithPricing": [],
+        "required": true,
+        "options": "",
+        "visibleFor": [
+          "1779796901629",
+          "1779796913679",
+          "1779796933729",
+          "1779796948895"
+        ],
+        "dependsOn": "",
+        "text": "Enter your IEEE membership number",
+        "type": "text"
+      }
+    ],
+    "feedbackForm": false,
+    "whatsappGroup": "https://chat.whatsapp.com/HMLYG9vpJQaBtQhALKg9RI",
+    "registrationType": "individual",
+    "standardTicketLabel": "Standard Public",
+    "end_time": "2026-06-05T11:10:00.000Z",
+    "venue": "VNRVJIET",
+    "startDate": "2026-06-02",
+    "subEventLimit": "multiple",
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "approvalRequired": false,
+    "registrationsCount": 35,
+    "capacity": "5000",
+    "enableDirectRegistration": true,
+    "membershipPricing": [
+      {
+        "id": "1779796901629",
+        "verificationQuestion": "",
+        "maxTeamSize": 4,
+        "label": "IEEE RAS students",
+        "price": "0",
+        "minTeamSize": 1
+      },
+      {
+        "id": "1779796913679",
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "price": "200",
+        "minTeamSize": 1,
+        "label": "IEEE Students"
+      },
+      {
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1779796926045",
+        "label": "Non IEEE Students",
+        "price": "400",
+        "maxTeamSize": 4
+      },
+      {
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "price": "250",
+        "id": "1779796933729",
+        "label": "IEEE RAS Professionals",
+        "minTeamSize": 1
+      },
+      {
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1779796948895",
+        "label": "IEEE Professionals",
+        "price": "500",
+        "maxTeamSize": 4
+      },
+      {
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "id": "1779796956996",
+        "minTeamSize": 1,
+        "price": "1500",
+        "label": "Non IEEE members"
+      }
+    ],
+    "teamSizeMax": 4,
+    "start_time": "2026-06-02T04:30:00.000Z",
+    "endTime": "16:40",
+    "category": "General",
+    "status": "Active",
+    "isPaidEvent": true,
+    "is_active": true,
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "foodOptions": "Veg, Non-Veg",
+    "description": "Join us at the 2026 IEEE International Conference on Robotics & Automation (ICRA 2026) hosted as a Satellite Conference Centre at VNR Vignana Jyothi Institute of Engineering and Technology, Hyderabad from 2nd to 4th June 2026.\n\nThis prestigious global conference brings together students, researchers, innovators, and industry experts to explore the latest advancements in Artificial Intelligence, Robotics, Intelligent Systems, and Automation Technologies.\n\n✨ Highlights of the Event:\n\nAdvanced Robotics & Intelligent Systems\nAI-Driven Innovation and Automation\nGlobal Networking Opportunities with Researchers Worldwide\nLive Streaming Sessions Available\nOpen for Students, Researchers & Professionals\n\nBe a part of the future of robotics and automation through keynote sessions, technical discussions, research presentations, and collaborative innovation.\n\n🔗 Visit: 2026.ieee-icra.org",
+    "visibility": "public",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1779797055590_ba33f140-8451-43a4-99cd-020daf6d8c44.webp?alt=media&token=8a331b5b-bc31-4ae4-a4c8-67b3ec870e60",
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "endDate": "2026-06-05",
+    "parkingInstructions": "",
+    "contactPersons": [
+      {
+        "email": "",
+        "name": "DIGVIJAY",
+        "phone": "63003 07202"
+      },
+      {
+        "email": "",
+        "phone": "81795 90621",
+        "name": "GAURAV"
+      }
+    ],
+    "registrationDeadline": "",
+    "eventFee": "",
+    "seatPicker": false,
+    "lastUpdated": "2026-05-29T05:00:59.144Z",
+    "foodEnabled": false,
+    "registrationClosed": true,
+    "subEventIds": []
+  },
+  {
+    "_id": "R0n4MM1sLMmFApoglgbd",
+    "_createTime": "2026-05-29T14:46:41.230751Z",
+    "_updateTime": "2026-08-18T02:50:25.680649Z",
+    "start_time": "2026-08-17T04:30:00.000Z",
+    "capacity": "500",
+    "title": "IEEE SPS Seasonal School on AI-Driven Signal Processing and Robotics for Next-Generation Healthcare Solutions (17th August 2026 – 20th August 2026) ",
+    "feedbackForm": false,
+    "paymentDetails": "",
+    "lowercase_title": "ieee sps seasonal school on ai-driven signal processing and robotics for next-generation healthcare solutions (17th august 2026 – 20th august 2026) ",
+    "registrationType": "individual",
+    "restrictedToCollege": false,
+    "logoUrl": "",
+    "category": "General",
+    "visibility": "public",
+    "vehicleEnabled": false,
+    "googleMapsLink": "",
+    "coupons": [
+      {
+        "discountType": "percentage",
+        "usesCount": 0,
+        "id": "1780244051477",
+        "maxUses": 50,
+        "active": true,
+        "code": "VNRVJIET",
+        "discountValue": 100
+      }
+    ],
+    "customQuestions": [
+      {
+        "optionsWithPricing": [],
+        "id": "1780066140702",
+        "visibleFor": [
+          "1780065913553",
+          "1780065942970",
+          "1780065961636",
+          "1780065970353"
+        ],
+        "dependsOn": "",
+        "required": false,
+        "type": "text",
+        "triggerValue": "",
+        "options": "",
+        "text": "Please provide your IEEE / IEEE SPS Membership ID (if applicable)"
+      }
+    ],
+    "seatPicker": false,
+    "teamSizeMin": 1,
+    "updated_at": "2026-07-20T13:36:41.969Z",
+    "eventFee": "",
+    "enableStandardTicket": false,
+    "venue": "VNRVJIET",
+    "subEventLimit": "multiple",
+    "is_active": true,
+    "enableDirectRegistration": true,
+    "standardTicketLabel": "Standard Public",
+    "selectedDepartments": [
+      "CSE",
+      "IT",
+      "ECE"
+    ],
+    "meetingLink": "",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1780065865290_e49d74de-1fbc-4858-adf1-4bb33981baaa.webp?alt=media&token=bee511aa-2abb-4adb-8e83-fc747eb2458c",
+    "whatsappGroup": "",
+    "membershipPricing": [
+      {
+        "minTeamSize": 1,
+        "label": "IEEE SPS Student Members",
+        "verificationQuestion": "",
+        "price": "0",
+        "id": "1780065913553",
+        "maxTeamSize": 4
+      },
+      {
+        "id": "1780065942970",
+        "verificationQuestion": "",
+        "minTeamSize": 1,
+        "maxTeamSize": 4,
+        "price": "200",
+        "label": "IEEE Student Members "
+      },
+      {
+        "price": "400",
+        "label": "Non-IEEE Student Members",
+        "minTeamSize": 1,
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "id": "1780065953319"
+      },
+      {
+        "minTeamSize": 1,
+        "id": "1780065961636",
+        "price": "0",
+        "label": "IEEE SPS Professional/Faculty Members",
+        "maxTeamSize": 4,
+        "verificationQuestion": ""
+      },
+      {
+        "price": "500",
+        "minTeamSize": 1,
+        "label": "IEEE Professional/Faculty Members",
+        "id": "1780065970353",
+        "maxTeamSize": 4,
+        "verificationQuestion": ""
+      },
+      {
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "minTeamSize": 1,
+        "label": "Non-IEEE Professional/Faculty Members",
+        "price": "800",
+        "id": "1780065978053"
+      }
+    ],
+    "status": "Active",
+    "qrScanning": true,
+    "registrationsCount": 38,
+    "endTime": "16:41",
+    "selectedYears": [
+      "Year 2",
+      "Year 3"
+    ],
+    "hostUid": "jyqeYGzgJNa40ZeBpJN4ZF7nZ302",
+    "isOnline": false,
+    "foodEnabled": false,
+    "lastUpdated": "2026-06-09T04:44:18.139Z",
+    "subEventIds": [],
+    "is_sub_event": false,
+    "parkingInstructions": "",
+    "startDate": "2026-08-17",
+    "schedule": [
+      {
+        "label": "Registration",
+        "time": "10:00 AM"
+      },
+      {
+        "label": "Opening",
+        "time": "11:00 AM"
+      },
+      {
+        "time": "12:00 PM",
+        "label": "Hackathon Starts"
+      }
+    ],
+    "endDate": "2026-08-20",
+    "prizePool": "",
+    "contactPersons": [
+      {
+        "email": "",
+        "name": "",
+        "phone": ""
+      },
+      {
+        "name": "",
+        "email": "",
+        "phone": ""
+      }
+    ],
+    "registrationDeadline": "",
+    "parentEventId": null,
+    "isPaidEvent": true,
+    "teamSizeMax": 4,
+    "description": "The IEEE SPS Seasonal School on AI-Driven Signal Processing and Robotics for Next-Generation Healthcare Solutions (17th–20th August 2026) is a four-day immersive program aimed at exploring the latest advancements in Artificial Intelligence, Signal Processing, and Robotics for healthcare applications. The event will feature expert talks, hands-on sessions, and technical discussions on topics such as biomedical signal processing, medical image analysis, healthcare robotics, wearable technologies, and AI-driven diagnostics, providing participants with valuable insights into emerging technologies shaping the future of intelligent healthcare systems.",
+    "end_time": "2026-08-20T11:11:00.000Z",
+    "foodOptions": "Veg, Non-Veg",
+    "startTime": "10:00",
+    "createdAt": "2026-05-29T14:46:41.183Z",
+    "admins": [
+      "R3GT20XAa8guF7DmE8Obh7wd4pq2"
+    ],
+    "master_override": true,
+    "registrationClosed": true,
+    "approvalRequired": false
+  },
+  {
+    "_id": "wqzEvRh0oL8i4dRYUADE",
+    "_createTime": "2026-07-12T15:37:21.031605Z",
+    "_updateTime": "2026-10-02T04:55:20.490767Z",
+    "is_active": true,
+    "schedule": [],
+    "registrationEnabled": false,
+    "enableDirectRegistration": true,
+    "isOnline": false,
+    "endTime": "17:00",
+    "registrationType": "individual",
+    "hostUid": "JEtTxpdQDbQPU2rrKl158FIYAgY2",
+    "lowercase_title": "⁠₹1000 startup challenge",
+    "title": "⁠₹1000 startup challenge",
+    "contactPersons": [
+      {
+        "phone": "7981865652",
+        "name": "M.Pradeep",
+        "email": ""
+      },
+      {
+        "name": "Pranav Aditya ",
+        "phone": "8886947911",
+        "email": ""
+      }
+    ],
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1784523623720_9e01a885-a551-4630-99a7-366a0d5891f2.webp?alt=media&token=e2870a0b-3512-4de4-b4de-6974ed34b720",
+    "endDate": "2026-08-10",
+    "restrictedToCollege": true,
+    "whatsappGroup": "https://chat.whatsapp.com/BwwvHTpW5sH6Gax9vutZVd?s=cl&p=a&ilr=0&amv=1",
+    "customQuestions": [
+      {
+        "options": "",
+        "optionsWithPricing": [],
+        "type": "text",
+        "text": "Enter your Name",
+        "id": "1783869836142",
+        "dependsOn": "",
+        "required": true,
+        "visibleFor": "all",
+        "triggerValue": ""
+      },
+      {
+        "required": true,
+        "optionsWithPricing": [],
+        "options": "",
+        "dependsOn": "",
+        "type": "text",
+        "text": "Roll Number",
+        "visibleFor": "all",
+        "id": "1783869866878",
+        "triggerValue": ""
+      },
+      {
+        "id": "1783869950432",
+        "optionsWithPricing": [],
+        "options": "",
+        "required": true,
+        "triggerValue": "",
+        "dependsOn": "",
+        "visibleFor": "all",
+        "text": "Year and Section",
+        "type": "text"
+      },
+      {
+        "id": "1783869981911",
+        "optionsWithPricing": [],
+        "options": "",
+        "text": "Contact Number",
+        "dependsOn": "",
+        "type": "text",
+        "required": true,
+        "visibleFor": "all",
+        "triggerValue": ""
+      },
+      {
+        "text": "Explain your Idea",
+        "type": "text",
+        "required": true,
+        "triggerValue": "",
+        "id": "1783869993006",
+        "options": "",
+        "visibleFor": "all",
+        "dependsOn": "",
+        "optionsWithPricing": []
+      }
+    ],
+    "enableStandardTicket": true,
+    "standardTicketLabel": "Standard Public",
+    "teamSizeMin": 1,
+    "selectedDepartments": [
+      "CSE",
+      "ECE",
+      "EEE",
+      "IT",
+      "MECH",
+      "CIVIL",
+      "AE",
+      "EIE",
+      "CSBS",
+      "CSM",
+      "CSD",
+      "CSC",
+      "CSO",
+      "RAI",
+      "AIDS",
+      "AIML",
+      "BIO-TECH",
+      "MBA",
+      "MNA"
+    ],
+    "qrScanning": true,
+    "end_time": "2026-08-10T11:30:00.000Z",
+    "subEventLimit": "multiple",
+    "meetingLink": "",
+    "feedbackForm": true,
+    "venue": "E-Block",
+    "logoUrl": "",
+    "seatPicker": false,
+    "prizePool": "",
+    "parkingInstructions": "",
+    "status": "Active",
+    "selectedYears": [
+      "Year 2",
+      "Year 3",
+      "Year 4",
+      "Year 1"
+    ],
+    "category": "General",
+    "subEventIds": [],
+    "createdAt": "2026-07-12T15:37:20.977Z",
+    "coupons": [],
+    "startTime": "09:00",
+    "registrationClosed": true,
+    "foodEnabled": false,
+    "lastUpdated": "2026-07-20T05:01:31.812Z",
+    "capacity": "500",
+    "vehicleEnabled": false,
+    "registrationDeadline": "2026-07-25T23:59",
+    "teamSizeMax": 4,
+    "googleMapsLink": "",
+    "isPaidEvent": false,
+    "start_time": "2026-08-10T03:30:00.000Z",
+    "registrationsCount": 27,
+    "paymentDetails": "",
+    "startDate": "2026-08-10",
+    "eventFee": "",
+    "foodOptions": "Veg, Non-Veg",
+    "membershipPricing": [],
+    "approvalRequired": false,
+    "description": "₹1000 Startup Challenge\nThink like an entrepreneur. Build like a founder.\n\nWhat would you do if someone handed you ₹1000 today? Spend it—or turn it into something bigger?\n\nThe ₹1000 Startup Challenge is an exciting entrepreneurship competition designed to test your creativity, business acumen, and execution skills. Participants will receive a budget of ₹1000 and are challenged to develop innovative strategies to maximize its value through ethical and sustainable business ideas.\n\nWhether you're passionate about launching a startup, solving real-world problems, or simply exploring entrepreneurship, this challenge offers the perfect platform to showcase your skills, collaborate with like-minded peers, and learn by doing.\n\n\nInstructions:\n1. No software ideas.\n2. Refund seed amount if not utilised properly.",
+    "visibility": "public"
+  },
+  {
+    "_id": "yiHzbruzed4p3WdkrHFb",
+    "_createTime": "2026-09-28T06:23:59.013231Z",
+    "_updateTime": "2026-10-08T19:53:37.191359Z",
+    "vehicleEnabled": false,
+    "feedbackOpen": false,
+    "googleMapsLink": "",
+    "hostEmail": "digvijayrajoria@ieee.org",
+    "foodOptions": "",
+    "description": "The IEEE Hyderabad Section Student Congress (SSC) is the flagship annual gathering of the IEEE Hyderabad Section, bringing together student members, student branch leaders, young professionals, academicians and industry professionals on a common platform.\n\nSSC is designed to create an environment where technology meets leadership, innovation meets collaboration, and students connect with the larger professional community. Through technical engagements, competitions, expert interactions, innovation showcases and leadership activities, SSC provides participants with opportunities to learn, collaborate, build networks and transform ideas into meaningful impact.\n\nThe congress serves as a platform for students across the Hyderabad Section to exchange knowledge, showcase their capabilities and engage with professionals and IEEE leaders.",
+    "event_location": "UGC Auditorium JNTU Hyderabad",
+    "restrictedToCollege": false,
+    "festType": "institution",
+    "seatPickerEnabled": false,
+    "selectedYears": [],
+    "paymentDetails": "",
+    "startDate": "2026-10-10",
+    "teamSizeMax": 4,
+    "venue": "UGC Auditorium JNTU Hyderabad",
+    "isPaidEvent": true,
+    "registrationEnabled": true,
+    "end_time": "2026-10-10T15:30:00.000Z",
+    "feedbackQuestions": [],
+    "is_sub_event": false,
+    "organizerId": "sRtVogpeDqeGWEnE7lgbDxOSFzf1",
+    "registrationType": "individual",
+    "location": "UGC Auditorium JNTU Hyderabad",
+    "enableStandardTicket": true,
+    "qrScanning": true,
+    "festPricingModel": "none",
+    "logoUrl": "",
+    "subEventIds": [],
+    "banner_url": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1790634761872_2b0afbaa-9066-4664-b2a4-c31c10c5215b.webp?alt=media&token=794e4b98-4efd-4c18-ad36-13c3174bcc84",
+    "college": "VNR VIGNANA JYOTHI INSTITUTE OF ENGINEERING & TECHNOLOGY",
+    "prizePool": "",
+    "lastUpdated": "2026-10-07T17:56:14.559Z",
+    "isFeatured": true,
+    "start_timestamp": "2026-10-10T03:30:00Z",
+    "approval_required": false,
+    "foodEnabled": false,
+    "parentEventId": null,
+    "schedule": [],
+    "createdAt": "2026-09-28T06:23:58.937Z",
+    "coupons": [
+      {
+        "active": true,
+        "discountValue": 100,
+        "id": "1791004564228",
+        "maxUses": 27,
+        "usesCount": 27,
+        "code": "SNMEM",
+        "discountType": "percentage"
+      },
+      {
+        "usesCount": 9,
+        "maxUses": 10,
+        "code": "CRESENDO",
+        "discountType": "percentage",
+        "active": true,
+        "id": "1791261207165",
+        "discountValue": 100
+      },
+      {
+        "usesCount": 0,
+        "active": true,
+        "discountValue": 100,
+        "maxUses": 4,
+        "discountType": "percentage",
+        "code": "NRITHYATARANG",
+        "id": "1791261219351"
+      },
+      {
+        "active": true,
+        "id": "1791361379518",
+        "usesCount": 3,
+        "discountValue": 100,
+        "code": "VJTEATRO",
+        "discountType": "percentage",
+        "maxUses": 3
+      }
+    ],
+    "standardTicketLabel": "IEEE Student Members",
+    "title": "Section Student Congress'26",
+    "startTime": "09:00",
+    "selectedDepartments": [],
+    "image": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1790634761872_2b0afbaa-9066-4664-b2a4-c31c10c5215b.webp?alt=media&token=794e4b98-4efd-4c18-ad36-13c3174bcc84",
+    "featured": true,
+    "enableDirectRegistration": true,
+    "specialNote": "Accommodation for one person on the night of 9th October will be provided at a cost of ₹250 per person.",
+    "isOnline": false,
+    "requiresApprovalForSubEvents": true,
+    "seatPicker": false,
+    "meetingLink": "",
+    "schedulePdfUrl": "",
+    "isFestPass": false,
+    "lowercase_title": "section student congress'26",
+    "eventFee": "500",
+    "creatorId": "sRtVogpeDqeGWEnE7lgbDxOSFzf1",
+    "is_featured": true,
+    "poster": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1790634761872_2b0afbaa-9066-4664-b2a4-c31c10c5215b.webp?alt=media&token=794e4b98-4efd-4c18-ad36-13c3174bcc84",
+    "prizes": [],
+    "feedbackForm": false,
+    "special_note": "Accommodation for one person on the night of 9th October will be provided at a cost of ₹250 per person.",
+    "qrScanningEnabled": true,
+    "registrationsCount": 199,
+    "teamSizeMin": 1,
+    "delegatedAdmins": [
+      "digvijayrajoria@ieee.org",
+      "rohithahubverse@gmail.com",
+      "nallabothularohitha@gmail.com",
+      "amulyasharon12@gmail.com",
+      "lSQEh1eDFKXZ6kTim3bdL73S0HE3"
+    ],
+    "parkingInstructions": "",
+    "revenue": 1750,
+    "admins": [
+      "sRtVogpeDqeGWEnE7lgbDxOSFzf1",
+      "Wl0xHPbgAVOp4pG7khzCBXzvqvO2",
+      "JEtTxpdQDbQPU2rrKl158FIYAgY2",
+      "lSQEh1eDFKXZ6kTim3bdL73S0HE3"
+    ],
+    "requiresApproval": false,
+    "isFest": false,
+    "is_active": true,
+    "hostUid": "JEtTxpdQDbQPU2rrKl158FIYAgY2",
+    "foodCoupons": false,
+    "category": "General",
+    "status": "approved",
+    "parkingEnabled": false,
+    "endTime": "21:00",
+    "start_time": "2026-10-10T03:30:00.000Z",
+    "registrationDeadline": "",
+    "whatsappGroup": "https://chat.whatsapp.com/GQiuCn5bdN38A5ETfS35kQ?mode=gi_t",
+    "feedbackEnabled": false,
+    "capacity": "10000",
+    "customQuestions": [
+      {
+        "type": "boolean",
+        "dependsOn": "",
+        "text": "Are you an IEEE Member",
+        "options": "",
+        "visibleFor": "all",
+        "triggerValue": "",
+        "id": "1790586199312",
+        "required": true,
+        "optionsWithPricing": []
+      },
+      {
+        "dependsOn": "1790586199312",
+        "id": "1790586223062",
+        "triggerValue": "Yes",
+        "required": true,
+        "optionsWithPricing": [],
+        "options": "",
+        "text": "Enter IEEE ID",
+        "type": "text",
+        "visibleFor": "all"
+      },
+      {
+        "triggerValue": "Yes",
+        "id": "1790586262925",
+        "dependsOn": "1790586199312",
+        "options": "",
+        "optionsWithPricing": [],
+        "text": "Upload Membership Card",
+        "visibleFor": "all",
+        "type": "file",
+        "required": true
+      },
+      {
+        "id": "1790612167350",
+        "options": "Accommodation Required , Accommodation Not Required ",
+        "optionsWithPricing": [
+          {
+            "price": "250",
+            "label": "Accommodation Required "
+          },
+          {
+            "price": 0,
+            "label": "Accommodation Not Required "
+          }
+        ],
+        "text": "Accommodation on 9th Oct",
+        "dependsOn": "",
+        "required": true,
+        "type": "dropdown",
+        "visibleFor": "all",
+        "triggerValue": ""
+      }
+    ],
+    "approvalRequired": false,
+    "hostId": "sRtVogpeDqeGWEnE7lgbDxOSFzf1",
+    "contactPersons": [
+      {
+        "email": "padmasai_y@ieee.org",
+        "name": "Dr. Y. PADMA SAI",
+        "phone": "9000037660"
+      },
+      {
+        "name": "DIGVIJAY RAJORIA",
+        "phone": "6300307202",
+        "email": "digvijayrajoria@ieee.org"
+      }
+    ],
+    "endDate": "2026-10-10",
+    "subEventLimit": "multiple",
+    "posterUrl": "https://firebasestorage.googleapis.com/v0/b/hubverse-8d4e2.firebasestorage.app/o/posters%2F1790634761872_2b0afbaa-9066-4664-b2a4-c31c10c5215b.webp?alt=media&token=794e4b98-4efd-4c18-ad36-13c3174bcc84",
+    "visibility": "public",
+    "membershipPricing": [
+      {
+        "maxTeamSize": 4,
+        "minTeamSize": 1,
+        "verificationQuestion": "",
+        "id": "1790576411225",
+        "price": "750",
+        "label": "Non IEEE Student Members"
+      },
+      {
+        "maxTeamSize": 4,
+        "verificationQuestion": "",
+        "id": "1790576437062",
+        "price": "750",
+        "label": "IEEE Professional Members",
+        "minTeamSize": 1
+      },
+      {
+        "maxTeamSize": 4,
+        "id": "1790576454303",
+        "label": "Non IEEE Professional Members",
+        "price": "1000",
+        "minTeamSize": 1,
+        "verificationQuestion": ""
+      }
+    ]
+  }
+]

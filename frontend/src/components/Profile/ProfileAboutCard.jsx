@@ -100,6 +100,7 @@ const ProfileAboutCard = ({ userData, onUpdate }) => {
 
   const handleEdit = () => {
     setForm({
+      name:       localData?.name       || "",
       bio:        localData?.bio        || "",
       location:   localData?.location   || "",
       university: localData?.university || "",
@@ -140,7 +141,7 @@ const ProfileAboutCard = ({ userData, onUpdate }) => {
     return (
       <div className="card about-card about-card--editing">
         <div className="about-edit-header">
-          <h2>Edit About</h2>
+          <h2>Edit Profile</h2>
           <div className="about-edit-actions">
             <button
               className="edit-action-btn edit-action-btn--cancel"
@@ -162,6 +163,17 @@ const ProfileAboutCard = ({ userData, onUpdate }) => {
         </div>
 
         <div className="edit-form">
+          <div className="edit-field">
+            <label>Full Name</label>
+            <input
+              type="text"
+              name="name"
+              value={form.name}
+              onChange={handleChange}
+              placeholder="Your full name"
+            />
+          </div>
+
           <div className="edit-field">
             <label>Bio</label>
             <textarea

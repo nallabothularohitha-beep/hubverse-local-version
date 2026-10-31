@@ -1,0 +1,299 @@
+[
+  {
+    "id": "7chMtcsexOeuhAqUj01J",
+    "title": "Project Expo Registration ",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-08-17",
+    "endDate": "2026-05-17",
+    "pricingDetails": "Free",
+    "totalRegistrations": 16,
+    "confirmedRegistrations": 11,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 828,
+      "refundedRupees": 0,
+      "netRevenueRupees": 828,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 16,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "vnrvjiet ",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "AQkCxvvKNMZZ6C1diUZ4",
+    "title": "IEEE Fundamentals of Switching & Routing",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-05-25",
+    "endDate": "2026-07-03",
+    "pricingDetails": "Free",
+    "totalRegistrations": 546,
+    "confirmedRegistrations": 495,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 255697.5,
+      "refundedRupees": 0,
+      "netRevenueRupees": 255697.5,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 546,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "1000",
+      "location": "Online ",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "L99m8noLZPmlEZjat6pc",
+    "title": "IEEE SPS Seasonal School",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-08-17",
+    "endDate": "2026-08-20",
+    "pricingDetails": "Free",
+    "totalRegistrations": 0,
+    "confirmedRegistrations": 0,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 0,
+      "refundedRupees": 0,
+      "netRevenueRupees": 0,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 0,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "Main Auditorium",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "MIMIc67ESs5xYxIoamqM",
+    "title": "MONTHLY CONNECT - VJ STARTUPS",
+    "clubName": "Unknown Host",
+    "status": "approved",
+    "eventDate": "2026-10-13",
+    "endDate": "2026-10-13",
+    "pricingDetails": "Free",
+    "totalRegistrations": 51,
+    "confirmedRegistrations": 51,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 0,
+      "refundedRupees": 0,
+      "netRevenueRupees": 0,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 51,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "VJIM Auditorium",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "MrzxAyJH8X4Qj45xP5mA",
+    "title": "Poster Presentation  Registration",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-08-18",
+    "endDate": "2026-08-18",
+    "pricingDetails": "Free",
+    "totalRegistrations": 18,
+    "confirmedRegistrations": 12,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 2070,
+      "refundedRupees": 0,
+      "netRevenueRupees": 2070,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 18,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "vnrvjiet ",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "NpegJBoQsFeecdIZINN5",
+    "title": "IEEE International Conference on Robotics & Automation (ICRA 2026) – Satellite Conference Centre at VNRVJIET",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-06-02",
+    "endDate": "2026-06-05",
+    "pricingDetails": "Free",
+    "totalRegistrations": 39,
+    "confirmedRegistrations": 35,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 1035,
+      "refundedRupees": 0,
+      "netRevenueRupees": 1035,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 39,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "5000",
+      "location": "VNRVJIET",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "R0n4MM1sLMmFApoglgbd",
+    "title": "IEEE SPS Seasonal School on AI-Driven Signal Processing and Robotics for Next-Generation Healthcare Solutions (17th August 2026 – 20th August 2026) ",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-08-17",
+    "endDate": "2026-08-20",
+    "pricingDetails": "Free",
+    "totalRegistrations": 45,
+    "confirmedRegistrations": 38,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 1552.5,
+      "refundedRupees": 0,
+      "netRevenueRupees": 1552.5,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 45,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "VNRVJIET",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "wqzEvRh0oL8i4dRYUADE",
+    "title": "⁠₹1000 startup challenge",
+    "clubName": "Unknown Host",
+    "status": "Active",
+    "eventDate": "2026-08-10",
+    "endDate": "2026-08-10",
+    "pricingDetails": "Free",
+    "totalRegistrations": 27,
+    "confirmedRegistrations": 27,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 0,
+      "refundedRupees": 0,
+      "netRevenueRupees": 0,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 27,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "500",
+      "location": "E-Block",
+      "mode": "N/A"
+    }
+  },
+  {
+    "id": "yiHzbruzed4p3WdkrHFb",
+    "title": "Section Student Congress'26",
+    "clubName": "Unknown Host",
+    "status": "approved",
+    "eventDate": "2026-10-10",
+    "endDate": "2026-10-10",
+    "pricingDetails": "Free",
+    "totalRegistrations": 233,
+    "confirmedRegistrations": 199,
+    "cancelledRegistrations": 0,
+    "footfall": {
+      "verifiedCheckIns": 0,
+      "details": []
+    },
+    "revenue": {
+      "grossRevenueRupees": 98078.5,
+      "refundedRupees": 0,
+      "netRevenueRupees": 98078.5,
+      "directPaymentTotal": 0
+    },
+    "traffic": {
+      "pageViews": 0,
+      "clicks": 0,
+      "totalRegistrationAttempts": 233,
+      "feedbackSubmitted": 0
+    },
+    "rawEvent": {
+      "capacity": "10000",
+      "location": "UGC Auditorium JNTU Hyderabad",
+      "mode": "N/A"
+    }
+  }
+]

@@ -1393,7 +1393,7 @@ const EventRegistration = () => {
         uid,
         name: userData?.name || "Anonymous Member",
         email: userData?.email || "No Email Provided",
-        institute: normalizeInstitute(userData?.university || userData?.university_name || "OTHER"),
+        institute: normalizeInstitute(userData?.institute || userData?.college || userData?.institute_name || userData?.university || userData?.university_name || "OTHER"),
         eventId,
         event_title: event.title || event.name || "Unnamed Event",
         event_location: event.venue || event.location || (event.isOnline ? "Online" : "Venue TBD"),

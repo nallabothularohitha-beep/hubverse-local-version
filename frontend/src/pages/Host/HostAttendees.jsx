@@ -225,31 +225,37 @@ const HostAttendees = () => {
                             decryptedReg.registration_data = Object.fromEntries(decryptedEntries);
                         }
 
-                        // Always deep-resolve missing academic details from the user profile
-                        const hasAcademicData = !!(decryptedReg.roll_no || decryptedReg.registration_data?.roll_no);
-
-                        if (!hasAcademicData || !decryptedReg.name || decryptedReg.name === "Anonymous Member") {
+                        // Deep-resolve identity and latest profile details from the user profile
+                        if (reg.uid) {
                             try {
                                 const userSnap = await getDoc(doc(db, "users", reg.uid));
                                 if (userSnap.exists()) {
                                     const u = userSnap.data();
+                                    const profileName = (await DataCipher.decrypt(u.name)) || u.name || u.displayName;
 
-                                    // Priority 1: If name is missing or placeholder, use profile name
-                                    if (!decryptedReg.name || decryptedReg.name === "Anonymous Member") {
+                                    // Prioritize live profile name if present
+                                    if (profileName && profileName !== "Anonymous Member") {
+                                        decryptedReg.name = profileName;
+                                    } else if (!decryptedReg.name || decryptedReg.name === "Anonymous Member") {
                                         decryptedReg.name = u.name || "Anonymous Member";
                                         decryptedReg.email = u.email || "No Email";
                                     }
 
-                                    // Priority 2: Fill in missing academic/contact info from profile
+                                    // Fill in / refresh academic & contact info from profile
                                     decryptedReg.phone = decryptedReg.phone || (await DataCipher.decrypt(u.phone || u.mobile));
-                                    decryptedReg.institute = u.institute || u.college || u.organization || u.company || u.workplace;
-                                    decryptedReg.branch = await DataCipher.decrypt(u.branch || u.department || u.designation);
-                                    decryptedReg.year = await DataCipher.decrypt(u.year || u.batch);
-                                    decryptedReg.roll_no = await DataCipher.decrypt(u.roll_no || u.employee_id || u.id_card);
-                                    decryptedReg.state = u.state ? await DataCipher.decrypt(u.state) : '';
-                                    decryptedReg.role = (u.role || 'student').toLowerCase();
-                                    decryptedReg.company = await DataCipher.decrypt(u.company);
-                                    decryptedReg.job_title = await DataCipher.decrypt(u.job_title);
+                                    const userProfileInst = (await DataCipher.decrypt(u.institute || u.college || u.university || u.institute_name || u.organization || u.company || u.workplace)) || u.institute || u.college || u.university;
+                                    if (userProfileInst && userProfileInst !== 'OTHER' && userProfileInst !== 'Other') {
+                                        decryptedReg.institute = userProfileInst;
+                                    } else if (!decryptedReg.institute) {
+                                        decryptedReg.institute = userProfileInst || 'Other';
+                                    }
+                                    decryptedReg.branch = decryptedReg.branch || (await DataCipher.decrypt(u.branch || u.department || u.designation));
+                                    decryptedReg.year = decryptedReg.year || (await DataCipher.decrypt(u.year || u.batch));
+                                    decryptedReg.roll_no = decryptedReg.roll_no || (await DataCipher.decrypt(u.roll_no || u.employee_id || u.id_card));
+                                    decryptedReg.state = decryptedReg.state || (u.state ? await DataCipher.decrypt(u.state) : '');
+                                    decryptedReg.role = decryptedReg.role || (u.role || 'student').toLowerCase();
+                                    decryptedReg.company = decryptedReg.company || (await DataCipher.decrypt(u.company));
+                                    decryptedReg.job_title = decryptedReg.job_title || (await DataCipher.decrypt(u.job_title));
                                 }
                             } catch (e) {
                                 console.error("Deep Identity Resolution Failed for UID:", reg.uid);

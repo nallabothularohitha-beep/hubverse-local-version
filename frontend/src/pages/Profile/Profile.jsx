@@ -4,8 +4,8 @@ import SEO from "../../components/Security/SEO";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { db, auth } from "../../config/firebase";
-import { doc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
-import { signOut } from "firebase/auth";
+import { doc, getDoc, updateDoc, deleteDoc, collection, query, where, getDocs, writeBatch, serverTimestamp } from "firebase/firestore";
+import { signOut, updateProfile } from "firebase/auth";
 import DataCipher from "../../utils/DataCipher";
 import IdentityService from "../../services/IdentityService";
 import { normalizeInstitute } from "../../utils/DataNormalizer";
@@ -486,7 +486,7 @@ function Profile() {
     fetchProfile();
   }, [navigate]);
 
-  /* ── Update profile (NEW backend logic — untouched) ── */
+  /* ── Update profile ── */
   const handleUpdateProfile = async (newData) => {
     const storedUser = localStorage.getItem("user");
     const currentUser = storedUser ? JSON.parse(storedUser) : null;
@@ -503,7 +503,8 @@ function Profile() {
         bio: await DataCipher.encrypt(safeData.bio || ""),
         location: await DataCipher.encrypt(safeData.location || ""),
         phone: await DataCipher.encrypt(safeData.phone || ""), // 🔐 ENCRYPT PII
-        university: normalizeInstitute(safeData.university) || "", // 🏛️ NORMALIZE AT SOURCE
+        institute: normalizeInstitute(safeData.institute || safeData.university) || "", // 🏛️ NORMALIZE AT SOURCE
+        university: normalizeInstitute(safeData.institute || safeData.university) || "", // 🏛️ NORMALIZE AT SOURCE
         website: safeData.website || "",
         linkedin: safeData.linkedin || "",
         github: safeData.github || "",
@@ -515,7 +516,11 @@ function Profile() {
         updatedAt: new Date(),
       };
 
-      
+      if (safeData.name && safeData.name.trim()) {
+        payload.name = await DataCipher.encrypt(safeData.name.trim());
+        payload.displayName = safeData.name.trim();
+      }
+
       if (safeData.projects) {
         payload.projects = safeData.projects;
       }
@@ -531,6 +536,7 @@ function Profile() {
       setUserData((prev) => ({
         ...prev,
         ...newData,
+        name: safeData.name ? safeData.name.trim() : prev.name,
         branch: newData.branch || enriched.branch || prev.branch,
         year: enriched.year || prev.year,
         stats: updatedStats,
@@ -538,7 +544,57 @@ function Profile() {
 
       await updateDoc(doc(db, "users", uid), payload);
 
-      const updatedCache = { ...userData, ...newData, stats: updatedStats };
+      // Sync Firebase Auth displayName
+      if (auth.currentUser && safeData.name) {
+        try {
+          await updateProfile(auth.currentUser, { displayName: safeData.name.trim() });
+        } catch (e) {
+          console.warn("Auth displayName update warning:", e);
+        }
+      }
+
+      // Sync localStorage
+      if (storedUser && safeData.name) {
+        const updatedLocal = { ...currentUser, name: safeData.name.trim(), displayName: safeData.name.trim() };
+        localStorage.setItem("user", JSON.stringify(updatedLocal));
+      }
+
+      // Sync existing registrations for this user so historical tickets match new name
+      if (safeData.name) {
+        try {
+          const encName = payload.name;
+          const plainName = safeData.name.trim();
+          const regQuery = query(collection(db, "registrations"), where("uid", "==", uid));
+          const regDocs = await getDocs(regQuery);
+          if (!regDocs.empty) {
+            const batch = writeBatch(db);
+            regDocs.forEach((rDoc) => {
+              batch.update(rDoc.ref, {
+                name: encName,
+                userName: plainName,
+                updatedAt: serverTimestamp()
+              });
+            });
+            await batch.commit();
+          }
+
+          const userSubRegs = await getDocs(collection(db, "users", uid, "registrations"));
+          if (!userSubRegs.empty) {
+            const batchSub = writeBatch(db);
+            userSubRegs.forEach((sDoc) => {
+              batchSub.update(sDoc.ref, {
+                name: encName,
+                userName: plainName
+              });
+            });
+            await batchSub.commit();
+          }
+        } catch (regSyncErr) {
+          console.warn("Registrations name sync warning:", regSyncErr);
+        }
+      }
+
+      const updatedCache = { ...userData, ...newData, name: safeData.name ? safeData.name.trim() : userData.name, stats: updatedStats };
       sessionStorage.setItem(`profile_cache_v7_${uid}`, JSON.stringify(updatedCache));
     } catch (err) {
       console.error("Profile sync error:", err);
